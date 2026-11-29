@@ -363,7 +363,7 @@ export class Lift {
     for (const y of [0.9, 3.2, 6, 9]) {
       part(g, new THREE.BoxGeometry(3.6, 0.1, 0.1), y < 1 ? yellow : iron, { pos: [0, y, 1.7], shadow: false });
       part(g, new THREE.BoxGeometry(3.6, 0.1, 0.1), iron, { pos: [0, y, -1.7], shadow: false });
-      part(g, new THREE.BoxGeometry(0.1, 0.1, 3.6), iron, { pos: [1.7, y, 0], shadow: false });
+      part(g, new THREE.BoxGeometry(0.1, 0.1, 3.24), iron, { pos: [1.7, y, 0], shadow: false }); // ends in the posts, clear of the front/back bars
     }
     // the cage itself, waiting at the bottom
     this.cab = new THREE.Group();
