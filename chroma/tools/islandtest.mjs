@@ -59,10 +59,10 @@ async function setProfile(prof) {
 }
 async function boot(level, prof) {
   if (prof !== undefined) await setProfile(prof);
-  await page.goto(`${BASE}index.html?island=${level}&qa&fast`);
+  await page.goto(`${BASE}index.html?island=${level}&qa&fast&sim=2`);
   const ok = await waitFor((lv) => { const a = window.__chroma; return a?.mode?.levelId === lv && a.mode.isIsland && !a.loadingNow && a.mode.player; }, level, 150000);
   check(`${level}: island mode loaded`, ok);
-  if (ok) await ev((k) => { window.__SLOW = k; }, SLOW);
+  if (ok) { await ev((k) => { window.__SLOW = k; }, SLOW); await installGW(); }
   await wait(400);
   return ok;
 }
@@ -112,6 +112,11 @@ async function walk(points, timeout = 400000) {
   return { ok: ok && r.done, ...r };
 }
 
+// in-page: resolve when cond() holds (polled each 100 ms), or after capMs of real time
+const GAMEWAIT = `window.__gw = (cond, capMs) => new Promise((res) => { const t0 = performance.now(); const iv = setInterval(() => { let ok = false; try { ok = cond(); } catch (e) { ok = false; } if (ok || performance.now() - t0 > capMs) { clearInterval(iv); res(ok); } }, 100); });
+window.__after = (sec, capMs) => { const m = window.__chroma.mode; const t1 = m.time + sec; return window.__gw(() => window.__chroma.mode.time >= t1, capMs); };`;
+const installGW = () => page.evaluate(GAMEWAIT);
+
 async function suiteSecret() {
   console.log('\n== secret: no boat before the Underside is done; the real route; the crossing; home again');
   // a fresh profile: the passage and the dock exist, the boat does not
@@ -156,7 +161,7 @@ async function suiteSecret() {
   await wait(900);
   const prompt = await ev(() => ({ near: window.__chroma.mode.near?.kind, html: document.getElementById('prompt').textContent }));
   check('secret: the boarding prompt only appears at the boat', prompt.near === 'boat' && /boat/i.test(prompt.html), JSON.stringify(prompt));
-  if (SHOTS) { await ev(() => { const m = window.__chroma.mode; m.rig.yaw = Math.PI * 0.85; m.rig.pitch = -0.15; }); await wait(1800); await shot('secret_4_boat'); }
+  if (SHOTS) { await ev(() => { const m = window.__chroma.mode; m.rig.yaw = 0.3; m.rig.pitch = -0.12; }); await wait(1800); await shot('secret_4_boat'); }
   // walking back out works too
   const back = await walk([[-57.7, -2.3, 58.6], [-57.7, -1.2, 53], [-57.7, -1.2, 49.6], [-55, -0.8, 48.7], [-50, 0.04, 48.7], [-38, 0.04, 48.7], [-29, 0, 48.7], [-27.2, 0, 49.3], [-23, 0, 49.4], [-20, 0, 49.4]]);
   check('secret: and you can walk all the way back out to the plaza', back.ok, JSON.stringify(back));
@@ -399,7 +404,7 @@ async function membraneCheck(id, i) {
 }
 async function lanternCheck(id, i) {
   const r = await ev((i) => { const m = window.__chroma.mode, l = m.mech.lanterns[i]; m.world.paint.splat(l.pos.clone().setY(l.pos.y + 0.05), 1.6, 1); return l.lit; }, i);
-  const lit = await waitFor((i) => window.__chroma.mode.mech.lanterns[i].lit, i, 6000);
+  const lit = await waitFor((i) => window.__chroma.mode.mech.lanterns[i].lit, i, 30000);
   check(`${id}: painting under beacon/lamp ${i + 1} lights it`, lit, `was=${r}`);
 }
 async function arenaCheck(id, i) {
@@ -434,43 +439,47 @@ async function tideCheck(id, i) {
       if (td.state === 'warn' && document.querySelector('#story-hud .sh-warn.on')) warned = true;
       maxY = Math.max(maxY, td.y);
       if (p.hp < 99) hurt = true;
-      if ((td.state === 'hold' && hurt) || n > 160 * (window.__SLOW || 1)) { clearInterval(iv); p.invuln = 999; p.hp = 100; if (!p.alive) { p.respawn(); m.hud.splatted(false); } res({ warned, hurt, maxY, high: td.high, low, state: td.state }); }
+      if ((td.state === 'hold' && hurt) || n > 1800) { clearInterval(iv); p.invuln = 999; p.hp = 100; if (!p.alive) { p.respawn(); m.hud.splatted(false); } res({ warned, hurt, maxY, high: td.high, low, state: td.state }); }
     }, 100);
   }), i);
   check(`${id}: tide ${i + 1}: the bell + warning come first, then the surge stings anyone left low`, r.warned && r.hurt && r.maxY > r.low + 0.1, JSON.stringify(r));
 }
 async function fogCheck(id, i) {
-  const r = await ev((i) => new Promise((res) => {
+  const r = await ev(async (i) => {
     const m = window.__chroma.mode, M = m.mech, f = M.fogs[i], p = m.player, L = m.world.level;
-    if (f.off) { res({ skip: true }); return; }
+    if (f.off) return { skip: true };
     // a spot in the fog away from any lit beacon
     let spot = null;
-    for (let k = 0; k < 200 && !spot; k++) {
+    for (let k = 0; k < 300 && !spot; k++) {
       const x = f.min.x + Math.random() * (f.max.x - f.min.x), z = f.min.z + Math.random() * (f.max.z - f.min.z);
       const g = L.groundAt(x, z, f.max.y, 0.4, f.max.y - f.min.y + 2);
       if (!Number.isFinite(g.y) || g.y < f.min.y - 0.5 || g.y > f.max.y - 1) continue;
       const P = new p.pos.constructor(x, g.y + 0.02, z);
-      if (!M.litNear(P, 1)) spot = P;
+      if (!M.litNear(P, 1.5)) spot = P;
     }
-    if (!spot) { res({ noSpot: true }); return; }
-    p.invuln = 0; p.ink = 1; M.fade = 0;
+    if (!spot) return { noSpot: true };
+    p.invuln = 0; p.ink = 1; p.hp = 100; M.fade = 0;
     p.place(spot, 0);
-    setTimeout(() => {
-      const faded = M.fade, ink = p.ink;
-      // now light a beacon right here: the fog lifts
-      M.lanterns.push(M.initLantern({ pos: spot.clone(), r: 6, color: 0xffe6a0, lit: true }));
-      setTimeout(() => { const after = M.fade; p.invuln = 999; res({ faded, ink, after, fogK: M.fogK }); }, 2500 * (window.__SLOW || 1));
-    }, 2500 * (window.__SLOW || 1));
-  }), i);
+    const fadedOk = await window.__gw(() => { p.place(spot, 0); p.hp = 100; return M.fade > 0.3; }, 150000);
+    const faded = M.fade, ink = p.ink;
+    // now light a beacon right here: the fog lifts
+    M.lanterns.push(M.initLantern({ pos: spot.clone(), r: 6, color: 0xffe6a0, lit: true }));
+    await window.__gw(() => M.fade < faded - 0.2, 150000);
+    const after = M.fade;
+    M.lanterns.pop().g.removeFromParent();
+    p.invuln = 999; p.hp = 100;
+    if (!p.alive) { p.respawn(); m.hud.splatted(false); }
+    return { fadedOk, faded, ink, after };
+  }, i);
   if (r.skip) return;
-  check(`${id}: bleach fog ${i + 1} fades you out (tank drains), a lit beacon's light clears it`, r.faded > 0.2 && r.ink < 1 && r.after < r.faded, JSON.stringify(r));
+  check(`${id}: bleach fog ${i + 1} fades you out (tank drains), a lit beacon's light clears it`, r.faded > 0.3 && r.ink < 1 && r.after < r.faded - 0.15, JSON.stringify(r));
 }
 async function galeCheck(id, i) {
-  const r = await ev((i) => new Promise((res) => {
+  const r = await ev(async (i) => {
     const m = window.__chroma.mode, M = m.mech, g = M.gales[i], p = m.player, L = m.world.level;
     // the most exposed walkable spot in the zone (nothing solid upwind)
     let spot = null, best = -1;
-    for (let k = 0; k < 300; k++) {
+    for (let k = 0; k < 400; k++) {
       const x = g.min.x + Math.random() * (g.max.x - g.min.x), z = g.min.z + Math.random() * (g.max.z - g.min.z);
       const gr = L.groundAt(x, z, g.max.y, 0.4, g.max.y - g.min.y);
       if (!Number.isFinite(gr.y) || gr.y < g.min.y || gr.y > g.max.y - 1) continue;
@@ -478,28 +487,26 @@ async function galeCheck(id, i) {
       if (g.radial) { const d = Math.hypot(x - g.radial[0], z - g.radial[1]); if (d > best) { best = d; spot = P; } }
       else if (!M.sheltered({ pos: P }, g)) { spot = P; break; }
     }
-    if (!spot) { res({ noSpot: true }); return; }
+    if (!spot) return { noSpot: true };
     p.place(spot, 0); p.vel.set(0, 0, 0);
     g.t = g.calm - 0.05;
-    let warned = false, n = 0;
-    const p0 = spot.clone();
-    const iv = setInterval(() => {
-      n++;
-      if (g.state === 'warn' && document.querySelector('#story-hud .sh-warn.on')) warned = true;
-      if (g.state === 'gust' || n > 120 * (window.__SLOW || 1)) {
-        clearInterval(iv);
-        setTimeout(() => {
-          const moved = Math.hypot(p.pos.x - p0.x, p.pos.z - p0.z);
-          // swimmers hold on
-          p.place(p0.clone(), 0); p.vel.set(0, 0, 0);
-          const orig = p.form, origS = p.submerged;
-          const pin = setInterval(() => { p.form = 'goo'; p.submerged = true; }, 10);
-          g.t = g.calm + g.warn + 0.05;
-          setTimeout(() => { clearInterval(pin); const held = Math.hypot(p.pos.x - p0.x, p.pos.z - p0.z); p.form = orig; p.submerged = origS; if (!p.alive) { p.respawn(); m.hud.splatted(false); } res({ warned, moved, held, radial: !!g.radial }); }, 700 * (window.__SLOW || 1));
-        }, 600 * (window.__SLOW || 1));
-      }
-    }, 100);
-  }), i);
+    let warned = false;
+    await window.__gw(() => { if (g.state === 'warn' && document.querySelector('#story-hud .sh-warn.on')) warned = true; if (g.state !== 'gust') { p.place(spot, 0); p.vel.set(0, 0, 0); } return g.state === 'gust'; }, 150000);
+    await window.__after(0.5, 60000);
+    const moved = Math.hypot(p.pos.x - spot.x, p.pos.z - spot.z);
+    // swimmers hold on
+    p.place(spot.clone(), 0); p.vel.set(0, 0, 0);
+    // (the gust reads the swim state after the player's own update: pin it there)
+    const pu = p.update;
+    p.update = function (dt) { pu.call(p, dt); p.form = 'goo'; p.submerged = true; };
+    g.t = g.calm + g.warn + 0.05;
+    await window.__after(0.5, 60000);
+    p.update = pu;
+    const held = Math.hypot(p.pos.x - spot.x, p.pos.z - spot.z);
+    p.form = 'kid'; p.submerged = false;
+    if (!p.alive) { p.respawn(); m.hud.splatted(false); }
+    return { warned, moved, held, radial: !!g.radial };
+  }, i);
   if (r.noSpot) { check(`${id}: gust zone ${i + 1} has an exposed spot`, false); return; }
   check(`${id}: gust ${i + 1}: streamers + warning first, then it shoves you; swimming in ink holds on`, r.warned && r.moved > 0.8 && r.held < r.moved * 0.5, JSON.stringify(r));
 }

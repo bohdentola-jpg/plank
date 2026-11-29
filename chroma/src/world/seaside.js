@@ -38,6 +38,17 @@ function inPoly(x, z, poly) {
 }
 const inRect = (x, z, r, pad = 0) => x > r.minX - pad && x < r.maxX + pad && z > r.minZ - pad && z < r.maxZ + pad;
 export const onIsland = (x, z) => inPoly(x, z, COAST);
+// distance from (x,z) to the coastline
+export function coastDist(x, z) {
+  let best = Infinity;
+  for (let i = 0; i < COAST.length; i++) {
+    const [ax, az] = COAST[i], [bx, bz] = COAST[(i + 1) % COAST.length];
+    const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2));
+    best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t));
+  }
+  return best;
+}
 export const onHeadland = (x, z) => inPoly(x, z, HEADLAND);
 
 const std = (c, r = 0.8, m = 0.05, extra = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, ...extra });
@@ -324,10 +335,10 @@ export function buildIslandSurround(parent, opts = {}) {
   // ---- city blocks between the plaza and the seawall
   {
     const sets = [0, 1, 2].map((k) => {
-      const tex = windowTexture(31 + k * 13, tower ? 0.42 : 0.3, k !== 2);
+      const tex = windowTexture(31 + k * 13, 0.3, k !== 2);
       tex.repeat.set(2, 3);
       textures.push(tex);
-      return { mat: new THREE.MeshStandardMaterial({ color: [0xd9c7bc, 0xc6bfd8, 0xd6cfbf][k], roughness: 0.75, metalness: 0.08, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: tower ? 1.0 : 0.55 }), list: [] };
+      return { mat: new THREE.MeshStandardMaterial({ color: [0xd9c7bc, 0xc6bfd8, 0xd6cfbf][k], roughness: 0.75, metalness: 0.08, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: tower ? 0.7 : 0.55 }), list: [] };
     });
     const roofs = [];
     const tops = [];
@@ -344,6 +355,9 @@ export function buildIslandSurround(parent, opts = {}) {
         const distP = Math.hypot(cx, cz + 10);
         let h = 9 + R() * (distP < 90 ? 14 : 26) + (R() < 0.07 ? 26 : 0);
         if (tower) h *= 0.85;
+        // low warehouses along the shore, so the sea shows from up high
+        const cd = coastDist(cx, cz);
+        if (cd < 34) h = 6 + (h - 6) * Math.max(0.15, cd / 34);
         const set = sets[Math.floor(R() * 3)];
         set.list.push([cx, cz, w, h, d, (R() - 0.5) * 0.12]);
         if (R() < 0.45) roofs.push([cx + (R() - 0.5) * w * 0.4, h, cz + (R() - 0.5) * d * 0.4, R() < 0.5 ? 'tank' : 'box']);

@@ -66,8 +66,8 @@ export function buildI1(c) {
   c.box([4.5, -3, 20], [7, 0.5, 56], P.tiles);
   block(c, -14, -7, 20, 56, 9, P.brick, 'px');
   block(c, 7, 14, 20, 56, 10, P.facade2, 'nx');
-  tide(c, [-4.5, 23], [4.5, 56], { low: -1.7, high: 0.18, calm: 6.5, warn: 2.6, hold: 3 });
-  for (const z of [26, 34, 42, 50]) { highWater(c, [-6.96 + 0.0, 0.18, z], 3, Math.PI / 2); highWater(c, [6.96, 0.18, z], 3, -Math.PI / 2); }
+  tide(c, [-4.5, 23], [4.5, 56], { low: -1.25, high: 0.18, calm: 6.5, warn: 2.6, hold: 3 });
+  for (const z of [26, 34, 42, 50]) { highWater(c, [-4.46, 0.18, z], 3, Math.PI / 2); highWater(c, [4.46, 0.18, z], 3, -Math.PI / 2); }
   // stalls and crate stacks in the street (climb up when the bell rings)
   stall(c, -2.6, -1.2, 30, 2.6, 2.2, 2.0, ['#c8a8a0', '#e8dccc']);
   crates(c, [[2.6, -1.2, 33, 1.6, 0.9], [2.6, -0.3, 33, 1.4, 1.0], [-2.8, -1.2, 26.4, 1.2, 0.9]], P.wood);
@@ -137,14 +137,14 @@ export function buildI1(c) {
   block(c, -16, -12, 108, 142, 8, P.facade2, 'px', { windows: false });
   block(c, 12, 16, 108, 142, 8, P.facade, 'nx', { windows: false });
   c.box([-12, -1, 114], [-8, 0.0, 117], P.stone); c.box([8, -1, 114], [12, 0.0, 128.4], P.stone);
-  tide(c, [-12, 109], [12, 128.4], { low: -0.5, high: 1.75, calm: 5.5, warn: 2.4, hold: 3.5, phase: 2 });
+  tide(c, [-12, 109], [12, 128.4], { low: -0.05, high: 1.75, calm: 5.5, warn: 2.4, hold: 3.5, phase: 2 });
   for (const z of [112, 120]) { highWater(c, [-11.96, 1.75, z], 4, Math.PI / 2); highWater(c, [11.96, 1.75, z], 4, -Math.PI / 2); }
   // the grotto under the west quay (only safe at low tide)
   c.box([-12, -1, 128.4], [-8, 3.0, 142], P.stone);
-  c.box([-12, -1.2, 117], [-8.2, -0.4, 128.4], P.stone2);
+  c.box([-12, -1.2, 117], [-8.2, 0.0, 128.4], P.stone2);
   c.box([-12, 2.0, 116.6], [-8, 3.0, 128.4], { ...P.wall, bottom: true });
   c.box([-8.2, -1.2, 117], [-8, 2.0, 128.4], P.wall);
-  c.swatchAt([-10.4, 0.6, 126.4]);
+  c.swatchAt([-10.4, 1.0, 126.4]);
   c.tip([-12, 114], [-6, 128], 'A tidal grotto. It floods when the bell rings. Get in and out <b>between</b> tides!');
   // the harbourmaster's office on the pier
   c.wall([-8, 3, 132], [-2, 8, 133], P.paper); c.wall([2, 3, 132], [8, 8, 133], P.paper);

@@ -16,7 +16,7 @@ export const COVE = {
   area: { minX: -66, maxX: -27.9, minZ: 47.2, maxZ: 66 }, // everything past the wall
 };
 const STONE = { mat: 'concreteDark', color: 0x8c8378 };
-const LINING = { mat: 'concreteDark', color: 0x6a6470 };
+const LINING = { mat: 'concreteDark', color: 0x9a92a0 };
 const WOOD = { mat: 'wood', color: 0x9a7a5a };
 const WALL = { render: false, paintable: false };
 
@@ -112,6 +112,9 @@ export function buildCoveDecor(parent) {
     put(g, new THREE.CylinderGeometry(0.008, 0.008, 0.3, 4), std(0x111111), -38, 2.86, 48.7);
     const halo = put(g, new THREE.SphereGeometry(0.5, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffc070, transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending }), -38, 2.7, 48.7);
     updaters.push((t) => { const on = Math.sin(t * 17) > -0.7 || Math.sin(t * 2.3) > 0.3; bulbMat.emissiveIntensity = on ? 3 : 0.4; halo.visible = on; void bulb; });
+    // a second, steadier bulb near the far door
+    put(g, new THREE.SphereGeometry(0.1, 10, 8), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffe0b0, emissiveIntensity: 2.4 }), -46, 2.7, 48.7);
+    put(g, new THREE.SphereGeometry(0.45, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd8a0, transparent: true, opacity: 0.1, depthWrite: false, blending: THREE.AdditiveBlending }), -46, 2.7, 48.7);
     put(g, new THREE.BoxGeometry(0.7, 0.6, 0.55), std(0x8a6a4a, 0.85), -44.5, 0.34, 48.5, 0, 0.2);
     put(g, new THREE.BoxGeometry(0.5, 0.45, 0.45), std(0x7a5a3a, 0.85), -44.4, 0.86, 48.5, 0, -0.3);
     // somebody drew a lighthouse and a little boat in chalk

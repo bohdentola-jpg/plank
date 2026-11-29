@@ -55,8 +55,8 @@ export class IslandMechanics extends Mechanics {
       const a = td.calm, b = a + td.warn, c = b + 1.1, d = c + td.hold;
       let y, st;
       if (td.t < a) { st = 'calm'; y = td.low + Math.sin(this.t * 0.8) * 0.05; }
-      else if (td.t < b) { st = 'warn'; y = td.low + 0.35 * ((td.t - a) / td.warn); }
-      else if (td.t < c) { st = 'surge'; y = td.low + 0.35 + (td.high - td.low - 0.35) * smooth((td.t - b) / 1.1); }
+      else if (td.t < b) { st = 'warn'; y = td.low + 0.12 * ((td.t - a) / td.warn) + Math.sin(this.t * 9) * 0.015; }
+      else if (td.t < c) { st = 'surge'; y = td.low + 0.12 + (td.high - td.low - 0.12) * smooth((td.t - b) / 1.1); }
       else if (td.t < d) { st = 'hold'; y = td.high + Math.sin(this.t * 2) * 0.06; }
       else { st = 'ebb'; y = td.high + (td.low - td.high) * smooth((td.t - d) / 2.2); }
       td.state = st; td.y = y;
