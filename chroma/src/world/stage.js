@@ -9,6 +9,11 @@ import { rng } from '../util.js';
 import { FIZZWATER } from './stages/fizzwater.js';
 import { MESA } from './stages/mesa.js';
 import { FROSTBITE } from './stages/frostbite.js';
+import { PIER } from './stages/pier.js';
+import { RUINS } from './stages/ruins.js';
+import { GALE } from './stages/gale.js';
+import { RAILYARD } from './stages/railyard.js';
+import { extraMaterials } from './stages/kit.js';
 
 const C = {
   navy: 0x4a6fa5, rust: 0xc8643c, olive: 0x8a9a5b, cream: 0xe8dcc0, teal: 0x4f9da6, plum: 0x8e6c8a, white: 0xffffff,
@@ -120,6 +125,10 @@ const STAGES = {
   fizzwater: FIZZWATER,
   mesa: MESA,
   frostbite: FROSTBITE,
+  pier: PIER,
+  ruins: RUINS,
+  gale: GALE,
+  railyard: RAILYARD,
 };
 export const STAGE_IDS = Object.keys(STAGES);
 export function stageInfo(id) { return STAGES[id]; }
@@ -139,6 +148,7 @@ export function stageLevel(def, paint) {
   const add = ([kind, min, max, opts]) => {
     const s = kind === 'ramp' ? level.ramp(min, max, opts.rise, opts) : level.box(min, max, opts);
     if (opts.base) s.isBase = true;
+    if (opts.perch) s.perch = true; // climb-only perch (bots can't get up; that's intended)
     return s;
   };
   for (const e of def.sym) add(e);
@@ -154,7 +164,8 @@ export function buildStage(id, scene, renderer, env) {
   const level = stageLevel(def, paint);
   paint.finalize();
   paint.bakeAO((p) => level.sdf(p));
-  const mats = levelMaterials(paint);
+  const used = new Set([...def.sym, ...def.mirrored].flatMap((e) => [e[3].mat, e[3].topMat]));
+  const mats = { ...levelMaterials(paint), ...extraMaterials(paint, used) };
   level.buildMeshes(mats, scene);
 
   // spawn points
