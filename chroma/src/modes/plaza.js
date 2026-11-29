@@ -10,7 +10,7 @@ import { Particles } from '../fx/particles.js';
 import { Combat, posOf, WEAPONS } from '../actors/weapons.js';
 import { Fighter } from '../actors/fighter.js';
 import { Dripkin, buildWeaponModel } from '../actors/character.js';
-import { randomLook } from '../actors/gear.js';
+import { randomLook, CLOTH } from '../actors/gear.js';
 import { CameraRig, PlayerControl } from '../actors/player.js';
 import { BOT_NAMES } from '../actors/bot.js';
 import { damp, dampAngle, rand, pick, clamp, COLOR_PAIRS, disposeScene } from '../util.js';
@@ -72,6 +72,7 @@ export class NPC {
     for (let i = 0; i < 20; i++) {
       const x = rand(x0, x1), z = rand(z0, z1);
       if (Math.hypot(x, z - 4) < 6.5) continue;
+      if (this.world.npcs?.some((o) => o !== this && Math.hypot(o.pos.x - x, o.pos.z - z) < 1.6)) continue; // not into a group
       const h = lvl.heightAt(x, z);
       if (h.y < 0.05 && h.y > -0.5) { this.target = new THREE.Vector3(x, 0, z); return; }
     }
@@ -108,7 +109,13 @@ export class NPC {
           this.vel.set(Math.sin(this.yaw) * speed, 0, Math.cos(this.yaw) * speed);
           const before = this.pos.clone();
           this.pos.addScaledVector(this.vel, dt);
-          lvl.collide(this.pos, this.vel, 0.36, 1.45, 0.5);
+          lvl.collide(this.pos, this.vel, 0.45, 1.45, 0.5); // wide enough to keep the tail out of things
+          // step around the other locals instead of through them
+          for (const o of this.world.npcs || []) {
+            if (o === this || (o.room || 'plaza') !== 'plaza') continue;
+            const ox = this.pos.x - o.pos.x, oz = this.pos.z - o.pos.z, od = Math.hypot(ox, oz);
+            if (od < 0.7 && od > 0.01 && Math.abs(this.pos.y - o.pos.y) < 1) { this.pos.x += (ox / od) * (0.7 - od); this.pos.z += (oz / od) * (0.7 - od); }
+          }
           const px = this.pos.x - player.pos.x, pz = this.pos.z - player.pos.z, pd = Math.hypot(px, pz);
           if (pd < 0.8 && pd > 0.01) { this.pos.x += (px / pd) * (0.8 - pd); this.pos.z += (pz / pd) * (0.8 - pd); }
           if (before.distanceTo(this.pos) < speed * dt * 0.3) this.stuck += dt; else this.stuck = Math.max(0, this.stuck - dt);
@@ -283,7 +290,7 @@ export class Plaza {
     const names = [...BOT_NAMES].sort(() => Math.random() - 0.5);
     let ni = 0;
     const nm = () => names[ni++ % names.length];
-    this.npcs = [];
+    this.npcs = world.npcs = [];
     const add = (o) => { const n = new NPC(world, { name: nm(), color: npcColor(), ...o }); this.npcs.push(n); return n; };
     // wanderers
     for (let i = 0; i < 7; i++) {
@@ -301,9 +308,11 @@ export class Plaza {
       }
     }
     // sitters on the tower steps, dancers at the DJ booth
-    for (let i = 0; i < 4; i++) add({ pos: new THREE.Vector3(-6 + i * 4 + rand(-0.4, 0.4), 0.37, -27.1), mode: 'fixed', emote: 'sit', yaw: 0 });
+    // on the top step, legs over the edge (a long raincoat would sink into the stone)
+    const sitLook = () => { const l = randomLook(); if (CLOTH[l.clothes]?.style === 'raincoat') l.clothes = 'tee_sky'; return l; };
+    for (let i = 0; i < 4; i++) add({ pos: new THREE.Vector3(-6 + i * 4 + rand(-0.4, 0.4), 0.37, -28.12), mode: 'fixed', emote: 'sit', yaw: 0, look: sitLook() });
     for (let i = 0; i < 4; i++) add({ pos: new THREE.Vector3(-25 + (i % 2) * 1.6, 0.6, 4 + i * 1.3), mode: 'fixed', emote: 'dance', yaw: Math.PI / 2 + rand(-0.5, 0.5) });
-    add({ pos: new THREE.Vector3(-26.2, 0.6, 6), mode: 'fixed', emote: 'dance', yaw: Math.PI / 2, name: 'DJ Wobble', lines: ['This track? Fresh out of my brain. You like it?', 'Requests are closed. The vibe decides.'] });
+    add({ pos: new THREE.Vector3(-27.0, 0.6, 6), mode: 'fixed', emote: 'dance', yaw: Math.PI / 2, name: 'DJ Wobble', lines: ['This track? Fresh out of my brain. You like it?', 'Requests are closed. The vibe decides.'] });
     // ink swimmers in a painted patch by the fountain
     const patch = new THREE.Vector3(9, 0, 10);
     this.pz.paint.splat(patch.clone().setY(0.02), 3.2, 2, { wobble: 0.3 });
@@ -314,7 +323,7 @@ export class Plaza {
       { name: 'Vex', pos: W.clerk, yaw: 0, weapon: 'spritzer', look: { skin: '#d97b54', pattern: 'bands', patternColor: '#3d2b1f', crest: 'horns', eyes: '#18b06a', bottom: '#3d405b', hat: 'goggles', clothes: 'vest', shoes: 'boots_black' }, lines: ['Welcome to <b>Blastworks</b>! Every weapon comes with a sub and a special.', 'Want to feel one out first? Hit <b>TRY IT</b> and go wreck some Bopbots.'] },
       { name: 'Lumi', pos: G.clerk, yaw: 0, look: { skin: '#c98be0', pattern: 'spots', patternColor: '#f4f1ea', crest: 'fan', eyes: '#3a7bff', bottom: '#1d3557', hat: 'beret', clothes: 'raincoat', shoes: 'slip_sun' }, lines: ['Scale &amp; Thread, darling! Every piece has an ability — dress to win.', 'Headgear, clothing, shoes. Mix the abilities that suit your weapon!'] },
       { name: 'Kiko', pos: G.stylist.clone().setY(G.stylist.y + 0.3), yaw: 0.4, emote: 'think', look: { skin: '#e0b54a', pattern: 'stripes', patternColor: '#7a2f2f', crest: 'round', eyes: '#e63946', bottom: '#6d597a', hat: 'none', clothes: 'tee_pink', shoes: 'kicks_white' }, lines: ['Sit down, sit down! New crest? New scales? I can do it all.'] },
-      { name: 'Gate', pos: new THREE.Vector3(-4.6, 0.7, -28.6), yaw: 0.3, weapon: 'roller', lines: ['The Clash Tower runs Turf Rush all day. Walk up to the door when you\'re ready!', `Current stages: <b>${this.rotation.names.join('</b> and <b>')}</b>.`] },
+      { name: 'Gate', pos: new THREE.Vector3(-4.6, 0.7, -29.1), yaw: 0.3, weapon: 'roller', lines: ['The Clash Tower runs Turf Rush all day. Walk up to the door when you\'re ready!', `Current stages: <b>${this.rotation.names.join('</b> and <b>')}</b>.`] },
       { name: 'Coach Pip', pos: new THREE.Vector3(-11, 0.6, 38.5), yaw: 0.6, weapon: 'longshot', lines: ['This is the <b>Practice Yard</b>. Splash those Bopbots to test your weapon!', 'Paint a wall, then hold <b>SHIFT</b> and swim up it.', 'Right-click throws your sub weapon. Subs cost a big chunk of ink!'] },
     ];
     this.staff = {};
