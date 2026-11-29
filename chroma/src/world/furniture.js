@@ -227,9 +227,9 @@ function posterArt(title, sub, bg, fg, art) {
 }
 
 function frame(add, k, w, h, d, mat) {
-  const t = 0.06;
-  add(box(w, t, d), mat, 0, h / 2 - t / 2, 0); add(box(w, t, d), mat, 0, -h / 2 + t / 2, 0);
-  add(box(t, h - 2 * t, d), mat, w / 2 - t / 2, 0, 0); add(box(t, h - 2 * t, d), mat, -w / 2 + t / 2, 0, 0);
+  const t = 0.06, z = d / 2; // back flush with the wall
+  add(box(w, t, d), mat, 0, h / 2 - t / 2, z); add(box(w, t, d), mat, 0, -h / 2 + t / 2, z);
+  add(box(t, h - 2 * t, d), mat, w / 2 - t / 2, 0, z); add(box(t, h - 2 * t, d), mat, -w / 2 + t / 2, 0, z);
 }
 
 // leaf shape (monstera / fig), flat in XY, pointing +Y
@@ -257,13 +257,14 @@ function screenTex(w, h) {
 // ---------------------------------------------------------------- the catalog
 // kind: 'floor' (blocks), 'small' (no collider, fits on tables), 'rug' (under everything), 'wall'
 // w/d: footprint in metres (x/z, front faces +z); wall items: w/h on the wall. top: surface height.
-// cols: local collider rects [x0,z0,x1,z1,height]; seats: [x, z, seatHeight].
+// cols: local collider rects [x0,z0,x1,z1,height]; seats: [x, z, seatHeight, yaw?] (seatHeight = cushion
+// top + 0.02; far enough forward that the shins hang clear of the front; yaw turns a bed's side seats).
 export const CATS = { sleep: 'Beds', sit: 'Seating', tables: 'Tables', storage: 'Storage', lights: 'Lights', plants: 'Plants', rugs: 'Rugs', wall: 'Wall', fun: 'Fun & Tech', kitchen: 'Kitchen' };
 
 export const FURNITURE = {
   // ======================================================== beds
   bed_single: {
-    name: 'Snooze Single', cat: 'sleep', price: 600, kind: 'floor', w: 1.5, d: 2.5, h: 1.15, use: 'sleep',
+    name: 'Snooze Single', cat: 'sleep', price: 600, kind: 'floor', w: 1.5, d: 2.5, h: 1.15, use: 'sleep', seats: [[0.58, 0.3, 0.625, Math.PI / 2], [-0.58, 0.3, 0.625, -Math.PI / 2]],
     cols: [[-0.75, -1.25, 0.75, 1.25, 0.55], [-0.75, -1.25, 0.75, -1.0, 1.15]],
     desc: 'A comfy single bed with a quilted blanket. Jumping on it is allowed.',
     build(k) {
@@ -282,7 +283,7 @@ export const FURNITURE = {
     },
   },
   bed_double: {
-    name: 'Dreamboat Double', cat: 'sleep', price: 1800, kind: 'floor', w: 2.5, d: 2.5, h: 1.4, use: 'sleep',
+    name: 'Dreamboat Double', cat: 'sleep', price: 1800, kind: 'floor', w: 2.5, d: 2.5, h: 1.4, use: 'sleep', seats: [[1.05, 0.3, 0.68, Math.PI / 2], [-1.05, 0.3, 0.68, -Math.PI / 2]],
     cols: [[-1.25, -1.25, 1.25, 1.25, 0.6], [-1.25, -1.25, 1.25, -1.0, 1.4]],
     desc: 'Room for you, two pillows and a very big dream.',
     build(k) {
@@ -299,7 +300,7 @@ export const FURNITURE = {
     },
   },
   bunk_bed: {
-    name: 'Bunk Buddy', cat: 'sleep', price: 2200, kind: 'floor', w: 1.5, d: 2.5, h: 2.1, use: 'sleep',
+    name: 'Bunk Buddy', cat: 'sleep', price: 2200, kind: 'floor', w: 1.5, d: 2.5, h: 2.1, use: 'sleep', seats: [[-0.57, 0.3, 1.76, -Math.PI / 2]],
     cols: [[-0.75, -1.25, 0.75, 1.25, 0.5], [-0.75, -1.25, 0.75, -0.95, 2.1], [-0.75, -1.25, 0.75, 1.25, 2.0, 1.45]],
     desc: 'Two beds stacked like pancakes. Top bunk is for the brave.',
     build(k) {
@@ -322,7 +323,7 @@ export const FURNITURE = {
 
   // ======================================================== seating
   sofa: {
-    name: 'Puff Sofa', cat: 'sit', price: 1400, kind: 'floor', w: 2.5, d: 1.0, h: 0.92, use: 'sit', seats: [[-0.55, 0.06, 0.5], [0.55, 0.06, 0.5]],
+    name: 'Puff Sofa', cat: 'sit', price: 1400, kind: 'floor', w: 2.5, d: 1.0, h: 0.92, use: 'sit', seats: [[-0.55, 0.28, 0.555], [0.55, 0.28, 0.555]],
     cols: [[-1.25, -0.5, 1.25, 0.5, 0.5], [-1.25, -0.5, 1.25, -0.22, 0.92], [-1.25, -0.5, -1.0, 0.5, 0.68], [1.0, -0.5, 1.25, 0.5, 0.68]],
     desc: 'Squishy two-seater. Perfect for watching PRISM NEWS.',
     build(k) {
@@ -340,7 +341,7 @@ export const FURNITURE = {
     },
   },
   armchair: {
-    name: 'Cozy Armchair', cat: 'sit', price: 800, kind: 'floor', w: 1.0, d: 1.0, h: 0.95, use: 'sit', seats: [[0, 0.06, 0.5]],
+    name: 'Cozy Armchair', cat: 'sit', price: 800, kind: 'floor', w: 1.0, d: 1.0, h: 0.95, use: 'sit', seats: [[0, 0.27, 0.565]],
     cols: [[-0.5, -0.5, 0.5, 0.5, 0.5], [-0.5, -0.5, 0.5, -0.2, 0.95]],
     desc: 'A big soft chair that hugs you back.',
     build(k) {
@@ -355,7 +356,7 @@ export const FURNITURE = {
     },
   },
   beanbag: {
-    name: 'Blob Beanbag', cat: 'sit', price: 300, kind: 'floor', w: 1.0, d: 1.0, h: 0.5, use: 'sit', seats: [[0, 0.05, 0.38]],
+    name: 'Blob Beanbag', cat: 'sit', price: 300, kind: 'floor', w: 1.0, d: 1.0, h: 0.5, use: 'sit', seats: [[0, 0.3, 0.385]],
     cols: [[-0.42, -0.42, 0.42, 0.42, 0.36]],
     desc: 'Squish! Like sitting on a friendly cloud of ink.',
     build(k) {
@@ -368,7 +369,7 @@ export const FURNITURE = {
     },
   },
   chair: {
-    name: 'Bistro Chair', cat: 'sit', price: 250, kind: 'floor', w: 0.5, d: 0.5, h: 0.95, use: 'sit', seats: [[0, 0.02, 0.48]],
+    name: 'Bistro Chair', cat: 'sit', price: 250, kind: 'floor', w: 0.5, d: 0.5, h: 0.95, use: 'sit', seats: [[0, 0.08, 0.54]],
     cols: [[-0.24, -0.24, 0.24, 0.24, 0.48]],
     desc: 'A sturdy wooden chair for desks and dinners.',
     build(k) {
@@ -383,7 +384,7 @@ export const FURNITURE = {
     },
   },
   stool: {
-    name: 'Bar Stool', cat: 'sit', price: 200, kind: 'floor', w: 0.5, d: 0.5, h: 0.72, use: 'sit', seats: [[0, 0, 0.72]],
+    name: 'Bar Stool', cat: 'sit', price: 200, kind: 'floor', w: 0.5, d: 0.5, h: 0.72, use: 'sit', seats: [[0, 0.02, 0.755]],
     cols: [[-0.2, -0.2, 0.2, 0.2, 0.72]],
     desc: 'Tall and spinny. Pairs great with the kitchen counter.',
     build(k) {
@@ -396,7 +397,7 @@ export const FURNITURE = {
     },
   },
   gaming_chair: {
-    name: 'Racer Chair', cat: 'sit', price: 900, kind: 'floor', w: 1.0, d: 1.0, h: 1.35, use: 'sit', seats: [[0, 0.04, 0.52]],
+    name: 'Racer Chair', cat: 'sit', price: 900, kind: 'floor', w: 1.0, d: 1.0, h: 1.35, use: 'sit', seats: [[0, 0.1, 0.55]],
     cols: [[-0.3, -0.3, 0.3, 0.3, 0.52], [-0.3, -0.36, 0.3, -0.2, 1.35]],
     desc: 'Go-fast stripes in your ink color. +10 style.',
     build(k) {
@@ -546,7 +547,7 @@ export const FURNITURE = {
     },
   },
   tv_stand: {
-    name: 'Media Console', cat: 'storage', price: 500, kind: 'floor', w: 2.0, d: 0.5, h: 0.5, top: 0.5,
+    name: 'Media Console', cat: 'storage', price: 500, kind: 'floor', w: 2.0, d: 0.5, h: 0.5, top: 0.48,
     desc: 'A low console. Put a TV on it. Or a cactus. You do you.',
     build(k) {
       const { g, add } = mk();
@@ -794,7 +795,7 @@ export const FURNITURE = {
       const { g, add } = mk();
       add(lathe('tlampBase', [[0, 0], [0.09, 0], [0.1, 0.03], [0.07, 0.12], [0.03, 0.24], [0.02, 0.28], [0, 0.28]], 20), k.ceramic(PAL.coral), 0, 0, 0);
       const shade = add(cyl(0.12, 0.15, 0.2, 24, true), k.m('drumShade', () => new THREE.MeshStandardMaterial({ color: 0xfff1d6, emissive: 0xffc98a, emissiveIntensity: 1.1, side: THREE.DoubleSide, roughness: 0.7 })), 0, 0.38, 0);
-      const pool = add(cyl(0.4, 0.4, 0.004, 24), k.pool(0xffc98a), 0, 0.004, 0); pool.castShadow = false;
+      const pool = add(cyl(0.22, 0.22, 0.004, 24), k.pool(0xffc98a), 0, 0.004, 0); pool.castShadow = false; // fits a nightstand top
       return { group: g, state: { on: true }, update(t, dt, st) { shade.material.emissiveIntensity = st.on ? 1.1 : 0.05; pool.visible = st.on; } };
     },
   },
@@ -834,7 +835,7 @@ export const FURNITURE = {
 
   // ======================================================== plants
   plant_pot: {
-    name: 'Monstera', cat: 'plants', price: 250, kind: 'floor', w: 0.5, d: 0.5, h: 1.3,
+    name: 'Monstera', cat: 'plants', price: 250, kind: 'floor', w: 1.0, d: 1.0, h: 1.3,
     cols: [[-0.2, -0.2, 0.2, 0.2, 0.5]],
     desc: 'Big leafy friend with holes in its leaves. It is fine. That is normal.',
     build(k) {
@@ -843,11 +844,11 @@ export const FURNITURE = {
       add(cyl(0.19, 0.19, 0.02, 20), k.std(0x4a3426, 1), 0, 0.38, 0);
       const R = rng(5);
       for (let i = 0; i < 8; i++) {
-        const a = i * 2.4, tilt = 0.5 + R() * 0.5, len = 0.4 + R() * 0.35;
+        const a = i * 2.4, tilt = 0.5 + R() * 0.5, len = 0.42 + R() * 0.3, st = tilt * 0.45;
         const stem = new THREE.Group(); stem.position.set(0, 0.38, 0); stem.rotation.set(0, a, 0); g.add(stem);
-        const s = add(cyl(0.008, 0.01, len, 6), k.leaf(0x3b8a3e), 0, len / 2, 0, 0, 0, 0, stem); s.rotation.x = tilt * 0.6; s.position.z = Math.sin(tilt * 0.6) * len / 2; s.position.y = Math.cos(tilt * 0.6) * len / 2;
-        const lf = add(leafGeo('monstera'), k.leaf(i % 2 ? 0x3f9b4b : 0x4cae55), 0, Math.cos(tilt * 0.6) * len, Math.sin(tilt * 0.6) * len, tilt + 0.4, 0, 0, stem);
-        lf.scale.setScalar(0.9 + R() * 0.5);
+        const s = add(cyl(0.008, 0.01, len, 6), k.leaf(0x3b8a3e), 0, len / 2, 0, 0, 0, 0, stem); s.rotation.x = st; s.position.z = Math.sin(st) * len / 2; s.position.y = Math.cos(st) * len / 2;
+        const lf = add(leafGeo('monstera'), k.leaf(i % 2 ? 0x3f9b4b : 0x4cae55), 0, Math.cos(st) * len, Math.sin(st) * len, tilt * 0.6 + 0.2, 0, 0, stem);
+        lf.scale.setScalar(0.62 + R() * 0.24);
       }
       return { group: g };
     },
@@ -1043,9 +1044,9 @@ export const FURNITURE = {
     desc: 'Check yourself out. Press E to change your look.',
     build(k) {
       const { g, add } = mk();
-      const ring = add(torus(0.5, 0.04, 10, 48), k.brass(), 0, 0, 0.03); ring.scale.set(0.9, 1.4, 1);
+      const ring = add(torus(0.5, 0.04, 10, 48), k.brass(), 0, 0, 0.04); ring.scale.set(0.9, 1.4, 1);
       const glass = new THREE.Mesh(new THREE.CircleGeometry(0.47, 48), k.m('mirrorGlass', () => new THREE.MeshStandardMaterial({ color: 0xdfeeff, roughness: 0.02, metalness: 1, envMapIntensity: 1.6 })));
-      glass.scale.set(0.9, 1.4, 1); glass.position.z = 0.025; g.add(glass);
+      glass.scale.set(0.9, 1.4, 1); glass.position.z = 0.035; g.add(glass);
       return { group: g };
     },
   },
@@ -1077,7 +1078,7 @@ export const FURNITURE = {
     build(k) {
       const { g, add } = mk();
       const body = k.plas(PAL.mint, 0.25);
-      add(rbox(0.8, 1.9, 0.72, 0.1, 3), body, 0, 0.97, -0.03);
+      add(rbox(0.8, 1.9, 0.72, 0.1, 3), body, 0, 0.95, -0.03);
       add(box(0.78, 0.015, 0.02), k.std(0x6fc8ad, 0.4), 0, 1.25, 0.335);
       for (const y of [0.85, 1.55]) add(rbox(0.04, y > 1 ? 0.3 : 0.5, 0.05, 0.02), k.metal(), 0.3, y, 0.36);
       add(box(0.3, 0.38, 0.004), k.picture('kidDrawing', 128, 160, (x) => {
@@ -1093,7 +1094,7 @@ export const FURNITURE = {
     },
   },
   counter: {
-    name: 'Kitchen Counter', cat: 'kitchen', price: 900, kind: 'floor', w: 2.0, d: 1.0, h: 0.95, top: 0.95,
+    name: 'Kitchen Counter', cat: 'kitchen', price: 900, kind: 'floor', w: 2.0, d: 1.0, h: 0.95, top: 0.93,
     cols: [[-1.0, -0.4, 1.0, 0.33, 0.95]],
     desc: 'Sink, stove and a whole lot of counter space.',
     build(k) {
@@ -1111,7 +1112,7 @@ export const FURNITURE = {
     },
   },
   fireplace: {
-    name: 'Cozy Fireplace', cat: 'kitchen', price: 2400, kind: 'floor', w: 2.0, d: 1.0, h: 1.4, top: 1.4,
+    name: 'Cozy Fireplace', cat: 'kitchen', price: 2400, kind: 'floor', w: 2.0, d: 1.0, h: 1.4, top: 1.38,
     cols: [[-1.0, -0.5, 1.0, 0.1, 1.4]],
     desc: 'Crackling, flickering, extremely cozy. Best against a wall.',
     build(k) {
@@ -1142,7 +1143,7 @@ export const FURNITURE = {
     desc: 'A squishy Bopbot. It cannot be popped. You have tried.',
     build(k) {
       const { g, add } = mk();
-      const b = add(sph(0.16, 20, 14), k.fab(0xffffff), 0, 0.2, 0); b.scale.set(1, 1.15, 1);
+      const b = add(sph(0.16, 20, 14), k.fab(0xffffff), 0, 0.185, 0); b.scale.set(1, 1.15, 1);
       add(torus(0.07, 0.018, 8, 20), k.fab(0xff3b3b), 0, 0.18, 0.15);
       for (const sx of [-1, 1]) add(sph(0.022, 8, 6), k.std(0x1b1530, 0.4), sx * 0.055, 0.27, 0.152);
       for (const sx of [-1, 1]) add(sph(0.05, 10, 8), k.fab(0xffffff), sx * 0.15, 0.12, 0.03);
@@ -1326,11 +1327,11 @@ const STARTER = [
   { id: 'rug_round', x: -3.0, z: -3.0, r: 0 },
   { id: 'beanbag', x: -3.0, z: -2.5, r: 2 },
   { id: 'lamp_floor', x: -4.25, z: -2.75, r: 1 },
-  { id: 'plant_pot', x: -1.75, z: -5.75, r: 0 },
+  { id: 'plant_pot', x: -1.5, z: -5.25, r: 0 },
   { id: 'poster_ink', wall: 3, x: -3.0, y: 1.9 },
   { id: 'string_lights', wall: 0, x: -6.0, y: 2.9 },
   { id: 'bookshelf', x: 5.25, z: -5.75, r: 0 },
-  { id: 'tree_plant', x: 7.5, z: -5.5, r: 0 },
+  { id: 'tree_plant', x: 7.0, z: -5.0, r: 0 },
   { id: 'round_table', x: 5.5, z: -1.0, r: 0 },
   { id: 'flower_vase', on: 'round_table', x: 0, z: 0, r: 0 },
   { id: 'chair', x: 5.5, z: -0.25, r: 2 },
