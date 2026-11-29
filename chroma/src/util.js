@@ -99,9 +99,11 @@ export function segPointDistSq(ax, ay, az, bx, by, bz, px, py, pz) {
 
 // Closest approach between segment (a->b) and a vertical capsule segment (c0..c1 along y)
 export function segCapsuleDistSq(a, b, cx, cy0, cy1, cz) {
-  // sample-based refinement is plenty for gameplay accuracy
+  // sample-based refinement is plenty for gameplay accuracy, as long as the samples are
+  // dense: a long charger beam / hose stream needs one every ~0.25 m or it can pass
+  // straight through a target between two samples
   let best = Infinity;
-  const N = 6;
+  const N = Math.max(6, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) / 0.25));
   for (let i = 0; i <= N; i++) {
     const t = i / N;
     const x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t, z = a.z + (b.z - a.z) * t;

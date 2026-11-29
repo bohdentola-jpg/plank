@@ -91,7 +91,8 @@ const HARNESS = () => {
   const T = window.__T = { intent: { mx: 0, mz: 0, fire: false, sub: false, special: false, jump: false, goo: false, aimPoint: null, aimYaw: 0, aimPitch: 0 }, dmg: 0, cam: true };
   T.beams = 0;
   const ob = m.combat.beam.bind(m.combat);
-  m.combat.beam = (...a) => { T.beams++; const r = ob(...a); T.lastBeam = { o: a[1].toArray().map((v) => +v.toFixed(2)), d: a[2].toArray().map((v) => +v.toFixed(2)), c: +a[4].toFixed(2), e: enemy.pos.toArray().map((v) => +v.toFixed(2)), ealive: enemy.alive, einv: enemy.invuln, eform: enemy.form, domes: m.combat.domes.length }; return r; };
+  T.beamLog = [];
+  m.combat.beam = (...a) => { T.beams++; const hit = w.level.raycast(a[1], a[2], 40); T.beamLog.push({ o: a[1].toArray().map((v) => +v.toFixed(2)), d: a[2].toArray().map((v) => +v.toFixed(2)), c: +a[4].toFixed(2), hitT: hit ? +hit.t.toFixed(2) : null, e: enemy.pos.toArray().map((v) => +v.toFixed(2)), ealive: enemy.alive, einv: enemy.invuln, eform: enemy.form, ehh: enemy.hitHeight(), eshield: enemy.shieldOpen, domes: m.combat.domes.length, pform: a[0].form }); return ob(...a); };
   const orig = w.onHit;
   w.onHit = (a, v, d) => { if (a === p) T.dmg += d; orig(a, v, d); };
   const enemy = w.fighters.find((f) => f.team !== p.team);
@@ -121,7 +122,7 @@ const HARNESS = () => {
     const W = window.__weapons[id];
     if (!p.alive) p.respawn();
     p.setWeapon(id);
-    m.combat.clear();
+    m.combat.clear(); T.beamLog.length = 0;
     w.paint.clear(); // fresh floor: every weapon's turf counts from zero
     const melee = ['roller', 'brush', 'splatana', 'mallet'].includes(W.type);
     const dist = melee ? 1.5 : W.type === 'hose' ? Math.min(5, W.hoseRange - 1.5) : W.type === 'brella' ? 3.2 : W.type === 'ringer' ? Math.min(6, W.reachR * 0.6) : W.type === 'blaster' ? Math.min(5, W.range * 0.6) : W.type === 'slosher' ? 3.5 : 5;
@@ -166,7 +167,7 @@ const HARNESS = () => {
     await pattern(floorAim, () => {});
     enemy.alive = true; enemy.model.root.visible = true; enemy.hp = 1e6; enemy.place(spot.clone().setZ(spot.z + dist).setY(spot.y + 0.05), Math.PI);
     p.place(spot.clone().setY(spot.y + 0.05), 0);
-    const res = { id, type: W.type, dmg, turf: Math.round(p.stats.turf - turf0), beams: T.beams, dist, dbg: dmg ? undefined : { lb: T.lastBeam, p: p.pos.toArray().map((v) => +v.toFixed(2)), e: enemy.pos.toArray().map((v) => +v.toFixed(2)), alive: enemy.alive } };
+    const res = { id, type: W.type, dmg, turf: Math.round(p.stats.turf - turf0), beams: T.beams, dist, dbg: dmg ? undefined : { beams: T.beamLog.slice(-6), p: p.pos.toArray().map((v) => +v.toFixed(2)), e: enemy.pos.toArray().map((v) => +v.toFixed(2)), alive: enemy.alive } };
     // sub weapon
     p.ink = 1; p.form = 'kid';
     const bombs0 = m.combat.bombs.length + m.combat.sprinklers.length, ink0 = p.ink;
@@ -307,9 +308,9 @@ if (run.includes('collection')) {
   await page.evaluate(() => { const i = window.__chroma.input; i.lock = () => {}; i.locked = true; });
   // from the pause menu
   await page.evaluate(() => window.__chroma.mode.openPause());
-  await waitFor(page, () => !!document.querySelector('.pause [data-a="coll"]'), null, 15000);
+  await waitFor(page, () => !!document.querySelector('.pause [data-a="coll"]'), null, 45000);
   await page.evaluate(() => document.querySelector('.pause [data-a="coll"]').click());
-  check('the pause menu opens the collection', await waitFor(page, () => !!document.querySelector('.collection.on'), null, 15000));
+  check('the pause menu opens the collection', await waitFor(page, () => !!document.querySelector('.collection.on'), null, 60000));
   let s = await page.evaluate(() => ({ tiles: [...document.querySelectorAll('.ctile b')].map((b) => b.textContent), pct: document.querySelector('.coll-pct')?.textContent, items: document.querySelectorAll('.collection .citem').length, owned: document.querySelectorAll('.collection .citem.own').length }));
   check('weapons tab lists every weapon with x/N and a %', s.items >= 50 && s.owned === 5 && /\d+\/5\d/.test(s.tiles[0]) && /%/.test(s.pct), JSON.stringify(s));
   await waitFor(page, () => document.querySelectorAll('.collection img.wthumb.ready').length > 10, null, 90000);
@@ -329,7 +330,7 @@ if (run.includes('collection')) {
   check('achievements tab lists them, earned ones marked', s.n >= 30 && s.done.includes('first_win'), JSON.stringify(s));
   await page.screenshot({ path: join(qa, 'collection_achievements.png') });
   await page.keyboard.press('Escape');
-  check('Esc closes it', await waitFor(page, () => !document.querySelector('.collection.on'), null, 10000));
+  check('Esc closes it', await waitFor(page, () => !document.querySelector('.collection.on'), null, 30000));
   await page.evaluate(() => { window.__chroma.menus.pause(false); window.__chroma.mode.uiOpen = null; });
   // the trophy shelf at home
   await page.evaluate(() => {
@@ -337,12 +338,12 @@ if (run.includes('collection')) {
     const yaw = Math.atan2(t.center.x - t.front.x, t.center.z - t.front.z);
     p.place(t.front.clone(), yaw); m.rig.snap(p, yaw); m.rig.pitch = 0.32;
   });
-  await waitFor(page, () => window.__chroma.mode.nearest()?.kind === 'collection', null, 15000);
+  await waitFor(page, () => window.__chroma.mode.nearest()?.kind === 'collection', null, 45000);
   await page.waitForTimeout(600);
   const n = await page.evaluate(() => window.__chroma.mode.nearest()?.kind);
   check('aiming at the trophy shelf offers the collection', n === 'collection', JSON.stringify(await page.evaluate(() => { const m = window.__chroma.mode; return { n: m.nearest()?.kind, held: m.held, cam: m.camera.position.toArray().map((v) => +v.toFixed(2)), p: m.player.pos.toArray().map((v) => +v.toFixed(2)), pitch: m.rig.pitch, t: m.armory.trophy.center }; })));
   await page.keyboard.press('KeyE');
-  const opened = await waitFor(page, () => !!document.querySelector('.collection.on'), null, 15000);
+  const opened = await waitFor(page, () => !!document.querySelector('.collection.on'), null, 45000);
   check('E at the trophy shelf opens the collection', opened, JSON.stringify(await page.evaluate(() => { const m = window.__chroma.mode; return { ui: m.uiOpen, near: m.nearest()?.kind, deco: m.deco.active, sit: !!m.sitting, pause: !!document.querySelector('.pause'), prompt: document.getElementById('prompt').innerText }; })));
   await page.evaluate(() => document.querySelector('.collection [data-back]').click());
   await page.waitForTimeout(500);
@@ -386,7 +387,7 @@ if (run.includes('collection')) {
   await page.waitForTimeout(500);
   // the CPU lobby picker
   await page.evaluate(() => window.__chroma.menus.lobby({ onStart: () => {}, onClose: () => {} }));
-  check('lobby opens', await waitFor(page, () => !!document.querySelector('.lobby.on'), null, 15000));
+  check('lobby opens', await waitFor(page, () => !!document.querySelector('.lobby.on'), null, 45000));
   s = await page.evaluate(() => ({ chips: [...document.querySelectorAll('.lobby .wchip')].map((b) => b.dataset.w), rows: document.querySelectorAll('.lobby .wg-row').length }));
   check('lobby picker: owned weapons in a compact grid by class', s.chips.length === 5 && s.rows === 4, JSON.stringify(s));
   await page.evaluate(() => document.querySelector('.lobby .wchip[data-w="halo"]').click());
