@@ -191,14 +191,10 @@ function rock() {
   const n = 512, c = canvas(n), h = canvas(n);
   pixels(c, (x, y) => {
     const band = Math.sin((y / n) * Math.PI * 2 * 5 + g(x, y, n, 4, 21) * 5) * 0.5 + 0.5;
-    const k = 0.78 + band * 0.18 + (g(x, y, n, 16, 23) - 0.5) * 0.3 + (g(x, y, n, 64, 25, 2) - 0.5) * 0.12;
-    return [168 * k, 160 * k, 152 * k];
+    const k = 0.84 + band * 0.14 + (g(x, y, n, 16, 23) - 0.5) * 0.28 + (g(x, y, n, 64, 25, 2) - 0.5) * 0.12;
+    return [205 * k, 198 * k, 188 * k];
   });
-  pixels(h, (x, y) => {
-    const v = 120 + g(x, y, n, 8, 27) * 90 + (g(x, y, n, 32, 29, 2) - 0.5) * 50;
-    const crack = Math.abs(g(x, y, n, 6, 31) - 0.5) < 0.012 ? -90 : 0;
-    return [v + crack, v + crack, v + crack];
-  });
+  pixels(h, (x, y) => { const v = 120 + g(x, y, n, 8, 27) * 90 + (g(x, y, n, 32, 29, 2) - 0.5) * 60; return [v, v, v]; });
   return { map: tex(c), normalMap: normalMap(h, 4) };
 }
 

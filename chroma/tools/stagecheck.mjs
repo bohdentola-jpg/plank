@@ -189,11 +189,44 @@ export function checkStage(id) {
     if (!nav.walkable(k) || !A.seen[k] || !B.seen[k]) errors.push(`${what} spot (${p.toArray().map((v) => +v.toFixed(1))}) not reachable by bots from both spawns`);
   }
   if (m.hoop) info.hoopFromMid = `${Math.abs(m.hoop.z).toFixed(0)} m of ${d.spawnZ} m`;
+  // spawn safety: share of standable ground 8-30 m out that can see the spawn
+  // pad (lower is safer), and how many separate ways lead off the spawn deck
+  if (A.start >= 0) {
+    const eye = new THREE.Vector3(0, d.spawnY + 1.2, -d.spawnZ), p = new THREE.Vector3();
+    let seen = 0, n = 0;
+    for (let k = 0; k < nav.N * nav.L; k++) {
+      if (!nav.walkable(k) || !A.seen[k]) continue;
+      nav.center(k, p);
+      const dist = Math.hypot(p.x - eye.x, p.z - eye.z);
+      if (dist < 8 || dist > 30) continue;
+      n++;
+      if (lvl.visible(eye, p.clone().setY(p.y + 1.2))) seen++;
+    }
+    info.spawnExposure = `${n ? Math.round(seen / n * 100) : 0}%`;
+    // exits: groups of deck-edge nodes that lead off the deck onto something walkable
+    const deckY = d.spawnY;
+    const exits = [];
+    for (let k = 0; k < nav.N * nav.L; k++) {
+      if (!A.seen[k] || Math.abs(nav.hgt[k] - deckY) > 0.05) continue;
+      nav.center(k, p);
+      if (Math.abs(p.z + d.spawnZ) > 10 || Math.abs(p.x) > 12) continue;
+      const c = k % nav.N, i = c % nav.w, j = Math.floor(c / nav.w);
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nb = nav.into(k, (j + dj) * nav.w + i + di);
+        if (nb >= 0 && A.seen[nb] && nav.hgt[nb] < deckY - 0.1) { exits.push([p.x, p.z]); break; }
+      }
+    }
+    // cluster exit cells 3 m apart
+    const groups = [];
+    for (const e of exits) { const g = groups.find((q) => q.some((o) => Math.hypot(o[0] - e[0], o[1] - e[1]) < 3)); if (g) g.push(e); else groups.push([e]); }
+    info.spawnExits = groups.length;
+    if (groups.length < 2) warnings.push(`spawn deck has only ${groups.length} way(s) off it`);
+  }
   return { errors, warnings, info, level: lvl, nav };
 }
 
 // CLI
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const verbose = process.argv.includes('--verbose');
   const ids = process.argv.slice(2).filter((a) => !a.startsWith('--'));
   let bad = 0;

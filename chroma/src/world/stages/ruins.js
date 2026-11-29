@@ -235,6 +235,17 @@ function buildRuinsDecor(scene, def, env) {
   // hall columns (their colliders are in the layout)
   instanced(group, new THREE.CylinderGeometry(0.42, 0.48, 3.2, 12), stoneM, [[-4.8, -46.8], [4.8, -46.8], [4.8, 46.8], [-4.8, 46.8]].map(([x, z]) => ({ p: [x, 5.2, z] })));
 
+  // ---- torches in the pyramid tunnel and the pillared hall (sconce on the wall, flickering flame)
+  // [wall plane x, y, z, facing]
+  const torchSpots = [[-28, 3.1, -31, 1], [-24, 3.1, -25, -1], [-28, 3.1, -19, 1], [-7.55, 5.6, -49.5, 1], [7.55, 5.6, -49.5, -1]];
+  const flames = [];
+  for (const s of [1, -1]) for (const [x, y, z, face] of torchSpots) {
+    const sc = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.35, 0.3), std(0x5a4636, 0.9, 0)); sc.position.set((x + face * 0.125) * s, y, z * s); group.add(sc);
+    const fl = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.4, 7), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 1.5, 0.45) })); fl.position.set((x + face * 0.15) * s, y + 0.37, z * s); group.add(fl);
+    flames.push(fl);
+  }
+  anim.push((t) => flames.forEach((f, i) => { const k = 1 + Math.sin(t * 12 + i * 1.9) * 0.15; f.scale.set(1 / k, k, 1 / k); }));
+
   // ---- carved name tablets behind each spawn
   for (const s of [1, -1]) {
     const t = new THREE.Group();

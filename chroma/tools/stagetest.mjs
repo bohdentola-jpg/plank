@@ -126,6 +126,7 @@ const argv = process.argv.slice(2);
 const arg = (n, d) => { const i = argv.indexOf(`--${n}`); return i >= 0 ? argv[i + 1] : d; };
 const flag = (n) => argv.includes(`--${n}`);
 const valued = new Set(['time', 'sim', 'view']);
+// --bench-only: just the render cost per stage (no shots, no match)
 const ids = argv.filter((a, i) => !a.startsWith('--') && !valued.has(argv[i - 1]?.slice(2)));
 const STAGES = ids.length ? ids : STAGE_IDS;
 const TIME = +arg('time', '60'), SIM = +arg('sim', '6');
@@ -150,7 +151,7 @@ for (const id of STAGES) {
   // ---- 2. viewer shots
   if (!flag('no-shots')) await viewerShots(id, def);
   // ---- 3. a real match
-  if (!flag('no-match')) await match(id, def);
+  if (!flag('no-match') && !flag('bench-only') && !flag('audit-only')) await match(id, def);
 }
 
 async function viewerShots(id, def) {
@@ -162,6 +163,18 @@ async function viewerShots(id, def) {
   await page.goto(`${base}__stageview.html?stage=${id}&paint`);
   await page.waitForFunction(() => window.svReady, null, { timeout: 240000 });
   const info = await page.evaluate(() => window.sv.info());
+  if (flag('bench-only')) { // render cost from three in-match viewpoints, averaged
+    const hb = def.half;
+    let tot = 0;
+    for (const [pos, tgt] of [[[6, 3.5, -hb.maxZ * 0.45], [0, 1, 0]], [[0, def.spawnY + 3, -def.spawnZ - 2], [0, 1, -def.spawnZ + 20]], [[-hb.maxX * 0.5, 3, -4], [hb.maxX * 0.3, 1, 8]]]) {
+      await page.evaluate(([a, b]) => window.sv.look(a, b), [pos, tgt]);
+      tot += await page.evaluate(() => window.sv.bench(4));
+    }
+    bench[id] = { ms: +(tot / 3).toFixed(1), ...info };
+    console.log('    render', JSON.stringify(bench[id]));
+    await page.close();
+    return;
+  }
   if (flag('audit-only')) {
     const audit = await page.evaluate(() => window.sv.audit());
     for (const a of audit) console.log('    decor', JSON.stringify(a));

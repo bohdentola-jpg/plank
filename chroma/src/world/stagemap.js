@@ -19,7 +19,8 @@ export function drawStageMap(canvas, def, { teamA = '#ff2e88', teamB = '#3cf03c'
   const portrait = H >= W;
   const k = portrait ? Math.min((W - pad * 2) / sw, (H - pad * 2) / sh) : Math.min((W - pad * 2) / sh, (H - pad * 2) / sw);
   const s = flip ? -1 : 1;
-  const P = (x, z) => portrait ? [W / 2 + x * k * s, H / 2 - z * k * s] : [W / 2 - z * k * s, H / 2 - x * k * s];
+  // seen from above like the in-game map (not mirrored): portrait = +z up, landscape = +z right
+  const P = (x, z) => portrait ? [W / 2 - x * k * s, H / 2 - z * k * s] : [W / 2 + z * k * s, H / 2 - x * k * s];
   const bg = def.map?.bg ?? (def.water != null ? def.water : 0x2a2f45);
   ctx.fillStyle = shade(bg, 0.55);
   ctx.fillRect(0, 0, W, H);

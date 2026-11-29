@@ -177,8 +177,25 @@ function buildGaleDecor(scene, def, env) {
       tufts.push({ p: [x, y1, z], s: [0.5 + r() * 0.5, 0.35 + r() * 0.35, 0.5 + r() * 0.5], ry: r() * 6, ph: r() * 6 });
     }
   }
-  const tuftGeo = new THREE.ConeGeometry(0.5, 1, 5, 1, true); tuftGeo.translate(0, 0.5, 0);
-  const tuftMesh = instanced(group, tuftGeo, std(0x7f9a5c, 0.9, 0, { side: THREE.DoubleSide }), tufts);
+  // two crossed cards with an alpha-cut blade texture per tuft
+  const bladeTex = canvasTex(64, 64, (x, w, h) => {
+    x.clearRect(0, 0, w, h);
+    for (let k = 0; k < 14; k++) {
+      const bx = 6 + r() * 52, top = 4 + r() * 30, lean = (r() - 0.3) * 14;
+      x.fillStyle = ['#7f9a5c', '#93ad6a', '#6d8a50', '#a8b878'][k % 4];
+      x.beginPath(); x.moveTo(bx - 2.5, h); x.quadraticCurveTo(bx + lean * 0.4, (h + top) / 2, bx + lean, top); x.lineTo(bx + 2.5, h); x.fill();
+    }
+  }, { repeat: false });
+  const card = new THREE.PlaneGeometry(1, 1); card.translate(0, 0.5, 0);
+  const card2 = card.clone().rotateY(Math.PI / 2);
+  const tuftGeo = new THREE.BufferGeometry();
+  const pos = [...card.toNonIndexed().attributes.position.array, ...card2.toNonIndexed().attributes.position.array];
+  const uv = [...card.toNonIndexed().attributes.uv.array, ...card2.toNonIndexed().attributes.uv.array];
+  tuftGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  tuftGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  tuftGeo.computeVertexNormals();
+  for (const t of tufts) { t.s = [t.s[0] * 1.6, t.s[1] * 1.5, t.s[2] * 1.6]; }
+  const tuftMesh = instanced(group, tuftGeo, std(0xffffff, 0.9, 0, { side: THREE.DoubleSide, map: bladeTex, alphaTest: 0.5 }), tufts);
   if (tuftMesh) tuftMesh.userData.noAudit = true; // tufts are rooted in the turf on purpose
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s3 = new THREE.Vector3(), e3 = new THREE.Euler();
   anim.push((t) => {
@@ -230,7 +247,7 @@ function buildGaleDecor(scene, def, env) {
     const cap = new THREE.Mesh(new THREE.ConeGeometry(1.6, 1.6, 14), redM); cap.position.y = 19; L.add(cap);
     const base = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.0, 0.4, 18), std(0x9a9a9e, 0.9, 0)); base.position.y = 0.2; L.add(base);
     const beamPivot = new THREE.Group(); beamPivot.position.y = 17.3; L.add(beamPivot);
-    const beam = new THREE.Mesh(new THREE.ConeGeometry(3.5, 36, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff2c0, transparent: true, opacity: 0.06, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const beam = new THREE.Mesh(new THREE.ConeGeometry(3.5, 36, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff2c0, transparent: true, opacity: 0.035, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
     beam.rotation.z = Math.PI / 2; beam.position.x = 18; beam.userData.noAudit = true; beamPivot.add(beam);
     anim.push((t) => { beamPivot.rotation.y = t * 0.7 + (s > 0 ? 0 : Math.PI); });
   }
