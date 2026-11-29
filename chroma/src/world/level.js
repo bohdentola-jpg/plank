@@ -22,6 +22,7 @@ export class Level {
       mat: opts.mat || 'concrete', color: new THREE.Color(opts.color ?? 0xffffff),
       paintable: opts.paintable !== false, collide: opts.collide !== false, render: opts.render !== false,
       bottom: !!opts.bottom, skip: opts.skip || [], stamp: 0, tag: opts.tag || null,
+      topMat: opts.topMat || null, topColor: opts.topColor != null ? new THREE.Color(opts.topColor) : null, // optional different top surface (grass on a rock cliff)
     };
     this.solids.push(s);
     return s;
@@ -166,7 +167,10 @@ export class Level {
     const uvTmp = [0, 0];
     for (const s of this.solids) {
       for (const f of s.faces) {
-        const key = mats[s.mat] ? s.mat : 'concrete';
+        const top = f.name === 'top';
+        const want = top && s.topMat ? s.topMat : s.mat;
+        const key = mats[want] ? want : 'concrete';
+        const col = top && s.topColor ? s.topColor : s.color;
         if (!groups.has(key)) groups.set(key, { pos: [], nor: [], uv: [], puv: [], fi: [], col: [] });
         const g = groups.get(key);
         const scale = 1 / (mats[key]?.uvScale || 2);
@@ -189,7 +193,7 @@ export class Level {
             g.uv.push(vv.U, vv.V);
             g.puv.push(vv.pu, vv.pv);
             g.fi.push(vv.ss, vv.tt, f.w, f.h);
-            g.col.push(s.color.r, s.color.g, s.color.b);
+            g.col.push(col.r, col.g, col.b);
           }
         }
       }
@@ -261,6 +265,46 @@ export class Level {
       if (top > best) { best = top; bs = s; }
     }
     return { y: best, solid: bs };
+  }
+
+  // Every standable surface in the column at (x, z), highest first, as
+  // [{ y, solid, ceil }]: a top with at least `clear` metres of free space
+  // above it (ceil = bottom of the next solid overhead). Used by the
+  // multi-layer nav grid (floors under bridges, roofs, tunnels).
+  surfacesAt(x, z, clear = 1.5, out = []) {
+    out.length = 0;
+    const list = this.nearby(x, z, x, z, this._sList || (this._sList = []));
+    const col = this._sCol || (this._sCol = []);
+    col.length = 0;
+    for (const s of list) {
+      if (!s.collide || x < s.min.x || x > s.max.x || z < s.min.z || z > s.max.z) continue;
+      col.push(s);
+    }
+    for (const s of col) {
+      const top = this.topAt(s, x, z);
+      let ceil = Infinity, ok = true;
+      for (const o of col) {
+        if (o === s) continue;
+        if (this.topAt(o, x, z) <= top + 1e-3) continue;
+        if (o.min.y < top + clear - 1e-3) { ok = false; break; }
+        if (o.min.y < ceil) ceil = o.min.y;
+      }
+      if (ok && !out.some((e) => Math.abs(e.y - top) < 0.05)) out.push({ y: top, solid: s, ceil });
+    }
+    return out.sort((a, b) => b.y - a.y);
+  }
+
+  // Lowest solid underside above height y over a circle (Infinity if open sky)
+  ceilingAt(x, z, y, r = 0.2) {
+    const list = this.nearby(x - r, z - r, x + r, z + r, this._cgList || (this._cgList = []));
+    let best = Infinity;
+    for (const s of list) {
+      if (!s.collide || s.min.y < y || s.min.y >= best) continue;
+      const qx = clamp(x, s.min.x, s.max.x), qz = clamp(z, s.min.z, s.max.z);
+      if ((x - qx) ** 2 + (z - qz) ** 2 > r * r) continue;
+      best = s.min.y;
+    }
+    return best;
   }
 
   // Push a vertical cylinder out of solids. Returns the most significant wall contact.

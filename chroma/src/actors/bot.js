@@ -13,6 +13,11 @@ export const SKILL = {
 };
 
 // ------------------------------------------------------------------ nav grid
+// A grid of 1 m cells with up to MAX_LAYERS standable surfaces per cell, so
+// bots can path along a floor that runs under a bridge, a roof or a tunnel as
+// well as across the deck above it. Node k = layer * N + cell; layer 0 is the
+// topmost surface (on single-layer maps this is exactly the old heightfield).
+const MAX_LAYERS = 4, CLEAR = 1.5;
 export class NavGrid {
   constructor(level, bounds, cell = 1) {
     this.level = level;
@@ -20,74 +25,114 @@ export class NavGrid {
     this.x0 = bounds.minX; this.z0 = bounds.minZ;
     this.w = Math.ceil((bounds.maxX - bounds.minX) / cell);
     this.h = Math.ceil((bounds.maxZ - bounds.minZ) / cell);
-    const N = this.w * this.h;
-    this.hgt = new Float32Array(N);
-    this.solid = new Array(N);
-    this.edge = new Uint8Array(N);
+    const N = this.N = this.w * this.h;
+    const surf = [];
+    const cols = new Array(N);
+    let L = 1;
     for (let j = 0; j < this.h; j++) for (let i = 0; i < this.w; i++) {
       const x = this.x0 + (i + 0.5) * cell, z = this.z0 + (j + 0.5) * cell;
-      const r = level.heightAt(x, z);
-      const k = j * this.w + i;
-      this.hgt[k] = r.solid && r.y > level.killY ? r.y : -Infinity;
-      this.solid[k] = r.solid;
-      // corner variation => cell straddles a ledge
-      let mn = Infinity, mx = -Infinity;
-      for (const [ox, oz] of [[-0.42, -0.42], [0.42, -0.42], [-0.42, 0.42], [0.42, 0.42]]) {
-        const y = level.heightAt(x + ox * cell, z + oz * cell).y;
-        mn = Math.min(mn, y); mx = Math.max(mx, y);
-      }
-      if (mx - mn > 0.6 || !Number.isFinite(mn)) this.edge[k] = 1;
+      const list = level.surfacesAt(x, z, CLEAR, surf).filter((e) => e.y > level.killY).slice(0, MAX_LAYERS);
+      cols[j * this.w + i] = list.map((e) => ({ ...e }));
+      L = Math.max(L, list.length);
     }
-    // cells next to the void are risky
-    for (let j = 0; j < this.h; j++) for (let i = 0; i < this.w; i++) {
-      const k = j * this.w + i;
-      if (!Number.isFinite(this.hgt[k])) continue;
-      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const ii = i + di, jj = j + dj;
-        if (ii < 0 || jj < 0 || ii >= this.w || jj >= this.h || !Number.isFinite(this.hgt[jj * this.w + ii])) { this.edge[k] = 2; break; }
+    this.L = L;
+    const M = N * L;
+    this.hgt = new Float32Array(M).fill(-Infinity);
+    this.ceil = new Float32Array(M).fill(Infinity);
+    this.solid = new Array(M);
+    this.edge = new Uint8Array(M);
+    this.count = new Uint8Array(N);
+    for (let c = 0; c < N; c++) {
+      const list = cols[c];
+      this.count[c] = list.length;
+      list.forEach((e, l) => { const k = l * N + c; this.hgt[k] = e.y; this.ceil[k] = e.ceil; this.solid[k] = e.solid; });
+    }
+    // corner variation => node straddles a ledge (compare the surface nearest in height)
+    const near = (x, z, y) => {
+      let best = null;
+      for (const e of level.surfacesAt(x, z, CLEAR, surf)) if (best === null || Math.abs(e.y - y) < Math.abs(best - y)) best = e.y;
+      return best;
+    };
+    for (let c = 0; c < N; c++) {
+      const i = c % this.w, j = Math.floor(c / this.w);
+      const x = this.x0 + (i + 0.5) * cell, z = this.z0 + (j + 0.5) * cell;
+      for (let l = 0; l < this.count[c]; l++) {
+        const k = l * N + c, y = this.hgt[k];
+        let mn = Infinity, mx = -Infinity;
+        for (const [ox, oz] of [[-0.42, -0.42], [0.42, -0.42], [-0.42, 0.42], [0.42, 0.42]]) {
+          const cy = near(x + ox * cell, z + oz * cell, y);
+          if (cy === null) { mn = -Infinity; break; }
+          mn = Math.min(mn, cy); mx = Math.max(mx, cy);
+        }
+        if (mx - mn > 0.6 || !Number.isFinite(mn)) this.edge[k] = 1;
+        // cells next to the void are risky
+        for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const ii = i + di, jj = j + dj;
+          if (ii < 0 || jj < 0 || ii >= this.w || jj >= this.h || !this.count[jj * this.w + ii]) { this.edge[k] = 2; break; }
+        }
       }
     }
-    this.open = new Float32Array(N);
-    this.g = new Float32Array(N);
-    this.parent = new Int32Array(N);
-    this.stamp = new Uint32Array(N);
-    this.closedStamp = new Uint32Array(N);
+    this.maxIter = Math.min(16000, Math.max(6000, Math.round(M * 0.4)));
+    this.open = new Float32Array(M);
+    this.g = new Float32Array(M);
+    this.parent = new Int32Array(M);
+    this.stamp = new Uint32Array(M);
+    this.closedStamp = new Uint32Array(M);
     this.run = 0;
   }
 
+  // topmost node of the cell under (x, z)
   idx(x, z, clampToGrid = true) {
     let i = Math.floor((x - this.x0) / this.cell), j = Math.floor((z - this.z0) / this.cell);
     if (!clampToGrid && (i < 0 || j < 0 || i >= this.w || j >= this.h)) return -1;
     i = clamp(i, 0, this.w - 1); j = clamp(j, 0, this.h - 1);
     return j * this.w + i;
   }
+  // the node someone at (x, y, z) stands on (or is above)
+  idxAt(x, y, z) {
+    const c = this.idx(x, z);
+    const n = this.count[c];
+    for (let l = 0; l < n; l++) if (this.hgt[l * this.N + c] <= y + 0.6) return l * this.N + c;
+    return n ? (n - 1) * this.N + c : c;
+  }
   center(k, out) {
-    const i = k % this.w, j = Math.floor(k / this.w);
+    const c = k % this.N, i = c % this.w, j = Math.floor(c / this.w);
     return out.set(this.x0 + (i + 0.5) * this.cell, this.hgt[k], this.z0 + (j + 0.5) * this.cell);
   }
   walkable(k) { return k >= 0 && Number.isFinite(this.hgt[k]); }
 
+  // node reached by stepping from node a into cell c (highest surface we can
+  // get onto without bumping our head), or -1
+  into(a, c) {
+    const ha = this.hgt[a], N = this.N;
+    for (let l = 0, n = this.count[c]; l < n; l++) {
+      const b = l * N + c, hb = this.hgt[b];
+      if (hb > ha + 1.05) continue;
+      if (this.ceil[b] < Math.max(ha, hb) + 1.25) continue;
+      return b;
+    }
+    return -1;
+  }
+
   step(a, b) {
-    const ha = this.hgt[a], hb = this.hgt[b];
-    if (!Number.isFinite(hb)) return -1;
-    const dh = hb - ha;
-    if (dh > 1.05) return -1;
+    const dh = this.hgt[b] - this.hgt[a];
+    if (!Number.isFinite(dh) || dh > 1.05) return -1;
     return dh > 0.5 ? 2.2 : 0;
   }
 
   // A* over 8-connected cells. Returns array of Vector3 (with .jump flag) or null.
-  path(from, to, maxIter = 6000) {
-    let s = this.idx(from.x, from.z), t = this.idx(to.x, to.z);
+  path(from, to, maxIter = this.maxIter) {
+    let s = this.idxAt(from.x, from.y ?? 99, from.z), t = this.idxAt(to.x, to.y ?? 99, to.z);
     if (!this.walkable(t)) return null;
-    if (!this.walkable(s)) s = this.nearestWalkable(s);
+    if (!this.walkable(s)) s = this.nearestWalkable(s, from.y);
     if (s < 0) return null;
     const run = ++this.run;
-    const W = this.w;
+    const W = this.w, N = this.N;
     const heap = [];
     const push = (k, f) => { heap.push([f, k]); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
     const pop = () => { const top = heap[0]; const last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
-    const tx = t % W, tz = Math.floor(t / W);
-    const hfn = (k) => { const dx = Math.abs(k % W - tx), dz = Math.abs(Math.floor(k / W) - tz); return Math.max(dx, dz) + 0.414 * Math.min(dx, dz); };
+    const tc = t % N, tx = tc % W, tz = Math.floor(tc / W);
+    const hfn = (k) => { const c = k % N, dx = Math.abs(c % W - tx), dz = Math.abs(Math.floor(c / W) - tz); return Math.max(dx, dz) + 0.414 * Math.min(dx, dz); };
     this.stamp[s] = run; this.g[s] = 0; this.parent[s] = -1;
     push(s, hfn(s));
     let iter = 0, found = false;
@@ -96,18 +141,18 @@ export class NavGrid {
       if (this.closedStamp[k] === run) continue;
       this.closedStamp[k] = run;
       if (k === t) { found = true; break; }
-      const ki = k % W, kj = Math.floor(k / W);
+      const kc = k % N, ki = kc % W, kj = Math.floor(kc / W), hk = this.hgt[k];
       for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
         if (!di && !dj) continue;
         const ni = ki + di, nj = kj + dj;
         if (ni < 0 || nj < 0 || ni >= W || nj >= this.h) continue;
-        const n = nj * W + ni;
-        if (this.closedStamp[n] === run) continue;
+        const n = this.into(k, nj * W + ni);
+        if (n < 0 || this.closedStamp[n] === run) continue;
         const extra = this.step(k, n);
         if (extra < 0) continue;
         if (di && dj) {
-          if (this.step(k, kj * W + ni) < 0 || this.step(k, nj * W + ki) < 0) continue;
-          if (Math.abs(this.hgt[kj * W + ni] - this.hgt[k]) > 0.3 || Math.abs(this.hgt[nj * W + ki] - this.hgt[k]) > 0.3) continue;
+          const a = this.into(k, kj * W + ni), b = this.into(k, nj * W + ki);
+          if (a < 0 || b < 0 || Math.abs(this.hgt[a] - hk) > 0.3 || Math.abs(this.hgt[b] - hk) > 0.3) continue;
         }
         const base = di && dj ? 1.414 : 1;
         const cost = base + extra + (this.edge[n] === 2 ? 2.5 : this.edge[n] ? 0.6 : 0);
@@ -145,22 +190,33 @@ export class NavGrid {
     return out;
   }
 
-  nearestWalkable(k) {
-    const W = this.w;
-    const ki = k % W, kj = Math.floor(k / W);
-    for (let r = 1; r < 6; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
-      const ni = ki + di, nj = kj + dj;
-      if (ni < 0 || nj < 0 || ni >= W || nj >= this.h) continue;
-      const n = nj * W + ni;
-      if (this.walkable(n) && !this.edge[n]) return n;
+  nearestWalkable(k, y = 99) {
+    const W = this.w, N = this.N, c = k % N;
+    const ki = c % W, kj = Math.floor(c / W);
+    for (let r = 1; r < 6; r++) {
+      let best = -1, bd = Infinity;
+      for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
+        const ni = ki + di, nj = kj + dj;
+        if (ni < 0 || nj < 0 || ni >= W || nj >= this.h) continue;
+        const nc = nj * W + ni;
+        for (let l = 0; l < this.count[nc]; l++) {
+          const n = l * N + nc;
+          if (this.edge[n]) continue;
+          const d = Math.abs(this.hgt[n] - y);
+          if (d < bd) { bd = d; best = n; }
+        }
+      }
+      if (best >= 0) return best;
     }
     return -1;
   }
 
   randomCell(filter, tries = 40) {
     for (let i = 0; i < tries; i++) {
-      const k = Math.floor(Math.random() * this.w * this.h);
-      if (this.walkable(k) && this.edge[k] !== 2 && (!filter || filter(k))) return k;
+      const c = Math.floor(Math.random() * this.N), n = this.count[c];
+      if (!n) continue;
+      const k = Math.floor(Math.random() * n) * this.N + c;
+      if (this.edge[k] !== 2 && (!filter || filter(k))) return k;
     }
     return -1;
   }
@@ -221,7 +277,7 @@ export class Bot {
   }
 
   ownerAround(p) {
-    const r = this.world.level.heightAt(p.x, p.z);
+    const r = this.world.level.groundAt(p.x, p.z, p.y + 0.5, 0.05, 0.8); // the surface at p's height (floors under bridges too)
     if (!r.solid?.sideFace?.top) return -1;
     _t.set(p.x, r.y, p.z);
     return this.world.paint.ownerAt(r.solid.sideFace.top, _t);

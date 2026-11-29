@@ -328,6 +328,10 @@ export class Fighter {
     this.wall = w.level.collide(this.pos, this.vel, r, h, wasGround ? 0.5 : 0.3);
     const prevY = this.pos.y;
     this.pos.y += this.vel.y * dt;
+    if (this.vel.y > 0) { // bump your head on bridges / roofs instead of being shoved sideways out from under them
+      const ceil = w.level.ceilingAt(this.pos.x, this.pos.z, prevY + h - 0.02, r * 0.8);
+      if (this.pos.y + h > ceil) { this.pos.y = Math.max(prevY, ceil - h); this.vel.y = 0; }
+    }
     const g = w.level.groundAt(this.pos.x, this.pos.z, Math.max(prevY, this.pos.y), 0.2, wasGround ? 0.55 : 0.12);
     if (g.solid && this.vel.y <= 0.01 && this.pos.y <= g.y + (wasGround ? 0.4 : 0.001)) {
       if (!wasGround && this.vel.y < -3) this.onLand(-this.vel.y);
