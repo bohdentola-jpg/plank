@@ -96,6 +96,8 @@ export const WEAPON_IDS = Object.keys(WEAPONS);
 // splats are 12% wider (~+25% area per hit), trail drops land every 0.82x the distance,
 // and rollers/brushes roll a further 6% wider.
 export const PAINT_TUNE = { radius: 1.12, trailGap: 0.82, roll: 1.06 };
+// Every charger gets a real scope (zoom + lens overlay while charging) unless its def says `scope: false`.
+export const hasScope = (def) => def?.type === 'charger' && def.scope !== false;
 
 export const SUBS = {
   bomb: { name: 'Splash Bomb', ink: 0.65, desc: 'A classic bomb. Bounces, beeps, bursts.' },

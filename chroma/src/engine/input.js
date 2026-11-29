@@ -122,7 +122,7 @@ export class Input {
 
   action(name) {
     switch (name) {
-      case 'fire': return this.mouse[0] && this.locked || this.padDown(PAD.RT);
+      case 'fire': return this.mouse[0] && this.locked || this.padDown(PAD.RT) || (this.locked && this.down('KeyF')); // F: keyboard fire / charge
       case 'sub': return (this.mousePressed[2] && this.locked) || this.padPressed(PAD.RB);
       case 'goo': return this.down('ShiftLeft') || this.down('ShiftRight') || this.padDown(PAD.LT);
       case 'jump': return this.pressed('Space') || this.padPressed(PAD.A);
