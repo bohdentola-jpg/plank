@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { buildBombModel, OUTLINE_MAT } from './character.js';
 import { rand, clamp, segCapsuleDistSq } from '../util.js';
+import { ARSENAL, NEW_SUBS, NEW_SPECIALS, CLASSES, CLASS_INFO } from './arsenal.js';
 
 export const WEAPONS = {
   spritzer: {
@@ -89,7 +90,17 @@ export const WEAPONS = {
     moveMul: 0.88, sub: 'bomb', special: 'jetpack', specialCost: 180,
   },
 };
+// the extended arsenal (arsenal.js): an entry with `from` copies that weapon's mechanics first
+for (const [id, d] of Object.entries(ARSENAL)) {
+  const { from, ...rest } = d;
+  WEAPONS[id] = { ...(from ? WEAPONS[from] : {}), ...rest, id };
+}
 export const WEAPON_IDS = Object.keys(WEAPONS);
+// CPUs never carry story rewards (those show who beat a story)
+export const BOT_WEAPON_IDS = WEAPON_IDS.filter((id) => !WEAPONS[id].story);
+// one weapon per class, for shop windows and showcases
+export const SHOWCASE_IDS = CLASSES.map((c) => WEAPON_IDS.find((id) => WEAPONS[id].type === c.type)).filter(Boolean);
+export { CLASSES, CLASS_INFO };
 
 export const SUBS = {
   bomb: { name: 'Splash Bomb', ink: 0.65, desc: 'A classic bomb. Bounces, beeps, bursts.' },
@@ -98,6 +109,7 @@ export const SUBS = {
   skid: { name: 'Skid Bomb', ink: 0.6, desc: 'Slides along the ground painting a line, then explodes.' },
   sprinkler: { name: 'Spritz Sprinkler', ink: 0.6, desc: 'Sticks to a surface and sprays ink around for a while.' },
 };
+Object.assign(SUBS, NEW_SUBS);
 export const SPECIALS = {
   barrage: { name: 'Paint Barrage', desc: 'Lob a volley of giant ink balls at the area you aim at.' },
   nova: { name: 'Ink Nova', desc: 'Leap into the air and slam down in a huge burst of ink.' },
@@ -106,6 +118,7 @@ export const SPECIALS = {
   camo: { name: 'Chroma Camo', desc: 'Blend in like a true chameleon — invisible, faster, refilling.' },
   shield: { name: 'Bubble Shield', desc: 'Pop a bubble that blocks enemy fire for you and your team.' },
 };
+Object.assign(SPECIALS, NEW_SPECIALS);
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _dn = new THREE.Vector3(0, -1, 0);
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _zAxis = new THREE.Vector3(0, 0, 1);
@@ -117,7 +130,8 @@ export class Combat {
     this.max = 600;
     this.proj = [];
     for (let i = 0; i < this.max; i++) {
-      this.proj.push({ alive: false, pos: new THREE.Vector3(), vel: new THREE.Vector3(), team: 0, owner: null, kind: 'drop', dmg: 0, splat: 0.7, travelled: 0, range: 10, trailAcc: 0, trailEvery: 2, trail: 0.4, size: 0.1, grav: 0, def: null, falloff: 0 });
+      this.proj.push({ alive: false, pos: new THREE.Vector3(), vel: new THREE.Vector3(), team: 0, owner: null, kind: 'drop', dmg: 0, splat: 0.7, travelled: 0, range: 10, trailAcc: 0, trailEvery: 2, trail: 0.4, size: 0.1, grav: 0, def: null, falloff: 0,
+        ring: null, ro: new THREE.Vector3(), rf: new THREE.Vector3(), rs: new THREE.Vector3(), hits: new Map() });
     }
     this.cursor = 0;
     const geo = new THREE.SphereGeometry(1, 12, 10);
@@ -129,6 +143,14 @@ export class Combat {
     this.mesh.count = 0;
     this.mesh.castShadow = false;
     world.scene.add(this.mesh);
+    // ringer projectiles draw as spinning tori
+    this.ringMesh = new THREE.InstancedMesh(new THREE.TorusGeometry(1, 0.22, 8, 24).rotateX(Math.PI / 2), mat, 96);
+    this.ringMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.ringMesh.setColorAt(0, new THREE.Color());
+    this.ringMesh.frustumCulled = false;
+    this.ringMesh.count = 0;
+    world.scene.add(this.ringMesh);
+    this.sentries = [];
     this.bombs = [];
     this.sprinklers = [];
     this.clouds = [];
@@ -171,28 +193,40 @@ export class Combat {
     p.alive = true; p.kind = kind; p.owner = owner; p.team = owner.team;
     p.pos.copy(origin); p.vel.copy(vel);
     p.travelled = 0; p.trailAcc = 0;
-    Object.assign(p, { dmg: 0, splat: 0.7, range: 99, trailEvery: 0, trail: 0, size: 0.1, grav: 0, def: null, blastR: 0, falloff: 0.6, burst: false, life: 0, cosmetic: false, fell: false }, opts);
+    Object.assign(p, { dmg: 0, splat: 0.7, range: 99, trailEvery: 0, trail: 0, size: 0.1, grav: 0, def: null, blastR: 0, falloff: 0.6, burst: false, life: 0, cosmetic: false, fell: false, ring: null }, opts);
     p.splashDmg = opts?.splashDmg;
+    if (p.ring) this.setupRing(p, origin, vel);
     const n = this.world.net;
     if (n?.role === 'client') {
       p.cosmetic = true;
       if (owner === n.local && !this.silent) {
-        const o = {}; for (const k of ['dmg', 'splat', 'range', 'trailEvery', 'trail', 'size', 'grav', 'blastR', 'splashDmg', 'falloff', 'burst']) if (p[k] !== undefined) o[k] = p[k];
+        const o = {}; for (const k of ['dmg', 'splat', 'range', 'trailEvery', 'trail', 'size', 'grav', 'blastR', 'splashDmg', 'falloff', 'burst', 'ring']) if (p[k] !== undefined && p[k] !== null) o[k] = p[k];
         n.action({ m: 'fire', k: kind, p: v3a(origin), v: v3a(vel), o }, owner);
       }
     } else if (n?.role === 'host' && !this.silent) {
-      n.emit({ e: 'proj', k: kind, p: v3a(origin), v: v3a(vel), s: p.size, g: p.grav, r: Math.round(p.range * 10) / 10, t: p.team, b: p.burst ? 1 : 0 }, n.fromPeer);
+      n.emit({ e: 'proj', k: kind, p: v3a(origin), v: v3a(vel), s: p.size, g: p.grav, r: Math.round(p.range * 10) / 10, t: p.team, b: p.burst ? 1 : 0, rg: p.ring || undefined }, n.fromPeer);
     }
     return p;
   }
 
   // a projectile that only exists to be seen (clients render host projectiles this way)
-  fireCosmetic(team, kind, origin, vel, size, grav, range) {
+  fireCosmetic(team, kind, origin, vel, size, grav, range, ring = null) {
     const p = this.alloc();
     p.alive = true; p.kind = kind; p.owner = null; p.team = team;
     p.pos.copy(origin); p.vel.copy(vel);
-    Object.assign(p, { travelled: 0, trailAcc: 0, dmg: 0, splat: 0.7, range, trailEvery: 0, trail: 0, size, grav, def: null, blastR: 0, falloff: 0.6, burst: false, life: 0, cosmetic: true, fell: false });
+    Object.assign(p, { travelled: 0, trailAcc: 0, dmg: 0, splat: 0.7, range, trailEvery: 0, trail: 0, size, grav, def: null, blastR: 0, falloff: 0.6, burst: false, life: 0, cosmetic: true, fell: false, ring });
+    if (ring) this.setupRing(p, origin, vel);
     return p;
+  }
+
+  // ringer: the path is a closed loop from where it was thrown (so every
+  // machine can draw it from the throw alone)
+  setupRing(p, origin, vel) {
+    p.ro.copy(origin);
+    p.rf.copy(vel).normalize();
+    p.rs.crossVectors(_up, p.rf);
+    if (p.rs.lengthSq() < 1e-6) p.rs.set(1, 0, 0); else p.rs.normalize();
+    p.hits.clear();
   }
 
   // ---------------------------------------------------------------- mains
@@ -203,6 +237,15 @@ export class Combat {
     _v.normalize().multiplyScalar(def.speed * rand(0.96, 1.04));
     this.fire(owner, 'drop', origin, _v, { dmg: def.dmg, splat: def.splat, range: def.range * rand(0.92, 1.05), trailEvery: def.trailEvery, trail: def.trail, size: 0.13, def });
     this.world.fx.spawn(origin, _v.clone().multiplyScalar(0.15), this.color(owner.team), 0.07, 0.12, { grav: 0 });
+  }
+
+  // Spectrum Restorer: the main shot plus two weaker side shots
+  prismShot(owner, origin, dir, def, airborne) {
+    this.shooter(owner, origin, dir, def, airborne, 0.5);
+    for (const s of [-1, 1]) {
+      _c.copy(dir).applyAxisAngle(_up, s * 0.13);
+      this.shooter(owner, origin, _c, { ...def, dmg: def.dmg * 0.6, splat: def.splat * 0.85 }, airborne, 0.6);
+    }
   }
 
   blaster(owner, origin, dir, def, opts = {}) {
@@ -217,8 +260,16 @@ export class Combat {
       _v.set(Math.sin(yaw) * Math.cos(pitch + dy), Math.sin(pitch + dy), Math.cos(yaw) * Math.cos(pitch + dy)).multiplyScalar(sp);
       this.fire(owner, 'slosh', origin, _v, { dmg, splat, grav: 1, size, trailEvery: 1.3, trail: 0.45, def });
     };
+    const mkYaw = (yw, sp, dy, dmg) => {
+      _v.set(Math.sin(yw) * Math.cos(pitch + dy), Math.sin(pitch + dy), Math.cos(yw) * Math.cos(pitch + dy)).multiplyScalar(sp);
+      this.fire(owner, 'slosh', origin, _v, { dmg, splat: 0.7, grav: 1, size: 0.17, trailEvery: 1.3, trail: 0.45, def });
+    };
+    const n = def.drops || 4;
     mk(def.speed, 0, 0.3, def.dmg, def.splat);
-    for (let i = 1; i <= 4; i++) mk(def.speed * (1 - i * 0.1), -i * 0.03, 0.17, def.dmgSmall, 0.7);
+    for (let i = 1; i <= n; i++) {
+      const fan = def.fan ? (i % 2 ? 1 : -1) * def.fan * (i / n) : 0;
+      if (fan) { const y0 = yaw; mkYaw(y0 + fan, def.speed * (1 - i * (0.4 / n)), -i * (0.12 / n), def.dmgSmall); } else mk(def.speed * (1 - i * (0.4 / n)), -i * (0.12 / n), 0.17, def.dmgSmall, 0.7);
+    }
     this.world.fx.splash(origin, _up, this.color(owner.team), 6, 3, 0.07);
   }
 
@@ -251,7 +302,7 @@ export class Combat {
     const full = charge >= 0.999;
     const yaw = Math.atan2(dir.x, dir.z);
     const pitch = Math.asin(clamp(dir.y, -1, 1));
-    const spread = full ? 0.06 : 0.11 + (1 - charge) * 0.1;
+    const spread = (full ? 0.06 : 0.11 + (1 - charge) * 0.1) * (def.fan || 1);
     const speed = def.speed * (0.55 + 0.45 * charge);
     const range = def.minRange + (def.maxRange - def.minRange) * charge;
     const dmg = def.dmgMin + (def.dmgFull - def.dmgMin) * charge;
@@ -278,7 +329,7 @@ export class Combat {
     }
     if (chop) {
       _v.copy(dir).setY(Math.max(-0.2, dir.y)).normalize().multiplyScalar(def.waveSpeed);
-      this.fire(owner, 'wave', origin, _v, { dmg: 70, splat: 0.9, range: def.waveRange, size: 0.34, trailEvery: 0.7, trail: 0.6, def });
+      this.fire(owner, 'wave', origin, _v, { dmg: def.chopWaveDmg ?? 70, splat: 0.9, range: def.waveRange, size: 0.34, trailEvery: 0.7, trail: 0.6, def });
     } else {
       const yaw = Math.atan2(dir.x, dir.z);
       for (let i = 0; i < 5; i++) {
@@ -304,17 +355,19 @@ export class Combat {
     const blk = this.blocked(origin, _b, owner.team, dmg);
     let blockedAt = false;
     if (blk) { end = blk.t * end; blockedAt = true; }
-    let victim = null, vt = end;
+    // every fighter on the line, nearest first; a full-charge piercing beam goes through several
+    const onLine = [];
+    _b.copy(origin).addScaledVector(dir, end);
     for (const f of w.fighters) {
       if (!f.alive || f.team === owner.team || f.invuln > 0) continue;
-      _b.copy(origin).addScaledVector(dir, end);
       const d2 = segCapsuleDistSq(origin, _b, f.pos.x, f.pos.y + 0.3, f.pos.y + f.hitHeight(), f.pos.z);
-      if (d2 < 0.45 * 0.45) {
-        const t = _v.subVectors(f.pos, origin).dot(dir);
-        if (t < vt) { vt = t; victim = f; }
-      }
+      if (d2 < 0.45 * 0.45) onLine.push({ f, t: _v.subVectors(f.pos, origin).dot(dir) });
     }
-    if (victim) { end = vt; this.damage(victim, dmg, owner, 'beam'); }
+    onLine.sort((a, b) => a.t - b.t);
+    const hits = onLine.slice(0, full ? Math.max(1, def.pierce || 1) : 1);
+    const victim = hits.length ? hits[0].f : null;
+    for (const h of hits) this.damage(h.f, dmg, owner, 'beam');
+    if (hits.length && hits.length >= (full ? Math.max(1, def.pierce || 1) : 1)) end = hits[hits.length - 1].t;
     const col = this.color(owner.team);
     for (let d = 1.2; d < end; d += 1.0) {
       _a.copy(origin).addScaledVector(dir, d);
@@ -349,8 +402,128 @@ export class Combat {
     this.world.audio?.sfx(charge >= 0.999 ? 'charge_shot' : 'shoot_heavy', { ...posOf(origin), volume: 0.8 });
   }
 
+  // Hose: one tick of a continuous stream (or a cone of them). Damages the first
+  // foe on each ray (each foe at most once per tick); returns the ray ends.
+  stream(owner, origin, dir, def, reach, tick) {
+    const w = this.world;
+    const rays = Math.max(1, def.rays || 1), cone = THREE.MathUtils.degToRad(def.cone || 0);
+    const yaw = Math.atan2(dir.x, dir.z), pitch = Math.asin(clamp(dir.y, -1, 1));
+    const hitF = new Set(), ends = [];
+    for (let i = 0; i < rays; i++) {
+      const off = rays > 1 ? (i / (rays - 1) - 0.5) * cone : 0;
+      const d = new THREE.Vector3(Math.sin(yaw + off) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw + off) * Math.cos(pitch));
+      const len = reach * (rays > 1 ? 0.88 + 0.12 * Math.cos(off * 4) : 1);
+      const hit = w.level.raycast(origin, d, len);
+      let end = hit ? hit.t : len;
+      _b.copy(origin).addScaledVector(d, end);
+      const blk = this.blocked(origin, _b, owner.team, def.dps * tick * 0.6);
+      if (blk) end *= blk.t;
+      let victim = null, vt = end;
+      _b.copy(origin).addScaledVector(d, end);
+      for (const f of w.fighters) {
+        if (!f.alive || f.team === owner.team || f.invuln > 0) continue;
+        const d2 = segCapsuleDistSq(origin, _b, f.pos.x, f.pos.y + 0.3, f.pos.y + f.hitHeight(), f.pos.z);
+        if (d2 < 0.42 * 0.42) { const t = _v.subVectors(f.pos, origin).dot(d); if (t < vt) { vt = t; victim = f; } }
+      }
+      if (victim) { hitF.add(victim); end = Math.max(0.3, vt); }
+      ends.push({ dir: d, end, hit: !victim && !blk && hit ? hit : null, victim });
+    }
+    for (const f of hitF) {
+      this.damage(f, def.dps * tick, owner, 'stream');
+      if (Math.random() < 0.35) w.fx.splash(f.pos.clone().setY(f.pos.y + 0.9), dir, this.color(owner.team), 4, 2.5, 0.05);
+    }
+    return ends;
+  }
+
+  // Ringer: throw one ring (k-th of the volley; pairs loop out on opposite sides)
+  ring(owner, origin, dir, def, k = 0) {
+    const sgn = def.rings > 1 ? (k % 2 ? -1 : 1) : 1;
+    const R = def.reachR, C = R * def.curl * sgn;
+    const T = (R * 2.25) / def.ringSpeed;
+    _v.copy(dir); _v.y = clamp(_v.y, -0.35, 0.35); _v.normalize().multiplyScalar(def.ringSpeed);
+    this.fire(owner, 'ring', origin, _v, { dmg: def.dmg, splat: def.splat, range: R, size: def.ringSize, trailEvery: def.trailEvery, trail: def.trail, def, ring: [Math.round(R * 100) / 100, Math.round(C * 100) / 100, Math.round(T * 1000) / 1000] });
+  }
+
+  stepRing(p, dt) {
+    const w = this.world;
+    p.life += dt;
+    const [R, C, T] = p.ring;
+    const s = Math.min(1, p.life / T);
+    // straight out along the aim, a wide turn at the far end, home again off to one side
+    const sn = Math.sin(Math.PI * s);
+    _b.copy(p.ro).addScaledVector(p.rf, R * sn).addScaledVector(p.rs, C * sn * sn * s * 2);
+    _a.copy(p.pos);
+    const seg = _c.subVectors(_b, _a);
+    const step = seg.length();
+    if (step > 1e-5) {
+      seg.divideScalar(step);
+      const hit = w.level.raycast(_a, seg, step + p.size * 0.5);
+      if (hit) {
+        if (!p.cosmetic) this.paint(p.owner, hit.point, p.splat, { drips: Math.abs(hit.normal.y) < 0.5 ? 2 : 0 });
+        w.fx.splash(hit.point, hit.normal, this.color(p.team), 7, 3, 0.06);
+        p.alive = false;
+        return;
+      }
+      if (!p.cosmetic) {
+        if (this.domes.length || w.fighters.some((f) => f.shieldOpen)) { if (this.blocked(_a, _b, p.team, p.dmg)) { p.alive = false; return; } }
+        const pass = s < 0.5 ? 1 : 2;
+        const rr = 0.42 + p.size * 0.6;
+        for (const f of w.fighters) {
+          if (!f.alive || f.team === p.team || f.invuln > 0 || p.hits.get(f) === pass) continue;
+          const d2 = segCapsuleDistSq(_a, _b, f.pos.x, f.pos.y + 0.3, f.pos.y + f.hitHeight(), f.pos.z);
+          if (d2 < rr * rr) {
+            p.hits.set(f, pass);
+            this.damage(f, p.dmg, p.owner, 'ring');
+            w.fx.splash(_b, seg, this.color(p.team), 6, 3, 0.06);
+          }
+        }
+        p.trailAcc += step;
+        if (p.trailAcc >= p.trailEvery) {
+          p.trailAcc = 0;
+          const down = w.level.raycast(_b, _dn, 4);
+          if (down) this.paint(p.owner, down.point, p.trail * rand(0.85, 1.15));
+        }
+      }
+      p.pos.copy(_b);
+      p.vel.copy(seg).multiplyScalar(step / Math.max(dt, 1e-4));
+    }
+    if (s >= 1 || p.pos.y < w.level.killY - 2) {
+      // back home: a last splash where it lands
+      if (!p.cosmetic && s >= 1) { const down = w.level.raycast(p.pos, _dn, 3); if (down) this.paint(p.owner, down.point, p.splat * 0.8); }
+      p.alive = false;
+    }
+  }
+
+  // Mallet: slam the floor in front (full charge adds shockwaves rolling ahead)
+  slam(owner, def, charge, dir, full) {
+    const w = this.world;
+    const fl = Math.hypot(dir.x, dir.z) || 1;
+    const fwd = new THREE.Vector3(dir.x / fl, 0, dir.z / fl);
+    const reach = def.reach * (full ? 1 : 0.8);
+    const from = new THREE.Vector3(owner.pos.x, owner.pos.y + 0.6, owner.pos.z);
+    const wall = w.level.raycast(from, fwd, reach);
+    const at = from.clone().addScaledVector(fwd, wall ? Math.max(0.3, wall.t - 0.25) : reach);
+    const down = w.level.raycast(at, _dn, 2.6);
+    if (down) at.copy(down.point); else at.y = owner.pos.y;
+    at.y += 0.15;
+    if (full) {
+      this.explode(at, owner, def.slamR, def.dmgMax, def.dmgMin, def.slamR * 0.95, { extra: 6 });
+      const n = def.waves || 0;
+      for (let i = 0; i < n; i++) {
+        const off = n > 1 ? (i - (n - 1) / 2) * (1.0 / Math.max(1, n - 1)) : 0;
+        _v.copy(fwd).applyAxisAngle(_up, off).multiplyScalar(def.waveSpeed);
+        this.fire(owner, 'wave', at.clone().setY(at.y + 0.15), _v, { dmg: def.waveDmg, splat: 0.85, range: def.waveRange, size: 0.3, trailEvery: 0.7, trail: 0.58, def });
+      }
+    } else {
+      const k = clamp(charge, 0, 1);
+      const r = def.quickR + (def.slamR * 0.75 - def.quickR) * k, dmg = def.quickDmg + (def.dmgMax * 0.7 - def.quickDmg) * k;
+      this.explode(at, owner, r, dmg, dmg * 0.5, r * 0.9, { extra: 3, sound: 'pop_bomb' });
+    }
+    w.fx.ring(at.clone().setY(at.y - 0.1), this.color(owner.team), 0.3, full ? def.slamR * 1.2 : 1.5, 0.45, { alpha: 0.8 });
+  }
+
   // ---------------------------------------------------------------- subs
-  throwSub(owner, kind, origin, dir, cosmetic = false) {
+  throwSub(owner, kind, origin, dir, cosmetic = false, speed = 0) {
     const w = this.world;
     if (this.isClientLocal(owner)) { this.net.action({ m: 'sub', k: kind, p: v3a(origin), d: v3a(dir) }, owner); cosmetic = true; }
     else if (this.isClient()) cosmetic = true;
@@ -358,14 +531,17 @@ export class Combat {
     m.position.copy(origin);
     w.scene.add(m);
     const vel = dir.clone().normalize();
-    if (kind === 'skid') { vel.y = 0; vel.normalize().multiplyScalar(9); vel.y = 2; }
+    if (speed) { vel.multiplyScalar(speed); vel.y += 2.5; }
+    else if (kind === 'skid' || kind === 'seeker') { vel.y = 0; vel.normalize().multiplyScalar(kind === 'seeker' ? 7 : 9); vel.y = 2; }
     else if (kind === 'popbomb') { vel.multiplyScalar(14); vel.y += 3.5; }
+    else if (kind === 'mine') { vel.multiplyScalar(9); vel.y += 3; }
     else { vel.multiplyScalar(11.5); vel.y += 4.5; }
     const b = { kind, owner, team: owner.team, mesh: m, pos: origin.clone(), vel, fuse: -1, beeps: 0, life: 0, landed: false, stuck: false, trailAcc: 0, cosmetic };
-    if (!cosmetic) this.emit({ e: 'bomb', k: kind, p: v3a(origin), d: v3a(dir), t: owner.team });
+    if (!cosmetic) this.emit({ e: 'bomb', k: kind, p: v3a(origin), d: v3a(dir), t: owner.team, sp: speed || undefined });
     if (kind === 'sprinkler') {
       for (const s of this.sprinklers) if (s.owner === owner) s.life = 999; // one per owner
     }
+    if (kind === 'mine') for (const o of this.bombs) if (o.kind === 'mine' && o.owner === owner && o.stuck) o.fuse = Math.min(o.fuse, 0.05); // one per owner
     this.bombs.push(b);
     w.audio?.sfx(kind === 'skid' ? 'skid_bomb_launch' : 'bomb_throw', posOf(origin));
   }
@@ -406,6 +582,98 @@ export class Combat {
     const d = dir.clone().setY(0).normalize().multiplyScalar(1.2);
     this.clouds.push({ owner, team: owner.team, grp, mats: [mat, dark], vel: d, t: 7, dropT: 0, hitT: 0, cosmetic: cosmetic || this.isClient() });
     w.audio?.sfx('rain_start', posOf(target));
+  }
+
+  // Tide Surge: a fan of rolling waves across the floor ahead
+  surge(owner, dir) {
+    const fl = Math.hypot(dir.x, dir.z) || 1;
+    const from = owner.pos.clone().setY(owner.pos.y + 0.35);
+    for (let i = 0; i < 7; i++) {
+      const off = (i / 6 - 0.5) * 1.2;
+      _v.set(dir.x / fl, 0, dir.z / fl).applyAxisAngle(_up, off).multiplyScalar(15);
+      this.fire(owner, 'wave', from.clone().addScaledVector(_v, 0.05), _v, { dmg: 60, splat: 1.0, range: 15, size: 0.42, trailEvery: 0.6, trail: 0.72 });
+    }
+    this.world.audio?.sfx('special_go', posOf(owner.pos));
+    this.world.fx.splash(from, _up, this.color(owner.team), 20, 6, 0.09, 1.2);
+  }
+
+  // Spectrum Flare: a lobbed prism that bursts into a ring of waves where it lands
+  flare(owner, target) {
+    if (this.isClientLocal(owner)) { this.net.action({ m: 'flare', p: v3a(target) }, owner); this.world.audio?.sfx('special_go', posOf(owner.pos)); return; }
+    const from = owner.pos.clone().setY(owner.pos.y + 2.2);
+    const T = 1.0, g = 20;
+    const vel = new THREE.Vector3((target.x - from.x) / T, (target.y - from.y + 0.5 * g * T * T) / T, (target.z - from.z) / T);
+    this.fire(owner, 'big', from, vel, { dmg: 60, splat: 2.0, grav: 1, size: 0.36, blastR: 2.2, splashDmg: 60 });
+    this.pending.push({ t: T + 0.08, owner, target: target.clone(), flare: true });
+    this.world.audio?.sfx('special_go', posOf(owner.pos));
+  }
+
+  flareBurst(owner, at) {
+    const from = at.clone().setY(at.y + 0.3);
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      _v.set(Math.sin(a), 0, Math.cos(a)).multiplyScalar(13);
+      this.fire(owner, 'wave', from, _v, { dmg: 50, splat: 0.95, range: 9, size: 0.36, trailEvery: 0.65, trail: 0.66 });
+    }
+    this.world.fx.ring(at, new THREE.Color().setHSL(Math.random(), 0.9, 0.65), 0.4, 6, 0.7, { alpha: 0.9 });
+  }
+
+  // Paint Sentry: a little turret that sprays nearby foes for a while
+  sentry(owner, at, cosmetic = false) {
+    const w = this.world;
+    if (this.isClientLocal(owner)) { this.net.action({ m: 'sentry', p: v3a(at) }, owner); w.audio?.sfx('special_go', posOf(owner.pos)); return; }
+    if (!cosmetic) this.emitAll({ e: 'sentry', p: v3a(at), t: owner.team });
+    const g = new THREE.Group();
+    const ink = new THREE.MeshPhysicalMaterial({ color: this.color(owner.team), roughness: 0.25, clearcoat: 1, emissive: this.color(owner.team), emissiveIntensity: 0.15 });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x2b2e3b, roughness: 0.5, metalness: 0.4 });
+    const add = (geo, mat, y, parent = g) => { const m = new THREE.Mesh(geo, mat); m.position.y = y; m.castShadow = true; parent.add(m); m.geometry.userData.own = true; return m; };
+    add(new THREE.CylinderGeometry(0.3, 0.36, 0.18, 16), dark, 0.09);
+    add(new THREE.CylinderGeometry(0.08, 0.1, 0.42, 10), dark, 0.38);
+    const head = new THREE.Group(); head.position.y = 0.66; g.add(head);
+    add(new THREE.SphereGeometry(0.2, 16, 12), ink, 0, head);
+    add(new THREE.CylinderGeometry(0.045, 0.06, 0.32, 10).rotateX(Math.PI / 2).translate(0, 0, 0.2), dark, 0, head);
+    g.position.copy(at);
+    w.scene.add(g);
+    this.sentries.push({ owner, team: owner.team, pos: at.clone(), mesh: g, head, t: 8.5, fireT: 0, aim: Math.random() * 6, cosmetic: cosmetic || this.isClient() });
+    w.audio?.sfx('sprinkler_place', posOf(at));
+  }
+
+  updateSentries(dt) {
+    const w = this.world;
+    this.silent = true; // each machine simulates the sentry's drops itself
+    for (let i = this.sentries.length - 1; i >= 0; i--) {
+      const s = this.sentries[i];
+      s.t -= dt; s.fireT -= dt;
+      let tgt = null, bd = 12;
+      _a.set(s.pos.x, s.pos.y + 0.7, s.pos.z);
+      for (const f of w.fighters) {
+        if (!f.alive || f.team === s.team || f.camoT > 0) continue;
+        const d = f.pos.distanceTo(s.pos);
+        if (d < bd) { _b.set(f.pos.x, f.pos.y + 0.7, f.pos.z); if (w.level.visible(_a, _b)) { bd = d; tgt = f; } }
+      }
+      s.aim = tgt ? Math.atan2(tgt.pos.x - s.pos.x, tgt.pos.z - s.pos.z) : s.aim + dt * 1.6;
+      s.head.rotation.y += Math.atan2(Math.sin(s.aim - s.head.rotation.y), Math.cos(s.aim - s.head.rotation.y)) * Math.min(1, dt * 10);
+      if (s.fireT <= 0 && s.t > 0.3) {
+        s.fireT = tgt ? 0.13 : 0.3;
+        const yaw = s.head.rotation.y;
+        const dist = tgt ? bd : 5 + Math.random() * 3;
+        const dy = tgt ? (tgt.pos.y + 0.6 - _a.y) / Math.max(1, dist) : -0.18;
+        _v.set(Math.sin(yaw), dy, Math.cos(yaw)).normalize();
+        _v.x += rand(-0.06, 0.06); _v.z += rand(-0.06, 0.06);
+        _v.normalize().multiplyScalar(26);
+        _c.copy(_a).addScaledVector(_v, 0.012);
+        if (s.cosmetic) this.fireCosmetic(s.team, 'drop', _c, _v, 0.12, 0, 13);
+        else this.fire(s.owner, 'drop', _c, _v, { dmg: 22, splat: 0.66, range: 13, trailEvery: 2, trail: 0.36, size: 0.12 });
+      }
+      const k = clamp(s.t / 0.4, 0, 1);
+      s.mesh.scale.setScalar(Math.min(1, (8.5 - s.t) / 0.25) * (0.3 + 0.7 * k));
+      if (s.t <= 0 || (!s.cosmetic && s.owner && s.owner.alive === false && s.t < 7.8)) {
+        w.fx.splash(s.pos.clone().setY(s.pos.y + 0.5), _up, this.color(s.team), 14, 4, 0.08);
+        this.disposeMesh(s.mesh);
+        this.sentries.splice(i, 1);
+      }
+    }
+    this.silent = false;
   }
 
   bubble(owner, cosmetic = false, at = null) {
@@ -499,7 +767,8 @@ export class Combat {
       const t = ((cx - a.x) * fw.x + (cz - a.z) * fw.z) / den;
       if (t < 0 || t > 1) continue;
       const px = a.x + dx * t - cx, py = a.y + dy * t - cy, pz = a.z + dz * t - cz;
-      if (px * px + py * py + pz * pz < 0.85 * 0.85 && (!best || t < best.t)) best = { t, brella: f };
+      const cr = f.weapon?.canopyR || 0.85;
+      if (px * px + py * py + pz * pz < cr * cr && (!best || t < best.t)) best = { t, brella: f };
     }
     if (best) {
       if (best.shield) { best.shield.hp -= dmg; }
@@ -524,13 +793,24 @@ export class Combat {
     for (let i = this.pending.length - 1; i >= 0; i--) {
       const q = this.pending[i];
       q.t -= dt;
-      if (q.t <= 0) { this.launchBig(q.owner, q.target); this.pending.splice(i, 1); }
+      if (q.t <= 0) { if (q.flare) this.flareBurst(q.owner, q.target); else this.launchBig(q.owner, q.target); this.pending.splice(i, 1); }
     }
-    let n = 0;
+    let n = 0, nr = 0;
     for (const p of this.proj) {
       if (!p.alive) continue;
       this.stepProjectile(p, dt);
       if (!p.alive) continue;
+      if (p.kind === 'ring') {
+        if (nr < 96) {
+          _q.setFromAxisAngle(_up, p.life * 14);
+          _s.setScalar(p.size);
+          _m.compose(p.pos, _q, _s);
+          this.ringMesh.setMatrixAt(nr, _m);
+          this.ringMesh.setColorAt(nr, this.color(p.team));
+          nr++;
+        }
+        continue;
+      }
       const sp = p.vel.length();
       _q.setFromUnitVectors(_zAxis, _v.copy(p.vel).divideScalar(sp || 1));
       const st = p.kind === 'drop' || p.kind === 'arrow' ? 1 + Math.min(sp * 0.05, p.kind === 'arrow' ? 4 : 1.6) : p.kind === 'wave' ? 0.5 : 1.15;
@@ -543,6 +823,9 @@ export class Combat {
     }
     this.mesh.count = n;
     if (n) { this.mesh.instanceMatrix.needsUpdate = true; this.mesh.instanceColor.needsUpdate = true; }
+    this.ringMesh.count = nr;
+    if (nr) { this.ringMesh.instanceMatrix.needsUpdate = true; this.ringMesh.instanceColor.needsUpdate = true; }
+    this.updateSentries(dt);
     this.updateBombs(dt);
     this.updateSprinklers(dt);
     this.updateClouds(dt);
@@ -565,6 +848,7 @@ export class Combat {
   }
 
   stepProjectile(p, dt) {
+    if (p.kind === 'ring') { this.stepRing(p, dt); return; }
     const w = this.world;
     p.life += dt;
     const g = p.grav ? 20 : (p.travelled > p.range ? 34 : 0);
@@ -665,7 +949,13 @@ export class Combat {
           if (hit) {
             b.pos.copy(hit.point).addScaledVector(hit.normal, b.kind === 'skid' ? 0.08 : 0.16);
             if (b.kind === 'popbomb') { done = true; }
-            else if (b.kind === 'sticky' || b.kind === 'sprinkler') {
+            else if (b.kind === 'cluster' && hit.normal.y > 0.5) { done = true; b.split = true; }
+            else if (b.kind === 'mine' && hit.normal.y > 0.5) {
+              b.stuck = true; b.landed = true; b.vel.set(0, 0, 0); b.fuse = 99; b.armT = 0.7;
+              b.mesh.quaternion.setFromUnitVectors(_up, hit.normal);
+              if (!b.cosmetic) this.paint(b.owner, hit.point, 0.7);
+              w.audio?.sfx('sticky_attach', posOf(b.pos));
+            } else if (b.kind === 'sticky' || b.kind === 'sprinkler') {
               b.stuck = true; b.normal = hit.normal.clone(); b.vel.set(0, 0, 0);
               b.fuse = b.kind === 'sticky' ? 1.25 : -1;
               w.audio?.sfx(b.kind === 'sticky' ? 'sticky_attach' : 'sprinkler_place', posOf(b.pos));
@@ -675,8 +965,8 @@ export class Combat {
                 this.bombs.splice(i, 1);
                 continue;
               }
-            } else if (b.kind === 'skid') {
-              if (hit.normal.y > 0.6) { b.landed = true; b.vel.y = 0; if (b.fuse < 0) b.fuse = 1.7; }
+            } else if (b.kind === 'skid' || b.kind === 'seeker') {
+              if (hit.normal.y > 0.6) { b.landed = true; b.vel.y = 0; if (b.fuse < 0) b.fuse = b.kind === 'seeker' ? 3.2 : 1.7; }
               else { const vn = b.vel.dot(hit.normal); b.vel.addScaledVector(hit.normal, -vn * 2); }
             } else {
               const vn = b.vel.dot(hit.normal);
@@ -687,29 +977,63 @@ export class Combat {
             }
           } else b.pos.addScaledVector(b.vel, dt);
         }
-        if (b.kind === 'skid' && b.landed) {
+        if (b.kind === 'seeker' && b.landed) {
+          // crawl toward the nearest foe in reach
+          let best = null, bd = 14;
+          for (const f of w.fighters) {
+            if (!f.alive || f.team === b.team) continue;
+            const d = Math.hypot(f.pos.x - b.pos.x, f.pos.z - b.pos.z);
+            if (d < bd && Math.abs(f.pos.y - b.pos.y) < 2.5) { bd = d; best = f; }
+          }
+          const sp = Math.hypot(b.vel.x, b.vel.z) || 1;
+          if (best) {
+            const want = Math.atan2(best.pos.x - b.pos.x, best.pos.z - b.pos.z), cur = Math.atan2(b.vel.x, b.vel.z);
+            let da = want - cur; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
+            const na = cur + clamp(da, -3 * dt, 3 * dt);
+            b.vel.x = Math.sin(na) * 7; b.vel.z = Math.cos(na) * 7;
+            if (bd < 1.0 && !b.cosmetic) b.fuse = Math.min(b.fuse, 0.02);
+          } else { b.vel.x *= 7 / sp; b.vel.z *= 7 / sp; }
+          b.mesh.rotation.y = Math.atan2(b.vel.x, b.vel.z);
+        }
+        if ((b.kind === 'skid' || b.kind === 'seeker') && b.landed) {
           // keep sliding along the floor painting a line
           const g = w.level.groundAt(b.pos.x, b.pos.z, b.pos.y + 0.3, 0.1, 0.6);
           if (Number.isFinite(g.y)) b.pos.y = g.y + 0.08;
           b.trailAcc += dt;
           if (b.trailAcc > 0.06) { b.trailAcc = 0; this.paint(b.owner, b.pos.clone().setY(b.pos.y - 0.05), 0.42, { wobble: 0.1 }); }
-          b.mesh.rotation.y += dt * 12;
+          if (b.kind === 'skid') b.mesh.rotation.y += dt * 12;
         }
+      }
+      if (b.kind === 'mine' && b.stuck && b.fuse > 1) {
+        // armed mine: wait for a foe to step close (the host decides)
+        b.armT -= dt;
+        if (b.armT <= 0 && !b.cosmetic) {
+          for (const f of w.fighters) {
+            if (!f.alive || f.team === b.team || f.invuln > 0) continue;
+            if (Math.hypot(f.pos.x - b.pos.x, f.pos.z - b.pos.z) < 1.7 && Math.abs(f.pos.y - b.pos.y) < 1.4) { b.fuse = 0.3; w.audio?.sfx('bomb_beep', { ...posOf(b.pos), pitch: 1.4 }); break; }
+          }
+        }
+        b.mesh.userData.inkMat.emissiveIntensity = 0.6 + Math.max(0, Math.sin(b.life * 3)) * 0.8;
       }
       b.mesh.position.copy(b.pos);
       if (!b.stuck && b.kind !== 'skid') { b.mesh.rotation.x += dt * b.vel.z * 2; b.mesh.rotation.z -= dt * b.vel.x * 2; }
-      if (b.fuse >= 0) {
+      if (b.fuse >= 0 && !(b.kind === 'mine' && b.fuse > 1)) {
         b.fuse -= dt;
         const blink = Math.sin(b.fuse * 40) > 0;
         b.mesh.userData.inkMat.emissiveIntensity = blink ? 5 : 1;
-        const tot = b.kind === 'sticky' ? 1.25 : b.kind === 'skid' ? 1.7 : 0.95;
+        const tot = b.kind === 'sticky' ? 1.25 : b.kind === 'skid' ? 1.7 : b.kind === 'seeker' ? 3.2 : b.kind === 'mine' ? 0.3 : 0.95;
         b.mesh.scale.setScalar(1 + clamp((tot - b.fuse) / tot, 0, 1) * 0.35);
         const beat = Math.floor((tot - b.fuse) / 0.3);
         if (beat > b.beeps && b.beeps < 4 && (b.kind !== 'skid' || b.fuse < 0.6)) { b.beeps = beat; w.audio?.sfx('bomb_beep', { ...posOf(b.pos), pitch: 1 + b.beeps * 0.12 }); }
       }
-      if (done || (b.fuse < 0 && (b.landed || b.stuck)) || b.life > 6 || b.pos.y < w.level.killY - 1) {
-        if (b.pos.y > w.level.killY && !b.cosmetic) {
+      if (done || (b.fuse < 0 && (b.landed || b.stuck)) || b.life > (b.kind === 'mine' ? 24 : 6) || b.pos.y < w.level.killY - 1) {
+        if (b.split) {
+          // cluster: three pop bombs scatter from the first bounce
+          if (!b.cosmetic) for (let k = 0; k < 3; k++) { const a = (k / 3) * Math.PI * 2 + Math.random(); this.throwSub(b.owner, 'popbomb', b.pos.clone().setY(b.pos.y + 0.25), new THREE.Vector3(Math.cos(a), 0.6, Math.sin(a)), false, 4.5); }
+        } else if (b.pos.y > w.level.killY && !b.cosmetic) {
           if (b.kind === 'popbomb') this.explode(b.pos.clone(), b.owner, 2.1, 60, 25, 1.6, { extra: 2, sound: 'pop_bomb' });
+          else if (b.kind === 'mine') this.explode(b.pos.clone(), b.owner, 2.6, 150, 30, 2.4, { extra: 5 });
+          else if (b.kind === 'seeker') this.explode(b.pos.clone(), b.owner, 2.5, 130, 30, 2.4, { extra: 4 });
           else if (b.kind === 'sticky') this.explode(b.pos.clone(), b.owner, 3.8, 180, 35, 3.4, { extra: 7 });
           else if (b.kind === 'skid') this.explode(b.pos.clone(), b.owner, 2.9, 180, 30, 2.6, { extra: 5 });
           else this.explode(b.pos.clone(), b.owner, 3.2, 180, 30, 3.0, { extra: 6 });
@@ -800,13 +1124,16 @@ export class Combat {
     for (const c of this.clouds) this.world.scene.remove(c.grp);
     for (const d of this.domes) this.world.scene.remove(d.mesh);
     for (const b of this.bursts) this.world.scene.remove(b.mesh);
-    this.bombs = []; this.sprinklers = []; this.clouds = []; this.domes = []; this.bursts = []; this.pending = [];
+    for (const s of this.sentries) this.world.scene.remove(s.mesh);
+    this.bombs = []; this.sprinklers = []; this.clouds = []; this.domes = []; this.bursts = []; this.pending = []; this.sentries = [];
   }
 
   dispose() {
     this.clear();
     this.world.scene.remove(this.mesh);
     this.mesh.geometry.dispose();
+    this.world.scene.remove(this.ringMesh);
+    this.ringMesh.geometry.dispose();
     for (const b of this.beams) this.world.scene.remove(b.mesh);
   }
 }

@@ -6,6 +6,8 @@
 import * as THREE from 'three';
 import { clamp, damp, rand } from '../util.js';
 import { HAT, CLOTH, SHOE, migrateLook, randomLook, SKIN_TONES, EYE_COLORS, CRESTS, PATTERNS, PATTERN_COLORS, BOTTOMS } from './gear.js';
+import { buildWeaponMesh, glowMat, restoreTexture, emblemTexture } from './weaponmodels.js';
+import { weaponTypeOf } from './arsenal.js';
 
 export { randomLook, SKIN_TONES, EYE_COLORS, CRESTS, PATTERNS, PATTERN_COLORS, BOTTOMS };
 
@@ -145,7 +147,12 @@ function torsoGeometry(style) {
     varsity: [[0.0, -0.03], [0.17, -0.03], [0.175, 0.08], [0.18, 0.2], [0.19, 0.28], [0.165, 0.345], [0.09, 0.378], [0.0, 0.378]],
     raincoat: [[0.0, -0.22], [0.2, -0.22], [0.185, -0.05], [0.178, 0.1], [0.182, 0.22], [0.188, 0.29], [0.162, 0.35], [0.09, 0.38], [0.0, 0.38]],
     vest: [[0.0, -0.01], [0.168, -0.01], [0.172, 0.1], [0.178, 0.22], [0.172, 0.3], [0.13, 0.355], [0.07, 0.375], [0.0, 0.375]],
+    sweater: [[0.0, -0.04], [0.172, -0.04], [0.178, 0.08], [0.182, 0.2], [0.192, 0.28], [0.168, 0.345], [0.09, 0.38], [0.0, 0.38]],
+    coat: [[0.0, -0.17], [0.196, -0.17], [0.186, -0.04], [0.178, 0.1], [0.182, 0.22], [0.19, 0.29], [0.163, 0.35], [0.09, 0.38], [0.0, 0.38]],
+    guardcoat: [[0.0, -0.17], [0.198, -0.17], [0.188, -0.04], [0.18, 0.1], [0.184, 0.22], [0.192, 0.29], [0.165, 0.35], [0.09, 0.38], [0.0, 0.38]],
+    seacoat: [[0.0, -0.15], [0.2, -0.15], [0.19, -0.03], [0.18, 0.1], [0.184, 0.22], [0.192, 0.29], [0.165, 0.35], [0.09, 0.38], [0.0, 0.38]],
   };
+  profiles.overalls = profiles.tee; profiles.apron = profiles.tee; profiles.cape = profiles.tee;
   const prof = profiles[style] || profiles.tee;
   const g = new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(x, y)), 24);
   g.scale(1, 1, 0.78);
@@ -193,127 +200,11 @@ const DARK = () => wm('dark', () => std(0x2b2e3b, 0.45, 0.45));
 const ACCENT = () => wm('acc', () => std(0xffc93c, 0.4, 0.2));
 const GLASS = () => wm('glass', glassMaterial);
 
-function inkTank(g, ink, pos, len = 0.16, r = 0.045, rot = [Math.PI / 2, 0, 0]) {
-  addMesh(g, geo(`tg${len}${r}`, () => new THREE.CapsuleGeometry(r, len, 6, 14)), GLASS(), { pos, rot, outline: false, shadow: false });
-  addMesh(g, geo(`ti${len}${r}`, () => new THREE.CapsuleGeometry(r * 0.78, len * 0.85, 6, 12)), ink, { pos, rot, outline: false });
-}
-
+// every weapon model is built by weaponmodels.js (one builder per class); this
+// hands it the shared mesh / material helpers so outlines, LOD and camo work
+const W_KIT = { addMesh, geo, wm, std, gooMaterial, glassMaterial };
 export function buildWeaponModel(id, teamColor, type) {
-  const g = new THREE.Group();
-  const ink = gooMaterial(teamColor);
-  g.userData.inkMats = [ink];
-  const muzzle = new THREE.Object3D();
-  const t = type || id;
-  const grip = () => addMesh(g, geo('grip', () => new THREE.BoxGeometry(0.05, 0.13, 0.055)), DARK(), { pos: [0, -0.05, -0.02], rot: [0.3, 0, 0] });
-  if (id === 'spritzer' || id === 'spritzer_jr' || t === 'shooter') {
-    const jr = id === 'spritzer_jr';
-    const c = jr ? 0x8ce06a : 0xf4f1ea;
-    addMesh(g, geo('sBody', () => new THREE.CapsuleGeometry(0.05, 0.22, 6, 14).rotateX(Math.PI / 2)), body(c), { pos: [0, 0.03, 0.1] });
-    addMesh(g, geo('sBand', () => new THREE.CylinderGeometry(0.056, 0.056, 0.05, 16).rotateX(Math.PI / 2)), ACCENT(), { pos: [0, 0.03, 0.2], outline: false });
-    addMesh(g, geo('sNoz', () => new THREE.CylinderGeometry(0.022, 0.03, 0.12, 12).rotateX(Math.PI / 2)), DARK(), { pos: [0, 0.035, 0.33] });
-    inkTank(g, ink, [0, 0.11, 0.07], jr ? 0.16 : 0.12, jr ? 0.05 : 0.042);
-    grip();
-    muzzle.position.set(0, 0.035, 0.4);
-  } else if (id === 'twin') {
-    addMesh(g, geo('dBody', () => new THREE.BoxGeometry(0.06, 0.08, 0.18)), body(0xff7a3c), { pos: [0, 0.03, 0.06] });
-    addMesh(g, geo('dNoz', () => new THREE.CylinderGeometry(0.018, 0.024, 0.08, 10).rotateX(Math.PI / 2)), DARK(), { pos: [0, 0.04, 0.18] });
-    inkTank(g, ink, [0.045, 0.04, 0.04], 0.08, 0.026);
-    grip();
-    muzzle.position.set(0, 0.04, 0.23);
-  } else if (id === 'roller' || id === 'brush') {
-    const brush = id === 'brush';
-    const L = brush ? 0.62 : 0.92;
-    addMesh(g, geo('rh' + L, () => new THREE.CylinderGeometry(0.019, 0.019, L, 10).rotateX(Math.PI / 2)), DARK(), { pos: [0, 0, L / 2] });
-    addMesh(g, geo('rgrip', () => new THREE.CylinderGeometry(0.027, 0.027, 0.16, 10).rotateX(Math.PI / 2)), ACCENT(), { pos: [0, 0, 0.02] });
-    if (brush) {
-      addMesh(g, geo('bFerrule', () => new THREE.CylinderGeometry(0.06, 0.05, 0.1, 14).rotateX(Math.PI / 2)), body(0xd9dee8), { pos: [0, 0, L + 0.04] });
-      const head = addMesh(g, geo('bHead', () => { const gg = new THREE.SphereGeometry(0.11, 16, 12); gg.scale(1.25, 0.55, 1.6); return gg; }), ink, { pos: [0, 0, L + 0.2] });
-      head.name = 'drum';
-      muzzle.position.set(0, 0, L + 0.32);
-    } else {
-      addMesh(g, geo('rframe', () => new THREE.BoxGeometry(0.74, 0.035, 0.05)), DARK(), { pos: [0, 0, L - 0.04] });
-      addMesh(g, geo('rarm', () => new THREE.BoxGeometry(0.035, 0.035, 0.16)), DARK(), { pos: [0.36, 0, L + 0.03] });
-      addMesh(g, geo('rarm', () => new THREE.BoxGeometry(0.035, 0.035, 0.16)), DARK(), { pos: [-0.36, 0, L + 0.03] });
-      const drum = addMesh(g, geo('rdrum', () => new THREE.CylinderGeometry(0.13, 0.13, 0.7, 24).rotateZ(Math.PI / 2)), ink, { pos: [0, -0.02, L + 0.1] });
-      drum.name = 'drum';
-      for (const sx of [0.37, -0.37]) addMesh(g, geo('rcap', () => new THREE.CylinderGeometry(0.135, 0.135, 0.045, 24).rotateZ(Math.PI / 2)), body(0xf4f1ea), { pos: [sx, -0.02, L + 0.1] });
-      inkTank(g, ink, [0, 0.06, L - 0.18], 0.1, 0.035);
-      muzzle.position.set(0, 0, L + 0.12);
-    }
-  } else if (id === 'bucketeer') {
-    addMesh(g, geo('bkt', () => new THREE.CylinderGeometry(0.14, 0.11, 0.22, 20, 1, true)), body(0x5bc0ff), { pos: [0, -0.18, 0.08] });
-    addMesh(g, geo('bktBot', () => new THREE.CircleGeometry(0.11, 20).rotateX(Math.PI / 2)), body(0x5bc0ff), { pos: [0, -0.29, 0.08], outline: false });
-    addMesh(g, geo('bktInk', () => new THREE.CircleGeometry(0.13, 20).rotateX(-Math.PI / 2)), ink, { pos: [0, -0.1, 0.08], outline: false });
-    addMesh(g, geo('bktRim', () => new THREE.TorusGeometry(0.14, 0.012, 6, 24).rotateX(Math.PI / 2)), ACCENT(), { pos: [0, -0.07, 0.08], outline: false });
-    addMesh(g, geo('bktHandle', () => new THREE.TorusGeometry(0.14, 0.01, 6, 20, Math.PI)), DARK(), { pos: [0, -0.07, 0.08], rot: [0, Math.PI / 2, 0], outline: false });
-    muzzle.position.set(0, -0.05, 0.2);
-  } else if (id === 'popper') {
-    addMesh(g, geo('pBarrel', () => new THREE.CylinderGeometry(0.062, 0.062, 0.26, 18).rotateX(Math.PI / 2)), body(0x2a3242), { pos: [0, 0.04, 0.1] });
-    addMesh(g, geo('pBell', () => new THREE.SphereGeometry(0.1, 18, 14)), body(0xffc93c), { pos: [0, 0.04, 0.27], scale: [1, 1, 0.8] });
-    addMesh(g, geo('pMouth', () => new THREE.CylinderGeometry(0.05, 0.05, 0.04, 16).rotateX(Math.PI / 2)), DARK(), { pos: [0, 0.04, 0.35], outline: false });
-    inkTank(g, ink, [0, 0.14, 0.02], 0.1, 0.055, [0, 0, Math.PI / 2]);
-    grip();
-    muzzle.position.set(0, 0.04, 0.38);
-  } else if (id === 'whirlpool') {
-    const barrels = new THREE.Group();
-    barrels.name = 'spinner';
-    barrels.position.set(0, 0, 0.42);
-    g.add(barrels);
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      addMesh(barrels, geo('wBar', () => new THREE.CylinderGeometry(0.016, 0.016, 0.34, 8).rotateX(Math.PI / 2)), DARK(), { pos: [Math.cos(a) * 0.045, Math.sin(a) * 0.045, 0], outline: false });
-    }
-    addMesh(barrels, geo('wRing', () => new THREE.TorusGeometry(0.06, 0.014, 6, 16)), ACCENT(), { pos: [0, 0, 0.14], outline: false });
-    addMesh(g, geo('wDrum', () => new THREE.CylinderGeometry(0.1, 0.1, 0.24, 20).rotateX(Math.PI / 2)), body(0xff5d8f), { pos: [0, 0, 0.12] });
-    inkTank(g, ink, [0, 0.12, 0.1], 0.16, 0.05);
-    addMesh(g, geo('wHandle', () => new THREE.BoxGeometry(0.04, 0.04, 0.22)), DARK(), { pos: [0, 0.1, -0.02] });
-    muzzle.position.set(0, 0, 0.62);
-  } else if (id === 'bumbershoot') {
-    addMesh(g, geo('uShaft', () => new THREE.CylinderGeometry(0.015, 0.015, 0.7, 8).rotateX(Math.PI / 2)), DARK(), { pos: [0, 0, 0.28] });
-    addMesh(g, geo('uHook', () => new THREE.TorusGeometry(0.05, 0.015, 6, 12, Math.PI)), ACCENT(), { pos: [0, -0.05, -0.07], rot: [0, Math.PI / 2, 0] });
-    const canopy = new THREE.Group();
-    canopy.name = 'canopy';
-    canopy.position.set(0, 0, 0.56);
-    g.add(canopy);
-    const cg = geo('uCanopy', () => { const c = new THREE.ConeGeometry(0.55, 0.26, 8, 1, true); c.rotateX(Math.PI / 2); return c; });
-    addMesh(canopy, cg, ink, { pos: [0, 0, 0], outline: true });
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-      addMesh(canopy, geo('uRib2', () => new THREE.BoxGeometry(0.61, 0.014, 0.014).rotateY(0.44)), wm('rib', () => std(0xffffff, 0.4)), { pos: [Math.cos(a) * 0.275, Math.sin(a) * 0.275, 0.005], rot: [0, 0, a], outline: false, shadow: false });
-    }
-    addMesh(canopy, geo('uTip', () => new THREE.SphereGeometry(0.03, 8, 6)), ACCENT(), { pos: [0, 0, 0.14], outline: false });
-    muzzle.position.set(0, 0, 0.72);
-  } else if (id === 'longshot') {
-    addMesh(g, geo('lbody', () => new THREE.BoxGeometry(0.07, 0.1, 0.38)), body(0xf4f1ea), { pos: [0, 0.02, 0.06] });
-    addMesh(g, geo('lbarrel', () => new THREE.CylinderGeometry(0.02, 0.026, 0.64, 12).rotateX(Math.PI / 2)), DARK(), { pos: [0, 0.04, 0.55] });
-    addMesh(g, geo('lscope', () => new THREE.CylinderGeometry(0.032, 0.032, 0.22, 14).rotateX(Math.PI / 2)), DARK(), { pos: [0, 0.13, 0.12] });
-    addMesh(g, geo('llens', () => new THREE.CircleGeometry(0.027, 14)), wm('lens', () => new THREE.MeshBasicMaterial({ color: 0x9fe7ff })), { pos: [0, 0.13, 0.232], outline: false });
-    inkTank(g, ink, [0, -0.045, 0.12], 0.18, 0.038);
-    addMesh(g, geo('lstock', () => new THREE.BoxGeometry(0.05, 0.12, 0.15)), ACCENT(), { pos: [0, -0.01, -0.17] });
-    muzzle.position.set(0, 0.04, 0.88);
-  } else if (id === 'arcbow') {
-    addMesh(g, geo('bowLimb', () => {
-      const R = 0.42, pts = [];
-      for (let i = 0; i <= 20; i++) { const a = -0.9 + (i / 20) * 1.8; pts.push(new THREE.Vector3(0, R * Math.sin(a), R * Math.cos(a) - R + 0.05)); }
-      return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.02, 6, false);
-    }), body(0x3fd3b0), {});
-    addMesh(g, geo('bowGrip', () => new THREE.CylinderGeometry(0.025, 0.025, 0.14, 10)), DARK(), { pos: [0, 0, 0] });
-    const str = addMesh(g, geo('bowString', () => new THREE.CylinderGeometry(0.004, 0.004, 0.66, 4)), wm('str', () => new THREE.MeshBasicMaterial({ color: 0xffffff })), { pos: [0, 0, -0.11], outline: false, shadow: false });
-    str.name = 'string';
-    const arrow = addMesh(g, geo('arrow', () => new THREE.CylinderGeometry(0.008, 0.008, 0.6, 6).rotateX(Math.PI / 2)), DARK(), { pos: [0, 0, 0.18], outline: false });
-    arrow.name = 'arrow';
-    addMesh(arrow, geo('arrowTip', () => new THREE.ConeGeometry(0.025, 0.08, 8).rotateX(Math.PI / 2)), ink, { pos: [0, 0, 0.32], outline: false });
-    muzzle.position.set(0, 0, 0.45);
-  } else if (id === 'inkblade') {
-    addMesh(g, geo('kHilt', () => new THREE.CylinderGeometry(0.02, 0.022, 0.18, 10).rotateX(Math.PI / 2)), DARK(), { pos: [0, 0, 0.0] });
-    addMesh(g, geo('kGuard', () => new THREE.BoxGeometry(0.16, 0.03, 0.04)), ACCENT(), { pos: [0, 0, 0.1] });
-    addMesh(g, geo('kBlade', () => new THREE.BoxGeometry(0.025, 0.07, 0.62)), body(0xe8eef6), { pos: [0, 0, 0.43] });
-    addMesh(g, geo('kEdge', () => new THREE.BoxGeometry(0.03, 0.025, 0.6)), ink, { pos: [0, 0.04, 0.43], outline: false });
-    muzzle.position.set(0, 0, 0.74);
-  }
-  g.add(muzzle);
-  g.userData.muzzle = muzzle;
-  return g;
+  return buildWeaponMesh(W_KIT, id, teamColor, type || weaponTypeOf(id));
 }
 
 export function buildBombModel(teamColor, kind = 'bomb') {
@@ -329,6 +220,21 @@ export function buildBombModel(teamColor, kind = 'bomb') {
   } else if (kind === 'skid') {
     addMesh(g, geo('skid', () => new THREE.CylinderGeometry(0.18, 0.2, 0.12, 18)), ink, {});
     addMesh(g, geo('skidTop', () => new THREE.CylinderGeometry(0.09, 0.09, 0.06, 14)), body(0xf4f1ea), { pos: [0, 0.08, 0] });
+  } else if (kind === 'mine') {
+    // a flat disc with a glowing eye: it hides in the paint
+    addMesh(g, geo('mineBase', () => new THREE.CylinderGeometry(0.16, 0.18, 0.06, 18)), DARK(), {});
+    addMesh(g, geo('mineDome', () => new THREE.SphereGeometry(0.11, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2)), ink, { pos: [0, 0.03, 0] });
+    for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; addMesh(g, geo('mineSpike', () => new THREE.ConeGeometry(0.02, 0.05, 6)), DARK(), { pos: [Math.cos(a) * 0.15, 0.03, Math.sin(a) * 0.15], outline: false }); }
+  } else if (kind === 'seeker') {
+    // a snail: a spiral shell on a squishy foot
+    addMesh(g, geo('seekFoot', () => { const s = new THREE.SphereGeometry(0.1, 14, 10); s.scale(0.8, 0.45, 1.7); return s; }), ink, { pos: [0, 0.03, 0.02] });
+    addMesh(g, geo('seekShell', () => new THREE.TorusGeometry(0.075, 0.045, 10, 18)), body(0xf4f1ea), { pos: [0, 0.12, -0.04], rot: [0, Math.PI / 2, 0] });
+    addMesh(g, geo('seekCore', () => new THREE.SphereGeometry(0.04, 10, 8)), ink, { pos: [0, 0.12, -0.04], outline: false });
+    for (const s of [-1, 1]) addMesh(g, geo('seekEye', () => new THREE.CylinderGeometry(0.008, 0.008, 0.07, 5)), DARK(), { pos: [s * 0.03, 0.09, 0.16], rot: [0.4, 0, s * 0.3], outline: false });
+  } else if (kind === 'cluster') {
+    addMesh(g, geo('clBomb', () => new THREE.SphereGeometry(0.13, 18, 14)), ink, {});
+    for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; addMesh(g, geo('clPod', () => new THREE.SphereGeometry(0.06, 10, 8)), body(0xf4f1ea), { pos: [Math.cos(a) * 0.11, 0.04, Math.sin(a) * 0.11] }); }
+    addMesh(g, geo('bombnub', () => new THREE.SphereGeometry(0.035, 10, 8)), ACCENT(), { pos: [0, 0.15, 0], outline: false });
   } else if (kind === 'sprinkler') {
     addMesh(g, geo('spBase', () => new THREE.CylinderGeometry(0.12, 0.14, 0.1, 14)), DARK(), {});
     const head = new THREE.Group(); head.name = 'head'; head.position.y = 0.1; g.add(head);
@@ -402,6 +308,78 @@ function buildHat(head, hatId, mats) {
       addMesh(grp, geo('party', () => new THREE.ConeGeometry(0.1, 0.28, 16)), m1, { pos: [0.02, top + 0.12, 0.02], rot: [0, 0, -0.15] });
       addMesh(grp, geo('partyPom', () => new THREE.IcosahedronGeometry(0.035, 1)), m2, { pos: [0.04, top + 0.27, 0.02] });
       break;
+    case 'tophat':
+      addMesh(grp, geo('thBrim', () => new THREE.CylinderGeometry(0.25, 0.25, 0.016, 26)), m1, { pos: [0, top - 0.02, -0.01], rot: [-0.08, 0, 0] });
+      addMesh(grp, geo('thCrown', () => new THREE.CylinderGeometry(0.14, 0.15, 0.24, 22)), m1, { pos: [0, top + 0.1, -0.02], rot: [-0.08, 0, 0] });
+      addMesh(grp, geo('thBand', () => new THREE.CylinderGeometry(0.153, 0.153, 0.05, 22, 1, true)), m2, { pos: [0, top + 0.02, -0.015], rot: [-0.08, 0, 0], outline: false });
+      break;
+    case 'crown': {
+      const gold = std(h.c1, 0.3, 0.7); mats.gear.push(gold);
+      addMesh(grp, geo('crBand', () => new THREE.CylinderGeometry(0.15, 0.16, 0.07, 20, 1, true)), gold, { pos: [0, top + 0.0, -0.02] });
+      for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; addMesh(grp, geo('crPoint', () => new THREE.ConeGeometry(0.03, 0.08, 6)), gold, { pos: [Math.sin(a) * 0.15, top + 0.07, -0.02 + Math.cos(a) * 0.15], outline: false }); }
+      addMesh(grp, geo('crGem', () => new THREE.OctahedronGeometry(0.024, 0)), m2, { pos: [0, top + 0.0, 0.135], outline: false });
+      break;
+    }
+    case 'helmet':
+      addMesh(grp, geo('hmShell', () => new THREE.SphereGeometry(0.228, 26, 14, 0, Math.PI * 2, 0, Math.PI * 0.4)), m1, { pos: [0, top - 0.09, -0.02], scale: [1.02, 0.95, 1.1] });
+      addMesh(grp, geo('hmStripe', () => new THREE.BoxGeometry(0.06, 0.012, 0.42)), m2, { pos: [0, top + 0.115, -0.04], outline: false });
+      addMesh(grp, geo('hmPeak', () => new THREE.CylinderGeometry(0.16, 0.16, 0.02, 20, 1, false, -Math.PI / 2, Math.PI)), m2, { pos: [0, top - 0.04, 0.12], rot: [0.25, 0, 0] });
+      break;
+    case 'straw':
+      addMesh(grp, geo('swBrim', () => new THREE.CylinderGeometry(0.34, 0.34, 0.014, 28)), m1, { pos: [0, top - 0.04, 0], rot: [0.06, 0, 0] });
+      addMesh(grp, geo('swCrown', () => new THREE.CylinderGeometry(0.15, 0.17, 0.1, 20)), m1, { pos: [0, top + 0.02, 0] });
+      addMesh(grp, geo('swBand', () => new THREE.CylinderGeometry(0.172, 0.172, 0.03, 20, 1, true)), m2, { pos: [0, top - 0.015, 0], outline: false });
+      break;
+    case 'antenna':
+      addMesh(grp, geo('anBand', () => new THREE.TorusGeometry(0.2, 0.018, 8, 26, Math.PI)), m1, { pos: [0, top - 0.17, -0.03] });
+      for (const s of [-1, 1]) {
+        addMesh(grp, geo('anStalk', () => new THREE.CylinderGeometry(0.008, 0.008, 0.2, 6)), m1, { pos: [0.1 * s, top + 0.1, 0.0], rot: [0.2, 0, -0.35 * s], outline: false });
+        addMesh(grp, geo('anBob', () => new THREE.SphereGeometry(0.035, 12, 10)), glowMat(new THREE.Color(h.c2).getHex(), 1.4), { pos: [0.135 * s, top + 0.2, 0.02], outline: false });
+      }
+      break;
+    case 'chef':
+      addMesh(grp, geo('chBand', () => new THREE.CylinderGeometry(0.17, 0.17, 0.08, 20)), m2, { pos: [0, top - 0.01, -0.01] });
+      for (const [x, y, z, r] of [[0, 0.12, -0.01, 0.12], [0.08, 0.09, 0.03, 0.08], [-0.08, 0.09, 0.03, 0.08], [0.06, 0.1, -0.08, 0.08], [-0.06, 0.1, -0.08, 0.08]]) addMesh(grp, geo('chPuff' + r, () => new THREE.SphereGeometry(r, 14, 10)), m1, { pos: [x, top + y, z], outline: r > 0.1 });
+      break;
+    case 'halo': {
+      const ring = addMesh(grp, geo('haloRing', () => new THREE.TorusGeometry(0.15, 0.02, 8, 30).rotateX(Math.PI / 2)), glowMat(new THREE.Color(h.c1).getHex(), 2.2), { pos: [0, top + 0.17, -0.02], outline: false, shadow: false });
+      mats.ticks.push((t) => { ring.position.y = top + 0.17 + Math.sin(t * 2) * 0.012; ring.rotation.y = t * 0.6; });
+      break;
+    }
+    case 'circlet': {
+      // Chroma Guard circlet: gold band, a prism gem that cycles through every colour, little wings
+      const gold = std(h.c1, 0.28, 0.75); mats.gear.push(gold);
+      addMesh(grp, geo('ciBand', () => new THREE.TorusGeometry(0.204, 0.017, 8, 30).rotateX(Math.PI / 2)), gold, { pos: [0, top - 0.085, -0.005], scale: [1.02, 1, 1.09] });
+      addMesh(grp, geo('ciMount', () => new THREE.CylinderGeometry(0.035, 0.035, 0.02, 12).rotateX(Math.PI / 2)), gold, { pos: [0, top - 0.06, 0.218] });
+      const gm = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 2.4, roughness: 0.15 }); mats.gear.push(gm);
+      const gem = addMesh(grp, geo('ciGem', () => new THREE.OctahedronGeometry(0.046, 0)), gm, { pos: [0, top - 0.03, 0.236], scale: [0.85, 1.25, 0.6], outline: false });
+      for (const s of [-1, 1]) addMesh(grp, geo('ciWing', () => { const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.quadraticCurveTo(0.05, 0.05, 0.11, 0.08); sh.quadraticCurveTo(0.07, 0.02, 0.1, 0.0); sh.quadraticCurveTo(0.05, -0.01, 0, 0); return new THREE.ExtrudeGeometry(sh, { depth: 0.008, bevelEnabled: false }); }), gold, { pos: [0.19 * s, top - 0.07, 0.06], rot: [0, s > 0 ? -1.2 : Math.PI + 1.2, 0], outline: false });
+      const motes = [];
+      for (let i = 0; i < 4; i++) motes.push(addMesh(grp, geo('ciMote', () => new THREE.OctahedronGeometry(0.012, 0)), glowMat([0xff4d5e, 0xffd21a, 0x3cf03c, 0x29b6ff][i], 3), { outline: false, shadow: false }));
+      mats.ticks.push((t) => {
+        gm.emissive.setHSL((t * 0.12) % 1, 0.85, 0.6); gm.color.copy(gm.emissive);
+        gem.rotation.y = t * 1.5;
+        motes.forEach((m, i) => { const a = t * 0.9 + (i / 4) * Math.PI * 2; m.position.set(Math.cos(a) * 0.27, top - 0.02 + Math.sin(t * 1.7 + i) * 0.05, Math.sin(a) * 0.29); m.rotation.y = t * 3; });
+      });
+      break;
+    }
+    case 'captain': {
+      // Wayfinder captain's cap: salt-faded felt, a cracked black peak, rope braid, a compass badge and a sea-glass band
+      addMesh(grp, geo('cpBand', () => new THREE.CylinderGeometry(0.2, 0.198, 0.09, 24)), m1, { pos: [0, top - 0.06, -0.01], scale: [1.02, 1, 1.08] });
+      addMesh(grp, geo('cpTop', () => new THREE.CylinderGeometry(0.235, 0.2, 0.07, 24)), m1, { pos: [0, top + 0.01, -0.03], rot: [-0.12, 0, 0], scale: [1, 1, 1.08] });
+      addMesh(grp, geo('cpTopCap', () => new THREE.CircleGeometry(0.235, 24).rotateX(-Math.PI / 2)), m1, { pos: [0, top + 0.046, -0.034], rot: [-0.12, 0, 0], scale: [1, 1, 1.08], outline: false });
+      const peak = std(0x1b1530, 0.25, 0.3); mats.gear.push(peak);
+      addMesh(grp, geo('cpPeak', () => new THREE.CylinderGeometry(0.16, 0.16, 0.018, 20, 1, false, -Math.PI / 2, Math.PI)), peak, { pos: [0, top - 0.09, 0.14], rot: [0.32, 0, 0] });
+      addMesh(grp, geo('cpBraid', () => new THREE.TorusGeometry(0.15, 0.01, 6, 20, Math.PI * 0.9).rotateX(Math.PI / 2).rotateY(Math.PI * 0.05)), m2, { pos: [0, top - 0.075, 0.05], outline: false });
+      const sea = glowMat(0x5ff0e0, 2.4);
+      addMesh(grp, geo('cpGlow', () => new THREE.CylinderGeometry(0.206, 0.204, 0.022, 24, 1, true)), sea, { pos: [0, top - 0.035, -0.01], scale: [1.02, 1, 1.08], outline: false });
+      addMesh(grp, geo('cpBadge', () => new THREE.CircleGeometry(0.05, 20)), new THREE.MeshStandardMaterial({ map: emblemTexture('compass'), emissive: 0xffffff, emissiveMap: emblemTexture('compass'), emissiveIntensity: 0.35, roughness: 0.4 }), { pos: [0, top - 0.005, 0.214], rot: [-0.12, 0, 0], outline: false, shadow: false });
+      for (let i = 0; i < 4; i++) addMesh(grp, geo('cpSalt', () => new THREE.CircleGeometry(0.014, 7)), m2, { pos: [Math.sin(i * 1.7) * 0.15, top - 0.05 + (i % 2) * 0.02, Math.cos(i * 1.7) * 0.16], rot: [0, i * 1.7, 0], outline: false, shadow: false, detail: true });
+      const motes = [];
+      for (let i = 0; i < 3; i++) motes.push(addMesh(grp, geo('tcMote', () => new THREE.SphereGeometry(0.01, 6, 5)), glowMat(0xb8fff6, 3), { outline: false, shadow: false }));
+      mats.ticks.push((t) => { motes.forEach((m, i) => { const k = (t * 0.35 + i / 3) % 1; m.position.set(Math.sin(i * 2.1 + t) * 0.22, top - 0.02 + k * 0.32, 0.05 + Math.cos(i * 2.1 + t) * 0.18); m.scale.setScalar(1 - k); }); });
+      break;
+    }
   }
   return grp;
 }
@@ -456,7 +434,9 @@ export class Chromeleon {
       goo: gooMaterial(this.teamColor),
       metal: std(0xd8dde6, 0.35, 0.6),
       gear: [],
+      ticks: [], // gear animations (story-reward glows and motes)
     };
+    this.gearTicks = this.mats.ticks;
     this.skinBase = new THREE.Color(0xffffff);
     const M = this.mats;
     const hips = this.hips = new THREE.Group();
@@ -490,7 +470,10 @@ export class Chromeleon {
     spine.position.y = 0.06;
     hips.add(spine);
     const style = cloth.style;
-    addMesh(spine, geo('torso-' + style, () => torsoGeometry(style)), M.top, {});
+    // overalls / apron: the shirt underneath is the accent colour, the bib/apron the main one
+    const shirt = style === 'overalls' || style === 'apron' ? M.accent : M.top;
+    addMesh(spine, geo('torso-' + style, () => torsoGeometry(style)), shirt, {});
+    this.buildClothExtras(spine, cloth);
     if (style === 'hoodie' || style === 'raincoat') {
       addMesh(spine, geo('hood', () => new THREE.TorusGeometry(0.1, 0.045, 10, 20)), style === 'raincoat' ? M.top : M.accent, { pos: [0, 0.35, -0.07], rot: [Math.PI / 2 + 0.5, 0, 0], detail: true });
       if (style === 'hoodie') addMesh(spine, geo('pocket', () => new THREE.BoxGeometry(0.2, 0.08, 0.02)), M.top, { pos: [0, 0.1, 0.13], outline: false, shadow: false });
@@ -578,13 +561,13 @@ export class Chromeleon {
     // arms
     this.arms = [];
     const sleeveless = style === 'vest' || style === 'tank';
-    const sleeveMat = sleeveless ? M.skin : style === 'varsity' ? M.accent : M.top;
+    const sleeveMat = sleeveless ? M.skin : style === 'varsity' ? M.accent : shirt;
     for (const side of [-1, 1]) {
       const sh = new THREE.Group();
       sh.position.set(0.18 * side, 0.31, 0);
       spine.add(sh);
       addMesh(sh, geo('upperArm', () => new THREE.CapsuleGeometry(0.052, 0.12, 6, 10).translate(0, -0.09, 0)), sleeveMat, {});
-      if (!sleeveless) addMesh(sh, geo('shoulderPad', () => new THREE.SphereGeometry(0.065, 12, 10)), M.top, { outline: false, shadow: false, detail: true });
+      if (!sleeveless) addMesh(sh, geo('shoulderPad', () => new THREE.SphereGeometry(0.065, 12, 10)), shirt, { outline: false, shadow: false, detail: true });
       const elbow = new THREE.Group();
       elbow.position.y = -0.19;
       sh.add(elbow);
@@ -601,9 +584,102 @@ export class Chromeleon {
     this.allMats = null;
   }
 
+  // extra pieces for the newer clothing styles (and the story-reward coats)
+  buildClothExtras(spine, cloth) {
+    const M = this.mats, style = cloth.style;
+    if (style === 'sweater') {
+      addMesh(spine, geo('swCollar', () => new THREE.TorusGeometry(0.088, 0.034, 8, 20)), M.top, { pos: [0, 0.36, 0], rot: [Math.PI / 2, 0, 0], detail: true });
+      addMesh(spine, geo('swHem', () => new THREE.CylinderGeometry(0.176, 0.176, 0.05, 24, 1, true).scale(1, 1, 0.78)), M.accent, { pos: [0, -0.01, 0], outline: false });
+      for (const x of [-0.05, 0.05]) addMesh(spine, geo('swCable', () => new THREE.BoxGeometry(0.022, 0.26, 0.012)), M.accent, { pos: [x, 0.17, 0.142], outline: false, shadow: false, detail: true });
+    } else if (style === 'overalls') {
+      addMesh(spine, geo('ovBib', () => new THREE.BoxGeometry(0.22, 0.17, 0.02)), M.top, { pos: [0, 0.1, 0.13] });
+      addMesh(spine, geo('ovPants', () => new THREE.CylinderGeometry(0.172, 0.168, 0.1, 24, 1, true).scale(1, 1, 0.78)), M.top, { pos: [0, 0.02, 0], outline: false });
+      for (const x of [-0.07, 0.07]) {
+        addMesh(spine, geo('ovStrap', () => new THREE.BoxGeometry(0.035, 0.012, 0.3)), M.top, { pos: [x, 0.335, 0.0], rot: [0.12, 0, 0], outline: false });
+        addMesh(spine, geo('ovBtn', () => new THREE.CylinderGeometry(0.014, 0.014, 0.01, 10).rotateX(Math.PI / 2)), M.metal, { pos: [x, 0.17, 0.142], outline: false, shadow: false, detail: true });
+      }
+      addMesh(spine, geo('ovPocket', () => new THREE.BoxGeometry(0.08, 0.06, 0.012)), M.accent, { pos: [0, 0.1, 0.142], outline: false, shadow: false, detail: true });
+    } else if (style === 'apron') {
+      addMesh(spine, geo('apPanel', () => new THREE.BoxGeometry(0.24, 0.34, 0.016)), M.top, { pos: [0, 0.08, 0.135], rot: [-0.06, 0, 0] });
+      addMesh(spine, geo('apStrap', () => new THREE.TorusGeometry(0.075, 0.01, 6, 16, Math.PI)), M.top, { pos: [0, 0.3, 0.07], rot: [-0.9, 0, 0], outline: false });
+      addMesh(spine, geo('apPocket', () => new THREE.BoxGeometry(0.14, 0.06, 0.012)), M.accent, { pos: [0, 0.02, 0.146], outline: false, shadow: false, detail: true });
+      for (const [x, y, r] of [[-0.06, 0.18, 0.024], [0.07, 0.12, 0.018], [0.02, 0.24, 0.014], [-0.08, 0.06, 0.016]]) addMesh(spine, geo('apSplat' + r, () => new THREE.CircleGeometry(r, 9)), M.goo, { pos: [x, y, 0.145], outline: false, shadow: false, detail: true });
+    } else if (style === 'cape') {
+      addMesh(spine, geo('cpCape', () => new THREE.CylinderGeometry(0.2, 0.3, 0.46, 20, 1, true, Math.PI * 0.62, Math.PI * 0.76)), M.top, { pos: [0, 0.12, -0.035] });
+      addMesh(spine, geo('cpEdge', () => new THREE.CylinderGeometry(0.302, 0.302, 0.04, 20, 1, true, Math.PI * 0.62, Math.PI * 0.76)), M.accent, { pos: [0, -0.1, -0.035], outline: false });
+      addMesh(spine, geo('cpClasp', () => new THREE.SphereGeometry(0.025, 10, 8)), M.accent, { pos: [0, 0.34, 0.1], outline: false });
+    } else if (style === 'coat') {
+      addMesh(spine, geo('cozCollar', () => new THREE.TorusGeometry(0.09, 0.032, 8, 18)), M.accent, { pos: [0, 0.355, 0], rot: [Math.PI / 2, 0, 0], detail: true });
+      for (const s of [-1, 1]) addMesh(spine, geo('coLapel', () => new THREE.BoxGeometry(0.05, 0.14, 0.012)), M.accent, { pos: [0.045 * s, 0.27, 0.142], rot: [-0.1, 0, 0.35 * s], outline: false, shadow: false });
+      addMesh(spine, geo('coBelt', () => new THREE.CylinderGeometry(0.183, 0.183, 0.035, 24, 1, true).scale(1, 1, 0.78)), M.accent, { pos: [0, 0.06, 0], outline: false });
+      for (const y of [0.0, 0.14, 0.22]) addMesh(spine, geo('coBtn', () => new THREE.SphereGeometry(0.013, 8, 6)), M.dark, { pos: [0.03, y, 0.145], outline: false, shadow: false, detail: true });
+    } else if (style === 'guardcoat') {
+      // Chroma Guard greatcoat: a gray coat with the restored-colour sash, gold trim and the Guard crest
+      const gold = std(cloth.c2, 0.3, 0.7); M.gear.push(gold);
+      addMesh(spine, geo('gcCollar', () => new THREE.TorusGeometry(0.09, 0.032, 8, 18)), gold, { pos: [0, 0.355, 0], rot: [Math.PI / 2, 0, 0], detail: true });
+      const sash = new THREE.MeshStandardMaterial({ map: restoreTexture(), emissive: 0xffffff, emissiveMap: restoreTexture(), emissiveIntensity: 0.3, roughness: 0.45 }); M.gear.push(sash);
+      addMesh(spine, geo('gcSash', () => { const g = new THREE.CylinderGeometry(0.192, 0.192, 0.085, 28, 1, true); g.scale(1, 1, 0.8); return g; }), sash, { pos: [0, 0.17, 0], rot: [0, 0, 0.62], outline: false });
+      addMesh(spine, geo('gcHem', () => new THREE.CylinderGeometry(0.2, 0.2, 0.03, 26, 1, true).scale(1, 1, 0.78)), gold, { pos: [0, -0.155, 0], outline: false });
+      const em = new THREE.MeshStandardMaterial({ map: emblemTexture('guard'), emissive: 0xffffff, emissiveMap: emblemTexture('guard'), emissiveIntensity: 0.5, roughness: 0.35 }); M.gear.push(em);
+      addMesh(spine, geo('gcCrest', () => new THREE.CircleGeometry(0.05, 22)), em, { pos: [-0.065, 0.25, 0.142], rot: [-0.1, -0.1, 0], outline: false, shadow: false });
+      addMesh(spine, geo('gcBack', () => new THREE.CircleGeometry(0.085, 26)), em, { pos: [0, 0.2, -0.152], rot: [0, Math.PI, 0], outline: false, shadow: false });
+      const btn = [];
+      for (let i = 0; i < 4; i++) btn.push(addMesh(spine, geo('gcBtn', () => new THREE.SphereGeometry(0.012, 8, 6)), glowMat([0xff4d5e, 0xffd21a, 0x3cf03c, 0x29b6ff][i], 2.2), { pos: [0.035, 0.28 - i * 0.075, 0.146 - i * 0.002], outline: false, shadow: false }));
+      for (const s of [-1, 1]) addMesh(spine, geo('gcEpaulet', () => { const g = new THREE.BoxGeometry(0.07, 0.014, 0.08); return g; }), gold, { pos: [0.13 * s, 0.355, 0], rot: [0, 0, -0.35 * s], outline: false });
+      void btn;
+    } else if (style === 'seacoat') {
+      // Wayfinder sea coat: salt-faded navy, sand cuffs, a lighthouse badge, a big compass on the back, sea-glass buttons
+      addMesh(spine, geo('scCollar', () => new THREE.TorusGeometry(0.094, 0.036, 8, 18)), M.accent, { pos: [0, 0.352, -0.005], rot: [Math.PI / 2 + 0.15, 0, 0], detail: true });
+      addMesh(spine, geo('scHem', () => new THREE.CylinderGeometry(0.201, 0.201, 0.035, 26, 1, true).scale(1, 1, 0.78)), M.accent, { pos: [0, -0.135, 0], outline: false });
+      addMesh(spine, geo('scRope', () => new THREE.TorusGeometry(0.183, 0.012, 6, 30).rotateX(Math.PI / 2).scale(1, 1, 0.8)), M.accent, { pos: [0, 0.05, 0], outline: false });
+      const em = new THREE.MeshStandardMaterial({ map: emblemTexture('compass'), emissive: 0xffffff, emissiveMap: emblemTexture('compass'), emissiveIntensity: 0.45, roughness: 0.4 }); M.gear.push(em);
+      addMesh(spine, geo('scBack', () => new THREE.CircleGeometry(0.09, 26)), em, { pos: [0, 0.2, -0.153], rot: [0, Math.PI, 0], outline: false, shadow: false });
+      // lighthouse badge on the chest: banded tower with a glowing lamp
+      const red = std(0xc8553d, 0.6); M.gear.push(red);
+      addMesh(spine, geo('scTower', () => new THREE.CylinderGeometry(0.012, 0.018, 0.07, 10)), M.accent, { pos: [-0.07, 0.22, 0.146], outline: false, shadow: false });
+      for (const y of [0.2, 0.235]) addMesh(spine, geo('scStripe', () => new THREE.CylinderGeometry(0.0165, 0.0175, 0.012, 10)), red, { pos: [-0.07, y, 0.146], outline: false, shadow: false });
+      const lamp = addMesh(spine, geo('scLamp', () => new THREE.SphereGeometry(0.013, 8, 6)), glowMat(0x5ff0e0, 2.4), { pos: [-0.07, 0.265, 0.146], outline: false, shadow: false });
+      for (let i = 0; i < 3; i++) addMesh(spine, geo('scBtn', () => new THREE.SphereGeometry(0.012, 8, 6)), glowMat(0x5ff0e0, 2.4), { pos: [0.04, 0.26 - i * 0.08, 0.145], outline: false, shadow: false });
+      M.ticks.push((t) => { lamp.scale.setScalar(0.8 + Math.max(0, Math.sin(t * 2.4)) * 0.6); });
+    }
+    if (cloth.emblem === 'guard' || cloth.emblem === 'compass') this.storyCloth = cloth.story;
+  }
+
   buildShoe(foot, style) {
     const M = this.mats;
-    if (style === 'boot') {
+    if (style === 'skate') {
+      addMesh(foot, geo('skShaft', () => new THREE.CylinderGeometry(0.066, 0.07, 0.12, 14)), M.shoes, { pos: [0, 0.01, 0] });
+      addMesh(foot, geo('shoe', () => new THREE.SphereGeometry(0.08, 16, 12)), M.shoes, { pos: [0, -0.02, 0.035], scale: [0.95, 0.72, 1.45] });
+      addMesh(foot, geo('skPlate', () => new THREE.BoxGeometry(0.11, 0.022, 0.24)), M.dark, { pos: [0, -0.07, 0.035], outline: false });
+      for (const z of [-0.05, 0.12]) for (const x of [-0.045, 0.045]) addMesh(foot, geo('skWheel', () => new THREE.CylinderGeometry(0.024, 0.024, 0.026, 12).rotateZ(Math.PI / 2)), M.sole, { pos: [x, -0.088, z], outline: false, detail: true });
+    } else if (style === 'flipper') {
+      addMesh(foot, geo('shoe', () => new THREE.SphereGeometry(0.08, 16, 12)), M.shoes, { pos: [0, -0.02, 0.035], scale: [0.95, 0.72, 1.45] });
+      addMesh(foot, geo('flFin', () => { const sh = new THREE.Shape(); sh.moveTo(-0.06, 0); sh.lineTo(0.06, 0); sh.lineTo(0.1, 0.22); sh.quadraticCurveTo(0, 0.26, -0.1, 0.22); sh.closePath(); const g = new THREE.ExtrudeGeometry(sh, { depth: 0.012, bevelEnabled: false }); g.rotateX(Math.PI / 2); return g; }), M.shoes, { pos: [0, -0.06, 0.08] });
+      addMesh(foot, geo('flStrap', () => new THREE.TorusGeometry(0.06, 0.012, 6, 16).rotateX(Math.PI / 2)), M.sole, { pos: [0, -0.01, -0.01], outline: false, detail: true });
+    } else if (style === 'rainboot' || style === 'seaboot') {
+      const sea = style === 'seaboot';
+      addMesh(foot, geo('rbShaft', () => new THREE.CylinderGeometry(0.074, 0.074, 0.22, 16)), M.shoes, { pos: [0, 0.08, 0] });
+      addMesh(foot, geo('bootToe', () => new THREE.SphereGeometry(0.08, 16, 12)), M.shoes, { pos: [0, -0.03, 0.05], scale: [0.95, 0.7, 1.3] });
+      addMesh(foot, geo('bootSole', () => new THREE.BoxGeometry(0.15, 0.05, 0.25)), M.sole, { pos: [0, -0.07, 0.035], outline: false, detail: true });
+      addMesh(foot, geo('rbCuff', () => new THREE.CylinderGeometry(0.084, 0.078, 0.05, 16)), M.sole, { pos: [0, 0.185, 0], outline: !sea });
+      if (sea) {
+        // rope lacing + a glowing compass buckle
+        addMesh(foot, geo('sbRope', () => { const pts = []; for (let i = 0; i <= 40; i++) { const a = (i / 10) * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * 0.077, 0.02 + i * 0.0032, Math.sin(a) * 0.077)); } return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, 0.006, 4, false); }), M.sole, { outline: false, detail: true });
+        addMesh(foot, geo('sbBuckle', () => new THREE.CircleGeometry(0.03, 16)), glowMat(0x5ff0e0, 2.2), { pos: [0, 0.06, 0.077], outline: false, shadow: false });
+      }
+    } else if (style === 'sandal') {
+      addMesh(foot, geo('sdFoot', () => new THREE.SphereGeometry(0.072, 14, 10)), M.skin, { pos: [0, -0.03, 0.04], scale: [0.95, 0.55, 1.4] });
+      addMesh(foot, geo('sdSole', () => new THREE.BoxGeometry(0.15, 0.03, 0.25)), M.sole, { pos: [0, -0.07, 0.035], outline: false });
+      for (const z of [0.0, 0.08]) addMesh(foot, geo('sdStrap', () => new THREE.TorusGeometry(0.062, 0.012, 6, 16, Math.PI).scale(1.1, 0.7, 1)), M.shoes, { pos: [0, -0.055, z], rot: [0, Math.PI / 2, 0], outline: false });
+    } else if (style === 'guardboot') {
+      addMesh(foot, geo('bootShaft', () => new THREE.CylinderGeometry(0.068, 0.072, 0.14, 14)), M.shoes, { pos: [0, 0.02, 0] });
+      addMesh(foot, geo('bootToe', () => new THREE.SphereGeometry(0.08, 16, 12)), M.shoes, { pos: [0, -0.03, 0.05], scale: [0.95, 0.7, 1.3] });
+      addMesh(foot, geo('bootSole', () => new THREE.BoxGeometry(0.15, 0.05, 0.25)), M.dark, { pos: [0, -0.07, 0.035], outline: false, detail: true });
+      const rb = new THREE.MeshStandardMaterial({ map: restoreTexture(), emissive: 0xffffff, emissiveMap: restoreTexture(), emissiveIntensity: 1.1, roughness: 0.4 }); M.gear.push(rb);
+      addMesh(foot, geo('gbGlow', () => new THREE.BoxGeometry(0.154, 0.014, 0.254)), rb, { pos: [0, -0.052, 0.035], outline: false, shadow: false });
+      addMesh(foot, geo('gbBuckle', () => new THREE.BoxGeometry(0.05, 0.03, 0.012)), M.sole, { pos: [0, 0.03, 0.072], outline: false, detail: true });
+      addMesh(foot, geo('gbCuff', () => new THREE.CylinderGeometry(0.075, 0.073, 0.03, 14)), M.sole, { pos: [0, 0.09, 0], outline: false });
+    } else if (style === 'boot') {
       addMesh(foot, geo('bootShaft', () => new THREE.CylinderGeometry(0.068, 0.072, 0.14, 14)), M.shoes, { pos: [0, 0.02, 0] });
       addMesh(foot, geo('bootToe', () => new THREE.SphereGeometry(0.08, 16, 12)), M.shoes, { pos: [0, -0.03, 0.05], scale: [0.95, 0.7, 1.3] });
       addMesh(foot, geo('bootSole', () => new THREE.BoxGeometry(0.15, 0.05, 0.25)), M.sole, { pos: [0, -0.07, 0.035], outline: false, detail: true });
@@ -701,12 +777,13 @@ export class Chromeleon {
     this.allMats = null;
     this.casters = null;
     if (!id) return;
-    this.weapon = buildWeaponModel(id, this.teamColor, type);
+    const wt = type || weaponTypeOf(id);
+    this.weapon = buildWeaponModel(id, this.teamColor, wt);
     this.weapon.rotation.x = Math.PI / 2;
     this.weapon.position.set(0, -0.02, 0);
-    (id === 'arcbow' ? this.arms[0] : this.arms[1]).hand.add(this.weapon);
-    if (id === 'twin') {
-      this.weapon2 = buildWeaponModel(id, this.teamColor, type);
+    (wt === 'stringer' ? this.arms[0] : this.arms[1]).hand.add(this.weapon);
+    if (wt === 'dualies') {
+      this.weapon2 = buildWeaponModel(id, this.teamColor, wt);
       this.weapon2.rotation.x = Math.PI / 2;
       this.weapon2.position.set(0, -0.02, 0);
       this.arms[0].hand.add(this.weapon2);
@@ -723,6 +800,9 @@ export class Chromeleon {
   setInk(f) { this.inkLevel.scale.y = clamp(f, 0.02, 1) * 0.25; }
   flash() { this.hurt = 1; }
   doTongue() { this.tongueT = 0.6; }
+
+  // story-reward gear: is any piece of this look one?
+  get storyGear() { return [HAT[this.look.hat], CLOTH[this.look.clothes], SHOE[this.look.shoes]].filter((g) => g?.story).map((g) => g.story); }
 
   // 0 = full detail, 1 = drop face details, 2 = also drop outlines
   setLOD(level) {
@@ -881,7 +961,7 @@ export class Chromeleon {
     this.neck.rotation.z = 0;
     const W = this.weapon, W2 = this.weapon2;
     const point = (w, sh, el, extra = 0) => { if (w) w.rotation.x = -pitch - (sh.rotation.x + el.rotation.x) + extra; };
-    if (this.flick > 0) this.flick = Math.max(0, this.flick - dt * (wtype === 'splatana' ? 4.5 : 3.2));
+    if (this.flick > 0) this.flick = Math.max(0, this.flick - dt * (wtype === 'splatana' || wtype === 'ringer' ? 4.5 : wtype === 'mallet' ? 3.6 : 3.2));
     const f = this.flick > 0 ? Math.sin((1 - this.flick) * Math.PI) : 0;
     const aiming = st.aiming || st.firing;
     if (emote) {
@@ -923,11 +1003,11 @@ export class Chromeleon {
       point(W2, aL.sh, aL.elbow, aiming ? 0 : 0.3);
     } else if (wtype === 'slosher') {
       // bucket hangs at the side; a fire swings it up and over
-      tgt(aR.sh, 0.35 - f * 2.9, f > 0 ? 40 : 14); aR.sh.rotation.z = 0.15; aR.sh.rotation.y = 0;
+      tgt(aR.sh, 0.35 - f * 2.9, f > 0 ? 40 : 14); aR.sh.rotation.z = 0.3; aR.sh.rotation.y = 0;
       tgt(aR.elbow, -0.15, 20);
       tgt(aL.sh, run ? swing * A * 0.9 : 0, 20); aL.sh.rotation.z = -0.15; aL.sh.rotation.y = 0;
       tgt(aL.elbow, -0.3, 20);
-      if (W) { W.rotation.x = 0.0; W.position.set(0, -0.06, 0.02); }
+      if (W) { W.rotation.x = 0.0; W.rotation.z = -0.15; W.position.set(0.035, -0.06, 0.02); }
     } else if (wtype === 'brella') {
       const open = st.shield ? 1 : 0;
       const ax = -Math.PI / 2 - pitch * 0.9 + (open ? 0.2 : 0);
@@ -949,8 +1029,8 @@ export class Chromeleon {
       point(W, aL.sh, aL.elbow, aiming ? 0 : 0.4);
       if (W) {
         const str = W.getObjectByName('string'), ar = W.getObjectByName('arrow');
-        if (str) str.position.z = -0.11 - c * 0.18;
-        if (ar) { ar.visible = c > 0.02; ar.position.z = 0.18 - c * 0.18; }
+        if (str) str.position.z = (str.userData.z0 ?? -0.11) - c * 0.18;
+        if (ar) { ar.visible = c > 0.02; ar.position.z = (ar.userData.z0 ?? 0.18) - c * 0.18; }
       }
     } else if (wtype === 'splatana') {
       // horizontal sweep (h) or overhead chop (v)
@@ -963,6 +1043,53 @@ export class Chromeleon {
       tgt(aL.sh, run ? swing * A * 0.8 : -0.1, 20); aL.sh.rotation.z = -0.2; aL.sh.rotation.y = 0;
       tgt(aL.elbow, -0.4, 20);
       if (W) { W.rotation.x = Math.PI / 2 + (aiming ? 0.2 : 0.7); W.position.set(0, -0.02, 0); }
+    } else if (wtype === 'hose') {
+      // nozzle in the right hand, left hand steadies the barrel
+      if (aiming) {
+        tgt(aR.sh, -1.25 - pitch * 0.8, 30); aR.sh.rotation.z = 0.12; aR.sh.rotation.y = 0.32;
+        tgt(aR.elbow, -0.55, 30);
+        tgt(aL.sh, -1.35 - pitch * 0.8, 30); aL.sh.rotation.z = -0.3; aL.sh.rotation.y = -0.62;
+        tgt(aL.elbow, -0.85, 30);
+      } else {
+        tgt(aR.sh, -0.45, 20); aR.sh.rotation.z = 0.1; aR.sh.rotation.y = 0.1;
+        tgt(aR.elbow, -0.85, 20);
+        tgt(aL.sh, run ? swing * A * 0.9 : -0.05, 20); aL.sh.rotation.z = -0.12; aL.sh.rotation.y = 0;
+        tgt(aL.elbow, run ? -0.5 : -0.15, 20);
+      }
+      point(W, aR.sh, aR.elbow, aiming ? 0 : 0.3);
+      if (W) W.position.set(0, -0.02, 0);
+    } else if (wtype === 'ringer') {
+      // ring hangs at the side; aiming cocks it back; a throw sweeps it across
+      if (f > 0) {
+        tgt(aR.sh, -1.35 - pitch * 0.6, 45); aR.sh.rotation.z = 0.25; aR.sh.rotation.y = 1.0 - f * 1.9;
+        tgt(aR.elbow, -0.35 + f * 0.25, 40);
+      } else if (aiming) {
+        tgt(aR.sh, -1.15 - pitch * 0.6, 30); aR.sh.rotation.z = 0.3; aR.sh.rotation.y = 0.95;
+        tgt(aR.elbow, -1.0, 30);
+      } else {
+        tgt(aR.sh, run ? -swing * A * 0.6 : 0.05, 20); aR.sh.rotation.z = 0.18; aR.sh.rotation.y = 0;
+        tgt(aR.elbow, run ? -0.4 : -0.2, 20);
+      }
+      tgt(aL.sh, run ? swing * A * 0.9 : -0.05, 20); aL.sh.rotation.z = -0.12; aL.sh.rotation.y = 0;
+      tgt(aL.elbow, run ? -0.5 : -0.15, 20);
+      if (W) { W.rotation.x = Math.PI / 2 + (aiming || f > 0 ? 0.0 : 0.15); W.position.set(0, -0.02, 0); }
+    } else if (wtype === 'mallet') {
+      // two hands on the handle: carried low, raised overhead to charge, slammed down
+      const c = st.charge || 0;
+      if (f > 0) {
+        const k = -2.55 + f * 2.45;
+        tgt(aR.sh, k, 50); tgt(aL.sh, k, 50);
+        tgt(aR.elbow, -0.2, 40); tgt(aL.elbow, -0.2, 40);
+      } else if (c > 0.01) {
+        tgt(aR.sh, -2.45 - c * 0.25, 22); tgt(aL.sh, -2.45 - c * 0.25, 22);
+        tgt(aR.elbow, -0.55, 22); tgt(aL.elbow, -0.55, 22);
+      } else {
+        tgt(aR.sh, -0.55, 20); tgt(aR.elbow, -0.35, 20);
+        tgt(aL.sh, run ? swing * A * 0.8 : -0.3, 20); tgt(aL.elbow, run ? -0.5 : -0.6, 20);
+      }
+      aR.sh.rotation.z = 0.12; aR.sh.rotation.y = 0;
+      aL.sh.rotation.z = c > 0.01 || f > 0 ? -0.42 : -0.14; aL.sh.rotation.y = c > 0.01 || f > 0 ? -0.25 : 0;
+      if (W) { W.rotation.x = Math.PI / 2 + (c > 0.01 || f > 0 ? 0.25 : 0.95); W.position.set(0, -0.02, 0); }
     } else if (aiming) {
       const ax = -Math.PI / 2 - pitch * 0.9 + this.recoil * 0.12;
       tgt(aR.sh, ax, 40); aR.sh.rotation.z = 0.05; aR.sh.rotation.y = 0.12;
@@ -978,10 +1105,14 @@ export class Chromeleon {
       tgt(aR.elbow, -0.85, 20);
       if (W) { W.rotation.x = Math.PI / 2 + 0.25; W.position.set(0, -0.02, 0); }
     }
-    if (!st.grounded && !emote && !st.jet && wtype !== 'dualies' && wtype !== 'stringer' && wtype !== 'splatling') {
+    if (!st.grounded && !emote && !st.jet && wtype !== 'dualies' && wtype !== 'stringer' && wtype !== 'splatling' && !(wtype === 'hose' && aiming) && !(wtype === 'mallet' && ((st.charge || 0) > 0.01 || f > 0))) {
       tgt(aL.sh, -2.2, 10);
       aL.sh.rotation.z = -0.5;
     }
+    // per-weapon animation (pinwheels, story-weapon sparkles) + gear glows
+    W?.userData.tick?.(this.time, st);
+    W2?.userData.tick?.(this.time, st);
+    for (const t of this.gearTicks) t(this.time);
   }
 
   applyEmote(name, dt) {
@@ -1034,7 +1165,7 @@ export class Chromeleon {
     this.root.traverse((o) => {
       if (o.material && o.material !== OUTLINE_MAT) {
         const ms = Array.isArray(o.material) ? o.material : [o.material];
-        for (const m of ms) if (!Object.values(W_MATS).includes(m)) m.dispose?.();
+        for (const m of ms) if (!m.userData?.shared && !Object.values(W_MATS).includes(m)) m.dispose?.();
       }
     });
     this.root.parent?.remove(this.root);

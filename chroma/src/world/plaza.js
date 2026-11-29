@@ -7,7 +7,7 @@ import { PaintSystem, makeNoiseTexture } from './paint.js';
 import { levelMaterials } from './materials.js';
 import { signTexture } from './textures.js';
 import { buildWeaponModel } from '../actors/character.js';
-import { WEAPON_IDS, WEAPONS } from '../actors/weapons.js';
+import { SHOWCASE_IDS, WEAPONS } from '../actors/weapons.js';
 import { HATS, CLOTHES, SHOES } from '../actors/gear.js';
 import { rng } from '../util.js';
 
@@ -652,7 +652,7 @@ function buildInteriorDecor(scene) {
   }
   // ---- Blastworks: weapons on the walls + a display pedestal
   const ink = ['#ff2e88', '#3cf03c', '#ffd21a', '#1e6bff', '#ff7a00', '#a335ff'];
-  WEAPON_IDS.forEach((id, i) => {
+  SHOWCASE_IDS.forEach((id, i) => { // one of each class
     const side = i % 2 ? 1 : -1;
     const k = Math.floor(i / 2);
     const m = buildWeaponModel(id, new THREE.Color(ink[i % ink.length]), WEAPONS[id].type);

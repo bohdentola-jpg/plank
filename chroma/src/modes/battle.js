@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { Environment } from '../world/env.js';
 import { buildStage, stageInfo } from '../world/stage.js';
 import { Particles } from '../fx/particles.js';
-import { Combat, WEAPONS, WEAPON_IDS, posOf } from '../actors/weapons.js';
+import { Combat, WEAPONS, BOT_WEAPON_IDS, posOf } from '../actors/weapons.js';
 import { Fighter } from '../actors/fighter.js';
 import { Bot, NavGrid, botNames } from '../actors/bot.js';
 import { CameraRig, PlayerControl } from '../actors/player.js';
@@ -81,7 +81,7 @@ export class Battle {
       roster = net.match.roster.map((r) => ({ name: r.name, team: r.team, look: r.look, weapon: r.weapon, isPlayer: r.id === myId, bot: r.bot, peer: r.bot ? null : r.id }));
     } else {
       const names = botNames(7, [prof.name]);
-      const weapons = WEAPON_IDS;
+      const weapons = BOT_WEAPON_IDS;
       roster.push({ name: prof.name, team: 1, look: prof.look, weapon: o.weapon, isPlayer: true });
       for (let i = 0; i < 3; i++) roster.push({ name: names[i], team: 1, look: randomLook(), weapon: pick(weapons), bot: true });
       for (let i = 0; i < 4; i++) roster.push({ name: names[3 + i], team: 2, look: randomLook(), weapon: pick(weapons), bot: true });
@@ -405,6 +405,8 @@ export class Battle {
     }
     this.app.input.unlock();
     const summary = { won, coins, xp, turf: turfPts, kills: p.stats.kills, deaths: p.stats.deaths, stage: this.stage.name, weapon: p.weapon.id, pct: won ? Math.max(r.a, r.b) : Math.min(r.a, r.b) };
+    // collection tracking (achievements): class, mode, specials, hoops dunks...
+    Object.assign(summary, { wtype: p.weapon.type, specials: p.stats.specials, dunks: p.stats.dunks || 0, hoopPts: p.stats.hoopPts || 0, online: !!this.net, skill: this.opts.skill, ko: !!(r.ko && won), mode: r.mode || 'turf' });
     if (r.mode) { // scores / counts instead of turf %
       const c = (t) => hexToCss(this.colors[t]);
       summary.mode = r.mode;

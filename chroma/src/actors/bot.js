@@ -187,7 +187,7 @@ export class Bot {
     this.goalT = 0;
     this.specialT = rand(2, 6);
     this.chargeHold = 0;
-    this.prefer = { shooter: 7, dualies: 6, blaster: 6.5, slosher: 7, splatling: 13, brella: 5.5, roller: 1.5, brush: 1.5, charger: 19, stringer: 15, splatana: 2.2 }[fighter.weapon.type] || 7;
+    this.prefer = preferredRange(fighter.weapon);
     this.tapT = 0; this.tapOn = false;
     this.homeZ = fighter.spawnPoint.z || (fighter.team === 1 ? -36 : 36);
     this.enemyBaseZ = -this.homeZ;
@@ -355,7 +355,7 @@ export class Bot {
       if (this.strafeT <= 0) { this.strafeT = rand(0.6, 1.6); if (chance(0.5)) this.strafe *= -1; if (chance(0.15) && f.onGround) I.jump = true; }
       const ex = (e.pos.x - f.pos.x) / (dist || 1), ez = (e.pos.z - f.pos.z) / (dist || 1);
       let adv = dist > this.prefer + 1.5 ? 1 : dist < this.prefer - 2 ? -0.8 : 0;
-      if (type === 'roller' || type === 'brush' || type === 'splatana') adv = 1;
+      if (type === 'roller' || type === 'brush' || type === 'splatana' || type === 'mallet') adv = 1;
       if (!this.path || this.pi >= this.path.length) { mx = ex * adv - ez * this.strafe * 0.8; mz = ez * adv + ex * this.strafe * 0.8; }
       // aim with lead + error
       const lead = type === 'charger' ? 0 : dist / 30 * this.sk.lead;
@@ -371,14 +371,14 @@ export class Bot {
       if (type === 'charger' || type === 'stringer' || type === 'splatling') { if (f.charging) { mx *= 0.3; mz *= 0.3; } }
       if ((type === 'roller' || type === 'brush') && dist > 3.2 && dist < 6.5 && canShoot && f.flickCd <= 0 && chance(0.08)) fire = true;
       // dualies dodge-roll sideways now and then
-      if (type === 'dualies' && canShoot && f.onGround && f.dodges < 2 && chance(dt * 0.8)) { I.jump = true; mx = -ez * this.strafe; mz = ex * this.strafe; }
+      if (type === 'dualies' && canShoot && f.onGround && f.dodges < (f.weapon.maxDodges || 2) && chance(dt * 0.8)) { I.jump = true; mx = -ez * this.strafe; mz = ex * this.strafe; }
       // bombs
       if (dist > 5 && dist < 13 && f.ink > 0.8 && chance(this.sk.bomb * dt * 2)) I.sub = true;
     } else {
       // painting / travelling: aim at the floor ahead and sweep
       this.sweep += dt * (type === 'charger' ? 1.2 : 3.2);
       const yaw = Math.atan2(mx || Math.sin(f.yaw), mz || Math.cos(f.yaw)) + Math.sin(this.sweep) * 0.6;
-      const reach = type === 'charger' ? 16 : type === 'blaster' ? 8 : 5;
+      const reach = type === 'charger' ? 16 : type === 'blaster' ? 8 : type === 'hose' ? f.weapon.hoseRange * 0.7 : type === 'ringer' ? 6 : 5;
       const pa = this.plan?.aim;
       if (pa && this.mode !== 'carry' && pa.distanceToSquared(f.pos) < 81) this.aim.set(pa.x + Math.sin(this.sweep * 1.7) * 0.8, pa.y, pa.z + Math.cos(this.sweep * 1.3) * 0.8);
       else this.aim.set(f.pos.x + Math.sin(yaw) * reach, f.pos.y, f.pos.z + Math.cos(yaw) * reach);
@@ -396,6 +396,7 @@ export class Bot {
         else if (type === 'charger' || type === 'stringer') fire = !aheadOwn && f.ink > 0.3 ? this.chargeCycle(0.6) : false;
         else if (type === 'splatling') fire = (!aheadOwn || f.spray.n > 0) && f.ink > 0.15 ? this.chargeCycle(0.8) : false;
         else if (type === 'brella' || type === 'splatana') fire = !aheadOwn && f.ink > 0.1 && this.tap(dt);
+        else if (type === 'mallet') fire = !aheadOwn && f.ink > 0.18 ? this.chargeCycle(1.0) : false;
         else fire = !aheadOwn && f.ink > 0.1;
         if (hereOwn && aheadOwn && !fire) goo = true;
         if (f.ink < 0.35 && hereOwn) goo = true;
@@ -453,6 +454,15 @@ export class Bot {
       case 'roller': case 'brush': return dist < 3.2 || Math.random() < 0.05;
       case 'brella': return this.tap(dt, 0.15);
       case 'splatana': return dist < 4 ? this.tap(dt, 0.1) : false;
+      case 'hose': return dist < f.weapon.hoseRange + 0.5;
+      case 'ringer': return Math.random() < 0.75;
+      case 'mallet': {
+        // wind up while closing in, slam once they're in the splash ring
+        const near = dist < f.weapon.reach + f.weapon.slamR * 0.75;
+        if (!f.charging) return near || dist < 6;
+        if (f.charge < (f.ink >= f.weapon.chargeInk ? 0.999 : 0.59)) return true;
+        return !near;
+      }
       default: return Math.random() < this.sk.fireChance + 0.1;
     }
   }
@@ -461,9 +471,23 @@ export class Bot {
     const f = this.f;
     if (!this.target) return;
     const dist = this.target.pos.distanceTo(f.pos);
-    if (dist > this.prefer + 6 || ((f.weapon.type === 'roller' || f.weapon.type === 'brush' || f.weapon.type === 'splatana') && dist > 2)) {
+    if (dist > this.prefer + 6 || ((f.weapon.type === 'roller' || f.weapon.type === 'brush' || f.weapon.type === 'splatana' || f.weapon.type === 'mallet') && dist > 2)) {
       if (!this.path || this.goalT > 1.2) this.goTo(this.target.pos);
     } else this.path = null;
+  }
+}
+
+// how far from a target a CPU likes to fight with this weapon
+export function preferredRange(d) {
+  const base = { shooter: 7, dualies: 6, blaster: 6.5, slosher: 7, splatling: 13, brella: 5.5, roller: 1.5, brush: 1.5, charger: 19, stringer: 15, splatana: 2.2, hose: 6, ringer: 7, mallet: 1.8 }[d.type] || 7;
+  switch (d.type) {
+    case 'shooter': case 'dualies': return clamp(d.range * 0.65, 5, 10);
+    case 'blaster': return clamp(d.range * 0.7, 4.5, 10);
+    case 'splatling': return clamp(d.range * 0.86, 9, 16);
+    case 'charger': case 'stringer': return clamp(d.maxRange * 0.58, 11, 24);
+    case 'hose': return Math.max(3, d.hoseRange - 1.6);
+    case 'ringer': return d.reachR * 0.72;
+    default: return base;
   }
 }
 

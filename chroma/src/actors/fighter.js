@@ -37,6 +37,9 @@ export class Fighter {
     this.holdT = 0; this.shieldOpen = false; this.shieldHP = 0; this.shieldCd = 0;
     this.dodge = 0; this.dodgeDir = new THREE.Vector3(); this.dodges = 0; this.turretT = 0; this.alt = false;
     this.spray = { n: 0, t: 0 };
+    this.burstQ = 0; this.burstT = 0; this.shotN = 0; // burst / prism shooters
+    this.spraying = false; this.streamLen = 0; this.hoseTick = 0; this.rayI = 0; this.streamEnds = null; this.streamFx = null; // hoses
+    this.slamT = -1; this.slamQ = null; // mallets
     this.jetT = 0; this.jetY = 0; this.camoT = 0;
     this.lastFire = -9; this.lastDamage = -9; this.time = 0; this.lastAttacker = null; this.lastAttackT = -9;
     this.damagers = new Map();
@@ -113,8 +116,12 @@ export class Fighter {
     this.spray.n = f & 4096 ? 1 : 0;
     this.dodge = f & 8192 ? 0.2 : 0;
     this.turretT = f & 16384 ? 0.2 : 0;
-    this.charge = a[10];
     const firing = !!(f & 1024);
+    // remote swings / throws: replay the motion the owner's screen showed
+    const wt = this.weapon.type;
+    if ((wt === 'mallet' || wt === 'splatana') && this.charge > 0.2 && a[10] === 0) { this.model.flick = 1; this.model.flickKind = 'v'; }
+    else if (wt === 'ringer' && firing && this.time - this.lastFire > 0.25) { this.model.flick = 1; this.model.flickKind = 'h'; }
+    this.charge = a[10];
     if (firing) this.lastFire = this.time;
     if (this.puppet === 'client') {
       this.hp = a[11];
@@ -126,6 +133,7 @@ export class Fighter {
     }
     if (this.puppet === 'host') this.hostPuppetRules(dt);
     this.updateLaser();
+    this.updateStream(dt);
     this.syncModel(dt, firing, Math.hypot(this.vel.x, this.vel.z));
   }
 
@@ -158,6 +166,9 @@ export class Fighter {
     this.model.weaponType = this.weapon.type;
     this.charge = 0; this.charging = false; this.spray.n = 0; this.shieldOpen = false;
     this.shieldHP = this.weapon.shieldHP || 0;
+    this.burstQ = 0; this.slamT = -1; this.slamQ = null; this.spraying = false; this.streamEnds = null;
+    this.stopLoop('hose');
+    if (this.streamFx) { this.world.scene.remove(this.streamFx); this.streamFx.userData.geo.dispose(); this.streamFx.userData.mat.dispose(); this.streamFx = null; }
   }
 
   setLook(look) {
@@ -222,7 +233,7 @@ export class Fighter {
     const goo = this.form === 'goo';
 
     // ---- dualie dodge roll (JUMP while firing + a direction)
-    if (d.type === 'dualies' && I.jump && this.onGround && !goo && !jet && this.dodge <= 0 && this.dodges < 2 &&
+    if (d.type === 'dualies' && I.jump && this.onGround && !goo && !jet && this.dodge <= 0 && this.dodges < (d.maxDodges || 2) &&
         (I.fire || this.time - this.lastFire < 0.3) && Math.hypot(I.mx, I.mz) > 0.3) {
       if (this.useInk(d.rollInk)) {
         this.dodge = 0.32; this.dodges++;
@@ -231,7 +242,7 @@ export class Fighter {
         I.jump = false;
         w.audio?.sfx('dodge_roll', { ...posOf(this.pos), volume: 0.6 });
         w.fx.splash(_v.copy(this.pos).setY(this.pos.y + 0.1), _w.set(0, 1, 0), this.color, 8, 3, 0.07);
-        this.paintUnder(0.7);
+        this.paintUnder(d.dodgePaint || 0.7);
       }
     }
 
@@ -244,6 +255,12 @@ export class Fighter {
     if (I.sub && this.canFight && !this.nova && !jet) this.throwSub();
     if (I.special && this.specialReady && this.canFight && !this.nova && !jet) this.useSpecial();
     this.updateLaser();
+    this.updateStream(dt);
+    // mallet: the slam lands a beat after release, when the head hits the floor
+    if (this.slamT >= 0 && (this.slamT -= dt) < 0) {
+      const q = this.slamQ; this.slamQ = null;
+      if (q && this.alive && w.combatOn !== false) w.combat.slam(this, d, q.charge, q.dir, q.full);
+    }
 
     // ---- movement speed
     let maxSp;
@@ -265,7 +282,7 @@ export class Fighter {
     let mx = I.mx, mz = I.mz;
     if (this.dodge > 0) {
       this.dodge -= dt;
-      this.vel.x = this.dodgeDir.x * 17; this.vel.z = this.dodgeDir.z * 17;
+      this.vel.x = this.dodgeDir.x * (d.dodgeSpeed || 17); this.vel.z = this.dodgeDir.z * (d.dodgeSpeed || 17);
       if (this.dodge <= 0) { this.vel.x *= 0.2; this.vel.z *= 0.2; }
     } else {
       if (this.turretT > 0) { this.turretT -= dt; if (this.turretT <= 0) this.dodges = 0; if (I.fire) this.turretT = Math.max(this.turretT, 0.25); }
@@ -490,7 +507,8 @@ export class Fighter {
 
   cancelWeapon() {
     this.charging = false; this.charge = 0; this.rolling = false; this.shieldOpen = false; this.spray.n = 0; this.holdT = 0;
-    this.stopLoop('charge'); this.stopLoop('roll');
+    this.spraying = false; this.burstQ = 0;
+    this.stopLoop('charge'); this.stopLoop('roll'); this.stopLoop('hose');
   }
 
   sfxShot(name, o, vol = 0.45) { this.world.audio?.sfx(name, { ...posOf(o), volume: this.isPlayer ? vol + 0.1 : vol }); }
@@ -502,10 +520,23 @@ export class Fighter {
     const air = !this.onGround;
     const pressed = I.fire && !this.prevFire;
     this.holdT = I.fire ? this.holdT + dt : 0;
+    // the rest of a burst-fire volley
+    if (this.burstQ > 0 && d.type === 'shooter') {
+      this.burstT -= dt;
+      while (this.burstQ > 0 && this.burstT <= 0) {
+        const dir = this.aimDir(_aim), o = this.muzzle(_muz);
+        w.combat.shooter(this, o, dir, d, air);
+        this.sfxShot('shoot', o, 0.38);
+        this.model.recoil = 1;
+        this.burstQ--; this.burstT += d.burstGap || 0.06;
+        this.lastFire = this.time;
+        firing = true;
+      }
+    }
     switch (d.type) {
       case 'shooter': case 'blaster': case 'slosher': case 'dualies': {
-        if (I.fire && this.fireCd <= 0) {
-          if (this.useInk(d.ink)) {
+        if (I.fire && this.fireCd <= 0 && this.burstQ <= 0) {
+          if (this.useInk(d.ink * (d.burst || 1))) {
             this.fireCd += d.rate;
             if (this.fireCd < -0.05) this.fireCd = d.rate;
             const dir = this.aimDir(_aim);
@@ -517,7 +548,11 @@ export class Fighter {
               this.sfxShot('dualie_shot', o, 0.4);
             } else {
               const o = this.muzzle(_muz);
-              if (d.type === 'shooter') { w.combat.shooter(this, o, dir, d, air); this.sfxShot('shoot', o); }
+              if (d.type === 'shooter') {
+                if (d.prism && ++this.shotN % d.prism === 0) { w.combat.prismShot(this, o, dir, d, air); this.sfxShot('shoot_heavy', o, 0.42); }
+                else { w.combat.shooter(this, o, dir, d, air); this.sfxShot('shoot', o); }
+                if (d.burst > 1) { this.burstQ = d.burst - 1; this.burstT = d.burstGap || 0.06; }
+              }
               else if (d.type === 'blaster') { w.combat.blaster(this, o, dir, d); this.sfxShot('shoot_heavy', o, 0.5); }
               else { w.combat.slosh(this, o, dir, d); this.model.flick = 1; this.sfxShot('slosh', o, 0.55); }
               this.model.recoil = 1;
@@ -646,6 +681,88 @@ export class Fighter {
         if (this.shieldOpen) { this.ink = Math.max(0, this.ink - d.shieldInk * dt); this.lastFire = this.time; }
         break;
       }
+      case 'hose': {
+        // hold for a continuous stream that reaches out over a moment
+        if (I.fire && this.ink > 0.004 && w.combatOn !== false) {
+          if (!this.spraying) {
+            this.spraying = true; this.streamLen = 0.4; this.hoseTick = 0;
+            if (this.isPlayer) { this.loops.hose = w.audio?.loop('swim'); this.loops.hose?.setPitch(1.7); }
+          }
+          this.ink = Math.max(0, this.ink - d.inkRate * this.mods.inkUse * dt);
+          this.streamLen = Math.min(d.hoseRange, this.streamLen + d.reach * dt);
+          this.loops.hose?.setVolume(0.55);
+          this.hoseTick -= dt;
+          if (this.hoseTick <= 0) {
+            const tick = 0.08;
+            this.hoseTick += tick;
+            if (this.hoseTick < -0.1) this.hoseTick = tick;
+            const dir = this.aimDir(_aim), o = this.muzzle(_muz);
+            const ends = w.combat.stream(this, o, dir, d, this.streamLen, tick);
+            this.streamEnds = ends;
+            // paint one ray end per tick (cycling through a cone) + a drip under the stream
+            this.rayI = (this.rayI + 1) % ends.length;
+            const e = ends[this.rayI];
+            if (e.hit) w.combat.paint(this, e.hit.point, d.endSplat, { drips: Math.abs(e.hit.normal.y) < 0.5 ? 2 : 0 });
+            else if (!e.victim && e.end >= this.streamLen * 0.95) {
+              _v.copy(o).addScaledVector(e.dir, e.end);
+              const down = w.level.raycast(_v, _w.set(0, -1, 0), 4.5);
+              if (down) w.combat.paint(this, down.point, d.endSplat * 0.9);
+            }
+            _v.copy(o).addScaledVector(e.dir, rand(0.3, 0.95) * e.end);
+            const drip = w.level.raycast(_v, _w.set(0, -1, 0), 3.5);
+            if (drip) w.combat.paint(this, drip.point, d.trail * rand(0.8, 1.15));
+          }
+          this.lastFire = this.time;
+          firing = true;
+        } else {
+          if (this.spraying) { this.spraying = false; this.stopLoop('hose'); }
+          if (I.fire && pressed) this.noInk();
+        }
+        break;
+      }
+      case 'ringer': {
+        if (I.fire && this.fireCd <= 0) {
+          if (this.useInk(d.ink)) {
+            this.fireCd += d.rate;
+            if (this.fireCd < -0.05) this.fireCd = d.rate;
+            const dir = this.aimDir(_aim), o = this.muzzle(_muz);
+            for (let k = 0; k < (d.rings || 1); k++) w.combat.ring(this, o, dir, d, k);
+            w.audio?.sfx('roller_flick', { ...posOf(o), volume: 0.5, pitch: 1.4 });
+            this.model.flick = 1; this.model.flickKind = 'h';
+            this.lastFire = this.time;
+            firing = true;
+          } else this.fireCd = 0.2;
+        }
+        if (!I.fire && this.fireCd < 0) this.fireCd = 0;
+        break;
+      }
+      case 'mallet': {
+        // tap for a quick bonk, hold to wind up a full slam
+        if (I.fire && this.slamT < 0) {
+          if (!this.charging) { this.charging = true; this.charge = 0; if (this.isPlayer) this.loops.charge = w.audio?.loop('charge'); }
+          const canFull = this.ink >= d.chargeInk * this.mods.inkUse;
+          this.charge = Math.min(canFull ? 1 : 0.6, this.charge + dt / d.chargeTime);
+          this.loops.charge?.setPitch(0.7 + this.charge * 0.6);
+          this.lastFire = this.time - 0.2;
+        } else if (this.charging) {
+          this.charging = false;
+          this.stopLoop('charge');
+          if (w.combatOn !== false && this.fireCd <= 0) {
+            const full = this.charge >= 0.999;
+            if (this.useInk(full ? d.chargeInk : d.ink)) {
+              this.slamQ = { charge: this.charge, full, dir: this.aimDir(_aim).clone() };
+              this.slamT = full ? 0.14 : 0.08;
+              w.audio?.sfx(full ? 'blade_charge_slash' : 'blade_slash', { ...posOf(this.pos), volume: 0.65, pitch: 0.7 });
+              this.model.flick = 1; this.model.flickKind = 'v';
+              this.fireCd = d.rate;
+              this.lastFire = this.time;
+              firing = true;
+            }
+          }
+          this.charge = 0;
+        }
+        break;
+      }
       case 'splatana': {
         if (pressed && this.fireCd <= 0) {
           if (this.useInk(d.ink)) {
@@ -715,6 +832,55 @@ export class Fighter {
     this.laser.material.color.copy(this.color).multiplyScalar(this.charge >= 0.999 ? 3 : 1.6);
   }
 
+  // hose stream visual: everyone draws every hose (remote ones from the firing flag)
+  updateStream(dt) {
+    const d = this.weapon;
+    const on = d.type === 'hose' && this.alive && this.form === 'kid' && (this.puppet ? this.time - this.lastFire < 0.2 : this.spraying);
+    if (!on) { if (this.streamFx) this.streamFx.visible = false; this.puppetLen = 0; return; }
+    const rays = Math.max(1, d.rays || 1);
+    if (!this.streamFx) {
+      const g = new THREE.CylinderGeometry(1, 0.7, 1, 8, 1, true);
+      g.rotateX(Math.PI / 2); g.translate(0, 0, 0.5);
+      const mat = new THREE.MeshBasicMaterial({ color: this.color, transparent: true, opacity: rays > 1 ? 0.55 : 0.85, depthWrite: false });
+      this.streamFx = new THREE.Group();
+      this.streamFx.userData.mat = mat;
+      for (let i = 0; i < rays; i++) { const m = new THREE.Mesh(g, mat); m.frustumCulled = false; this.streamFx.add(m); }
+      this.streamFx.userData.geo = g;
+      this.world.scene.add(this.streamFx);
+    }
+    this.streamFx.visible = true;
+    this.streamFx.userData.mat.color.copy(this.color).multiplyScalar(1.25);
+    const o = this.muzzle(_muz);
+    let ends = this.streamEnds;
+    if (this.puppet || !ends) {
+      // cosmetic copy: the same rays against the level only
+      this.puppetLen = Math.min(d.hoseRange, (this.puppetLen || 0.4) + d.reach * dt);
+      const dir = this.aimDir(_aim);
+      const yaw = Math.atan2(dir.x, dir.z), pitch = Math.asin(clamp(dir.y, -1, 1)), cone = THREE.MathUtils.degToRad(d.cone || 0);
+      ends = [];
+      for (let i = 0; i < rays; i++) {
+        const off = rays > 1 ? (i / (rays - 1) - 0.5) * cone : 0;
+        const rd = new THREE.Vector3(Math.sin(yaw + off) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw + off) * Math.cos(pitch));
+        const len = this.puppetLen * (rays > 1 ? 0.88 + 0.12 * Math.cos(off * 4) : 1);
+        const hit = this.world.level.raycast(o, rd, len);
+        ends.push({ dir: rd, end: hit ? hit.t : len, hit });
+      }
+    }
+    const r = rays > 1 ? 0.07 : d.dps > 220 ? 0.032 : d.hoseRange > 12 ? 0.07 : 0.05;
+    this.streamFx.children.forEach((m, i) => {
+      const e = ends[i] || ends[0];
+      m.position.copy(o);
+      m.quaternion.setFromUnitVectors(_zAxis, e.dir);
+      const wob = 1 + Math.sin(this.time * 40 + i) * 0.15;
+      m.scale.set(r * wob, r * wob, Math.max(0.05, e.end));
+    });
+    if (Math.random() < dt * 14) {
+      const e = ends[Math.floor(Math.random() * ends.length)];
+      _v.copy(o).addScaledVector(e.dir, e.end);
+      this.world.fx.splash(_v, e.hit ? e.hit.normal : _w.copy(e.dir).negate(), this.color, 3, 2.2, 0.05);
+    }
+  }
+
   // Jet Pack special: hover and fire explosive shots
   jetUpdate(dt) {
     const w = this.world, I = this.intent;
@@ -739,8 +905,9 @@ export class Fighter {
     const kind = this.weapon.sub || 'bomb';
     if (!this.useInk(SUBS[kind].ink, true)) return;
     const dir = this.aimDir(_aim).clone();
-    dir.y = Math.max(dir.y, -0.1) + (kind === 'skid' ? 0 : 0.1);
-    const o = _v.set(this.pos.x, this.pos.y + (kind === 'skid' ? 0.4 : 1.3), this.pos.z).addScaledVector(dir.clone().setY(0).normalize(), 0.4);
+    const low = kind === 'skid' || kind === 'seeker';
+    dir.y = Math.max(dir.y, -0.1) + (low ? 0 : 0.1);
+    const o = _v.set(this.pos.x, this.pos.y + (low ? 0.4 : 1.3), this.pos.z).addScaledVector(dir.clone().setY(0).normalize(), 0.4);
     w.combat.throwSub(this, kind, o.clone(), dir);
     this.lastFire = this.time;
   }
@@ -768,6 +935,14 @@ export class Fighter {
     if (sp === 'barrage') w.combat.barrage(this, aimTarget());
     else if (sp === 'rain') w.combat.rainCloud(this, aimTarget(), this.aimDir(_aim).clone());
     else if (sp === 'shield') w.combat.bubble(this);
+    else if (sp === 'surge') w.combat.surge(this, this.aimDir(_aim).clone());
+    else if (sp === 'flare') w.combat.flare(this, aimTarget());
+    else if (sp === 'sentry') {
+      const fwd = this.aimDir(_aim).clone().setY(0).normalize();
+      const at = this.pos.clone().addScaledVector(fwd, 1.2).setY(this.pos.y + 0.6);
+      const down = w.level.raycast(at, _w.set(0, -1, 0), 3);
+      w.combat.sentry(this, down ? down.point.clone() : this.pos.clone());
+    }
     else if (sp === 'camo') { this.camoT = 8; w.audio?.sfx('camo_on', posOf(this.pos)); w.fx.splash(this.pos.clone().setY(this.pos.y + 0.8), new THREE.Vector3(0, 1, 0), this.color, 16, 3, 0.07); }
     else if (sp === 'jetpack') {
       const gy = w.level.groundAt(this.pos.x, this.pos.z, this.pos.y + 0.3, 0.3, 0.6).y;
@@ -818,6 +993,7 @@ export class Fighter {
     this.stats.deaths++;
     this.respawnT = 6 - this.mods.respawn;
     this.nova = null; this.jetT = 0; this.camoT = 0; this.dodge = 0; this.turretT = 0;
+    this.slamT = -1; this.slamQ = null;
     this.cancelWeapon();
     this.updateLaser();
     for (const k of Object.keys(this.loops)) this.stopLoop(k);
@@ -859,6 +1035,7 @@ export class Fighter {
   dispose() {
     for (const k of Object.keys(this.loops)) this.stopLoop(k);
     if (this.laser) { this.world.scene.remove(this.laser); this.laser.geometry.dispose(); this.laser.material.dispose(); }
+    if (this.streamFx) { this.world.scene.remove(this.streamFx); this.streamFx.userData.geo.dispose(); this.streamFx.userData.mat.dispose(); }
     this.model.dispose();
   }
 }

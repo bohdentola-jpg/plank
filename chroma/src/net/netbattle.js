@@ -72,6 +72,8 @@ export class NetHost {
       case 'barrage': if (combatOn) c.barrage(f, V(a.p)); break;
       case 'rain': if (combatOn) c.rainCloud(f, V(a.p), V(a.d)); break;
       case 'bubble': if (combatOn) c.bubble(f); break;
+      case 'sentry': if (combatOn && f.alive) c.sentry(f, V(a.p)); break;
+      case 'flare': if (combatOn) c.flare(f, V(a.p)); break;
       case 'beamfx': c.beamVisual(f.team, V(a.p), V(a.d), a.l, a.c); this.emit({ e: 'beam', p: a.p, d: a.d, l: a.l, c: a.c, t: f.team }, this.fromPeer); break;
       case 'special': f.specialReady = false; f.special = 0; f.stats.specials++; w.onSpecial?.(f); break;
       case 'fell': if (f.alive) f.splatted(f.time - f.lastAttackT < 6 ? f.lastAttacker : null, 'fall'); break;
@@ -148,7 +150,7 @@ export class NetClient {
     const b = this.b, w = b.world, c = b.combat;
     switch (e.e) {
       case 'pt': w.paint.splat(V(e.p), e.r, e.t, { phase: e.ph, wobble: e.w, drips: e.d, force: true }); break;
-      case 'proj': c.fireCosmetic(e.t, e.k, V(e.p), V(e.v), e.s, e.g, e.r); break;
+      case 'proj': c.fireCosmetic(e.t, e.k, V(e.p), V(e.v), e.s, e.g, e.r, Array.isArray(e.rg) ? e.rg : null); break;
       case 'boom': {
         const p = V(e.p);
         w.fx.explosion(p, w.colors[e.t], e.r);
@@ -161,7 +163,8 @@ export class NetClient {
         break;
       }
       case 'beam': c.beamVisual(e.t, V(e.p), V(e.d), e.l, e.c); break;
-      case 'bomb': c.throwSub({ team: e.t, pos: V(e.p), alive: true }, e.k, V(e.p), V(e.d), true); break;
+      case 'bomb': c.throwSub({ team: e.t, pos: V(e.p), alive: true }, e.k, V(e.p), V(e.d), true, e.sp || 0); break;
+      case 'sentry': c.sentry({ team: e.t, pos: V(e.p), alive: true }, V(e.p), true); break;
       case 'cloud': c.rainCloud({ team: e.t, pos: V(e.p) }, V(e.p), V(e.d), true); break;
       case 'dome': c.bubble({ team: e.t, pos: V(e.p) }, true, V(e.p)); break;
       case 'kill': {

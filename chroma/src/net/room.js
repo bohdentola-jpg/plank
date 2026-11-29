@@ -4,7 +4,7 @@
 // The host's browser is authoritative for everything; clients send intents.
 import { openPeer, connectTo, NET_PREFIX, GAME_VERSION } from './transport.js';
 import { STAGE_IDS } from '../world/stage.js';
-import { WEAPON_IDS } from '../actors/weapons.js';
+import { WEAPON_IDS, BOT_WEAPON_IDS } from '../actors/weapons.js';
 import { randomLook } from '../actors/gear.js';
 import { BOT_NAMES } from '../actors/bot.js';
 import { COLOR_PAIRS } from '../util.js';
@@ -160,7 +160,7 @@ export class NetRoom {
       const pool = BOT_NAMES.filter((n) => !taken.includes(n)).sort(() => Math.random() - 0.5);
       for (const t of [1, 2]) {
         while (roster.filter((r) => r.team === t).length < 4) {
-          roster.push({ id: 'bot-' + roster.length, name: pool.pop() || 'Bot', team: t, look: randomLook(), weapon: WEAPON_IDS[Math.floor(Math.random() * WEAPON_IDS.length)], bot: true });
+          roster.push({ id: 'bot-' + roster.length, name: pool.pop() || 'Bot', team: t, look: randomLook(), weapon: BOT_WEAPON_IDS[Math.floor(Math.random() * BOT_WEAPON_IDS.length)], bot: true });
         }
       }
     }
