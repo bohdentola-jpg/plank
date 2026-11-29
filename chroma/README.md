@@ -32,7 +32,7 @@ Any static server works if you serve the **repository root** (the game imports
 | --- | --- | --- |
 | Move | WASD | Left stick |
 | Aim / look | Mouse (click the game to capture it) | Right stick |
-| Fire / paint | Left mouse (hold to charge or roll) | RT |
+| Fire / paint | Left mouse or F (hold to charge or roll; chargers look through the scope) | RT |
 | Dive into your ink | Hold Shift | Hold LT |
 | Jump (dualies: + direction while firing = dodge roll) | Space | A / ✕ |
 | Sub weapon | Right mouse | RB |
@@ -52,6 +52,12 @@ Any static server works if you serve the **repository root** (the game imports
   about twice as fast, refill your ink in about 3 seconds, heal faster and are nearly
   invisible.
 - **Climb anything.** Paint a wall, then swim into it to climb straight up.
+- **Charger scope.** Every charger has a real scope. Hold fire (left mouse, F or RT) to
+  charge: the view slides into first person and zooms in (about 3x, tighter as the charge
+  builds), aiming slows down, and a lens appears with a fine crosshair, mil-dots, a charge
+  ring, your ink level and a range readout ("IN REACH" when the target is inside the current
+  charge's range). A full charge flashes and pings. Release to fire, and the scope drops.
+  Your laser sight still gives you away to everyone else.
 - **Three battle modes** (pick one in the Clash Tower lobby or a private room):
   - **Turf Rush.** After three minutes the judges count painted floor; the team with the
     higher percentage wins. You earn coins and XP either way.
@@ -64,15 +70,21 @@ Any static server works if you serve the **repository root** (the game imports
   - **Hue Hoops.** The Glowball tips off from the middle. Touch it to grab it. The carrier
     can't use their weapon, so FIRE throws it (hold to throw harder; a dotted arc shows the
     path). Use it to pass or shoot. The ball's glow shows everyone where the carrier is, even
-    when they swim, and it soaks up ink: carriers take 45% less damage and get a moment of
-    safety after a catch. Splat the carrier and they drop it. Each team has a hoop in front
-    of its base. The enemy hoop is **shielded** until your team has painted 40% of the pad
-    around it (the ring on the floor fills up); it closes again if the defenders wipe your
-    ink below 20%. A shot through the rim scores **2**; jump at the rim while carrying for a
-    **dunk** worth **3**. After a score the pad gets a fresh coat of the defenders' ink, the
-    shield comes back up, and the conceding team gets the next tip-off. First to 12 wins
-    (fewer in short matches), otherwise the higher score at time-up. A tie goes to
-    sudden-death overtime. The carrier has 15 seconds to get rid of the ball.
+    when they swim. It soaks up ink (carriers take 65% less damage, nothing at all for
+    2 seconds after a catch, and run 20% faster) and it drips the carrier's ink as they walk.
+    Splat the carrier and they drop it. Each team has a hoop in front of its base, and an
+    arrow on the ground points the carrier to the enemy one. The enemy hoop is **shielded**
+    until your team has painted **a fifth** of the pad around it (the ring on the floor fills
+    up; walking the ball over it helps). Once open it stays open for at least 8 seconds, then
+    closes only if the defenders wipe your ink below 10%. **Face the open hoop from within
+    16 m** and your throw bends into the rim (the arc turns gold and the HUD says SHOOT!) for
+    **2** points, or jump at the rim while carrying for a **dunk** worth **3**. The rim is big
+    and draws in balls that drop close to it. After a score the pad gets a fresh coat of the
+    defenders' ink, the team that conceded gets the ball straight back two seconds later
+    (an inbound to their player nearest the middle), and the scorers' own hoop opens for
+    12 seconds: stop the counter-attack! First to 20 wins (fewer in short matches), otherwise
+    the higher score at time-up. A tie goes to sudden-death overtime. The carrier has
+    20 seconds to get rid of the ball.
 
 ### Weapons: 12 weapons in 11 classes (Blastworks)
 
@@ -279,8 +291,13 @@ browser.
 - **Paint system:** every paintable surface has its own region in a 2048² atlas
   (R = team A, G = team B, B = baked ambient occlusion). Splats are drawn on the CPU,
   which gives exact turf counts and "what am I standing in" checks. Only the changed
-  rectangles are uploaded each frame. A shader patch turns that data into glossy, bumpy,
-  noise-edged wet ink with wall drips.
+  rectangles are uploaded each frame. A shader patch turns that data into thick, glossy wet
+  ink with wall drips: the coverage gradient (two neighbouring atlas taps) raises a rounded
+  edge on every blob, noise gives wobbly edges, soft ripples and mottling, each blob's rim is
+  a little darker, and a wet top coat adds tight sun glints and fresnel sky reflections
+  (5 texture taps per pixel; the look constants are `INK_LOOK` in `world/paint.js`). How much
+  each weapon paints is tuned globally by `PAINT_TUNE` in `actors/weapons.js` (splat radius,
+  trail spacing, roller width).
 - **Rendering:** HDR half-float pipeline with 4× MSAA, a mip-chain bloom, ACES tone
   mapping, sky-based image lighting, shadows that follow the player, a water shader,
   outlined characters, distance-based level of detail, and instanced props. The news
@@ -305,9 +322,11 @@ node chroma/tools/nettest.mjs [--peerjs]  # two-player private match (local or r
 node chroma/tools/quicktest.mjs [--peerjs] # two-player online quick match
 node chroma/tools/housetest.mjs           # house: grab a weapon, door, plaza + back, buy, decorate, reload
 node chroma/tools/storytest.mjs [s1 s2 s3 hub shop migrate cycle ending l1..l15] [--shots]  # story (STORY_SLOW=<factor> on slow machines)
-node chroma/tools/modetest.mjs            # Zone Clash + Hue Hoops CPU matches on 2 stages, asserts captures / scores / results
+node chroma/tools/modetest.mjs            # Zone Clash + Hue Hoops CPU matches on 2 stages: captures / frequent scoring / results, plus a scripted Hue Hoops shot-assist check
+node chroma/tools/scopetest.mjs           # charger scope: mouse / F / gamepad charge, zoom, lens + reticle, slower look, release fires, scope: false
 node chroma/tools/nettest.mjs --mode zones|hoops  # online private match in a new mode
 node chroma/tools/shot.mjs "index.html?quick&skipintro&qa&autoplay&fast&sim=5&mode=hoops&stage=mesa&time=60" hoops.png --wait 40000
+node chroma/tools/shot.mjs "qa.html?view=over&n=0" ink.png --seed 7 --wait 6000   # same splats every run (before/after ink shots)
 ```
 
 URL flags:
