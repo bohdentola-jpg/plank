@@ -281,6 +281,10 @@ function buildPierDecor(scene, def, env) {
     sign.position.set(-9 * s, 4.75, -29.75 * s); sign.rotation.y = s > 0 ? 0 : Math.PI; group.add(sign);
     const back = new THREE.Mesh(new THREE.BoxGeometry(8.4, 2.3, 0.2), dark); back.position.set(-9 * s, 4.75, -29.92 * s); group.add(back);
   }
+  for (const s of [1, -1]) {
+    const strips = [[-9, -46, 12.1, 0.12], [-9, -30, 12.1, 0.12], [-15, -38, 0.12, 16.1], [-3, -38, 0.12, 16.1]];
+    for (const [x, z, w, d] of strips) { const st = new THREE.Mesh(boxGeo, glow(s > 0 ? 0xff4fd8 : 0x6af0ff, 3)); st.position.set(x * s, 3.62, z * s); st.scale.set(w, 0.06, d); group.add(st); }
+  }
   const cabinets = entries.filter((e) => e.opts.render === false && Math.abs(e.max[1] - 1.9) < 0.01);
   instanced(group, boxGeo, std(0x2a2440, 0.5, 0.3), cabinets.map((e) => ({ p: [(e.min[0] + e.max[0]) / 2, 0.95, (e.min[2] + e.max[2]) / 2], s: [0.8, 1.9, 1.2] })));
   instanced(group, new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.6, 2.2, 2.4) }),
@@ -331,11 +335,13 @@ function buildPierDecor(scene, def, env) {
 
   // ---- gate arch with the stage name
   for (const s of [1, -1]) {
-    const board = nameBoard(def.name, { w: 18, h: 3.6, accent: '#ff4fd8', bg: '#120c2e', fg: '#fff2fb', frame: 0x23263a, legH: 0, size: 96 });
-    board.position.set(0, 6.6, -52.6 * s); board.rotation.y = s > 0 ? 0 : Math.PI;
-    group.add(board);
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(23.2, 0.6, 0.8), std(K.violet, 0.5, 0.4)); beam.position.set(0, 6.6, -52.6 * s); group.add(beam);
-    for (const x of [-11, 11]) { const ball = new THREE.Mesh(new THREE.SphereGeometry(0.7, 14, 10), glow(0xffd27a, 3)); ball.position.set(x, 7.4, -52.6 * s); group.add(ball); }
+    for (const back of [0, Math.PI]) { // readable from both sides (spawn and midway)
+      const board = nameBoard(def.name, { w: 18, h: 3.6, accent: '#ff4fd8', bg: '#120c2e', fg: '#fff2fb', frame: 0x23263a, legH: 0, size: 96 });
+      board.position.set(0, 7.2, -52.6 * s); board.rotation.y = (s > 0 ? 0 : Math.PI) + back;
+      group.add(board);
+    }
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(23.2, 0.6, 0.8), std(K.violet, 0.5, 0.4)); beam.position.set(0, 6.9, -52.6 * s); group.add(beam); // rests on the pillar tops
+    for (const x of [-11, 11]) { const ball = new THREE.Mesh(new THREE.SphereGeometry(0.7, 14, 10), glow(0xffd27a, 3)); ball.position.set(x, 7.9, -52.6 * s); group.add(ball); }
   }
 
   // ---- lamp posts (solid) along the wharves
@@ -349,7 +355,14 @@ function buildPierDecor(scene, def, env) {
   const carSpots = entries.filter((e) => e.kind === 'box' && Math.abs(e.max[1] + 0.2) < 0.01);
   for (const e of carSpots) {
     const cx = (e.min[0] + e.max[0]) / 2, cz = (e.min[2] + e.max[2]) / 2;
-    const car = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 2.2, 8), dark); car.position.set(cx, -0.2 + 1.1, cz); group.add(car);
+    const bump = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.1, 8, 20), dark); bump.rotation.x = Math.PI / 2; bump.scale.set(1, 1, 1); bump.position.set(cx, -0.72, cz); group.add(bump);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.8, 6), steel); pole.position.set(cx, 0.7, cz - 0.45); group.add(pole);
+    const spark = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), glow(0x6af0ff, 4)); spark.position.set(cx, 1.62, cz - 0.45); group.add(spark);
+  }
+  // the rink's ceiling grid on four posts
+  for (const s of [1, -1]) {
+    const grid = new THREE.Mesh(new THREE.BoxGeometry(9, 0.08, 12), new THREE.MeshBasicMaterial({ color: 0x2a2440, wireframe: true }));
+    grid.position.set(3.5 * s, 1.75, -20 * s); grid.userData.noAudit = true; group.add(grid);
   }
 
   // ---- distant town lights across the bay + a lighthouse

@@ -127,7 +127,7 @@ M.push(
 for (const x of [-20, -9, 2]) M.push(solid(x, -41.3, x + 0.4, -40.7, 1.2, 5.15));
 M.push(solid(19.8, -41.3, 20.2, -40.7, 1.2, 5.15));
 // the turntable bridge across the pit
-S.push(deck(-10, -1.5, 10, 1.5, 0, 0.4, { mat: 'metal', color: 0x8a96a6 }));
+S.push(deck(-10, -1.5, 10, 1.5, 0, 0.25, { mat: 'metal', color: 0x8a96a6 })); // thin enough to swim under (0.65 m gap)
 
 export const RAILYARD = {
   name: 'Rivet Railyard',
@@ -136,7 +136,7 @@ export const RAILYARD = {
   sky: {
     zenith: 0x34479a, horizon: 0xffa868, ground: 0x5a4a50, sun: 0xffb27a, sunDir: [0.7, 0.2, -0.3],
     cloud: 0xffcfa8, cloudShade: 0xa85a6a, clouds: 0.7, sunI: 3.6, hemiSky: 0xffd8c0, hemiGround: 0x6a5048, hemiI: 0.5,
-    fog: 0xe8a888, fogD: 0.0032,
+    fog: 0xe0a080, fogD: 0.0022,
   },
   water: 0x3a6a7a,
   killY: -1.3,
@@ -179,9 +179,10 @@ function buildRailyardDecor(scene, def, env) {
   const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.2, 14); wheelGeo.rotateX(Math.PI / 2);
   const wheels = [], frames = [];
   for (const b of wagons) {
-    const cx = (b.min[0] + b.max[0]) / 2, zc = (b.min[2] + b.max[2]) / 2;
-    frames.push({ p: [cx, 0.62, zc], s: [1.6, 0.35, 2.2] });
-    for (const dx of [-0.45, 0.45]) for (const dz of [-0.82, 0.82]) wheels.push({ p: [cx + dx, 0.42, zc + dz] });
+    const cx = (b.min[0] + b.max[0]) / 2, zc = (b.min[2] + b.max[2]) / 2, top = b.max[1];
+    const wr = Math.min(0.42, top * 0.42), k = wr / 0.42; // wheels + frame fit under the wagon floor
+    frames.push({ p: [cx, top - 0.2 * k, zc], s: [1.6, 0.3 * k, 2.2] });
+    for (const dx of [-0.45, 0.45]) for (const dz of [-0.82, 0.82]) wheels.push({ p: [cx + dx, wr, zc + dz], s: k });
   }
   instanced(group, wheelGeo, dark, wheels);
   instanced(group, boxGeo, dark, frames);
@@ -258,7 +259,7 @@ function buildRailyardDecor(scene, def, env) {
   for (let i = 0; i < 56; i++) {
     const a = (i / 56) * Math.PI * 2 + r() * 0.05, d = 160 + r() * 90;
     const w = 12 + r() * 18, h = 14 + Math.pow(r(), 2) * 70;
-    city.push({ p: [Math.cos(a) * d, h / 2 - 2, Math.sin(a) * d * 1.2], s: [w, h, w * 0.9], ry: r() * 3, c: [0x6a5a6a, 0x7a6070, 0x5a5a72, 0x806a6a][i % 4] });
+    city.push({ p: [Math.cos(a) * d, h / 2 - 2, Math.sin(a) * d * 1.2], s: [w, h, w * 0.9], ry: r() * 3, c: [0x3a3040, 0x45343e, 0x30344a, 0x4a3a3a][i % 4] });
   }
   instanced(group, boxGeo, std(0xffffff, 0.9, 0), city);
   const winTex = canvasTex(64, 64, (x) => { x.fillStyle = '#000'; x.fillRect(0, 0, 64, 64); for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) if (r() < 0.25) { x.fillStyle = '#ffcf80'; x.fillRect(i * 8 + 2, j * 8 + 2, 4, 4); } });

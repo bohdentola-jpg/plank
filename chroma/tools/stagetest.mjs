@@ -162,6 +162,13 @@ async function viewerShots(id, def) {
   await page.goto(`${base}__stageview.html?stage=${id}&paint`);
   await page.waitForFunction(() => window.svReady, null, { timeout: 240000 });
   const info = await page.evaluate(() => window.sv.info());
+  if (flag('audit-only')) {
+    const audit = await page.evaluate(() => window.sv.audit());
+    for (const a of audit) console.log('    decor', JSON.stringify(a));
+    console.log(`    ${audit.length} decor contacts`);
+    await page.close();
+    return;
+  }
   const shot = async (name, fn, frames = 3) => {
     await page.evaluate(fn);
     await page.evaluate((n) => window.sv.frames(n), frames);
@@ -189,8 +196,10 @@ async function viewerShots(id, def) {
   await page.evaluate(() => window.sv.map());
   await page.locator('#map').screenshot({ path: join(qa, `stage_${id}_preview.png`), timeout: 300000 });
   const audit = await page.evaluate(() => window.sv.audit());
-  for (const a of audit.slice(0, 12)) console.log('    decor', JSON.stringify(a));
-  if (audit.length > 12) console.log(`    ... ${audit.length - 12} more decor contacts`);
+  const nShow = flag('verbose') ? audit.length : 12;
+  for (const a of audit.slice(0, nShow)) console.log('    decor', JSON.stringify(a));
+  if (audit.length > nShow) console.log(`    ... ${audit.length - nShow} more decor contacts (--verbose)`);
+  bench[id].decor = audit.length;
   check(`${id}: viewer renders without page errors`, errors.length === 0, errors.slice(0, 2).join(' | '));
   await page.close();
 }

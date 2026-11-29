@@ -120,7 +120,8 @@ function buildTerminalDecor(scene, def, env) {
   instanced(group, new THREE.CylinderGeometry(0.32, 0.36, 5, 10), std(0x5b4a3e, 0.9, 0), edges.map((e) => ({ p: [e.x + e.nx * 0.3, -3.2, e.z + e.nz * 0.3] })));
   instanced(group, new THREE.TorusGeometry(0.42, 0.16, 8, 16), std(0x24262c, 0.9, 0), edges.filter((_, i) => i % 3 === 1).map((e) => ({ p: [e.x + e.nx * 0.2, -0.9, e.z + e.nz * 0.2], ry: Math.atan2(e.nx, e.nz) })));
   // bollards on the quay edge (small, out of the way)
-  const bollards = edgePoints(def, { spacing: 9, floorBottom: -2.5 }).map((e) => ({ p: [e.x - e.nx * 0.45, 0.3, e.z - e.nz * 0.45] }));
+  const clear = (x, z, r) => !entries.some((o) => o.max[1] > 0.05 && o.min[1] < 1 && x > o.min[0] - r && x < o.max[0] + r && z > o.min[2] - r && z < o.max[2] + r);
+  const bollards = edgePoints(def, { spacing: 9, floorBottom: -2.5 }).map((e) => ({ p: [e.x - e.nx * 0.45, 0.3, e.z - e.nz * 0.45] })).filter((b) => clear(b.p[0], b.p[2], 0.35));
   instanced(group, new THREE.CylinderGeometry(0.22, 0.28, 0.6, 10), std(0x30343f, 0.5, 0.5), bollards);
 
   // ---- the big gantry crane straddling the middle (legs stand in the water)

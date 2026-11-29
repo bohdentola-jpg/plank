@@ -131,7 +131,7 @@ function buildSkylineDecor(scene, def, env) {
 
   // ---- each building falls away to the street far below
   const tints = [0xffffff, 0xffe3d1, 0xd6e4ff, 0xffd6ea, 0xfff1c4];
-  entries.filter((e) => e.kind === 'box' && e.min[1] <= SLAB + 0.01).forEach((e, i) => {
+  entries.filter((e) => e.kind === 'box' && e.min[1] <= SLAB + 0.01 && e.opts.paintable !== false).forEach((e, i) => {
     const w = e.max[0] - e.min[0], d = e.max[2] - e.min[2], h = SLAB + 76;
     const m = new THREE.Mesh(boxGeo, facadeMat(tints[i % tints.length], [Math.max(1, w / 6), h / 6]));
     m.scale.set(w - 0.02, h, d - 0.02); m.position.set((e.min[0] + e.max[0]) / 2, -76 + h / 2 - 0.02, (e.min[2] + e.max[2]) / 2);
@@ -157,7 +157,7 @@ function buildSkylineDecor(scene, def, env) {
 
   // ---- parapets: low lips along every roof edge that faces an alley
   const lips = [];
-  for (const e of entries.filter((e) => e.kind === 'box' && e.min[1] <= SLAB + 0.01)) {
+  for (const e of entries.filter((e) => e.kind === 'box' && e.min[1] <= SLAB + 0.01 && e.opts.paintable !== false)) {
     const [x0, , z0] = e.min, [x1, y1, z1] = e.max;
     const covered = (x, z) => entries.some((o) => o !== e && o.min[1] < y1 + 0.5 && o.max[1] >= y1 - 0.05 && x > o.min[0] && x < o.max[0] && z > o.min[2] && z < o.max[2]);
     for (const [ax, az, bx, bz, nx, nz] of [[x0, z0, x1, z0, 0, -1], [x1, z0, x1, z1, 1, 0], [x0, z1, x1, z1, 0, 1], [x0, z0, x0, z1, -1, 0]]) {

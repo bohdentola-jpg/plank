@@ -179,6 +179,7 @@ function buildGaleDecor(scene, def, env) {
   }
   const tuftGeo = new THREE.ConeGeometry(0.5, 1, 5, 1, true); tuftGeo.translate(0, 0.5, 0);
   const tuftMesh = instanced(group, tuftGeo, std(0x7f9a5c, 0.9, 0, { side: THREE.DoubleSide }), tufts);
+  if (tuftMesh) tuftMesh.userData.noAudit = true; // tufts are rooted in the turf on purpose
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), s3 = new THREE.Vector3(), e3 = new THREE.Euler();
   anim.push((t) => {
     if (!tuftMesh) return;

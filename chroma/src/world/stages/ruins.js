@@ -108,7 +108,7 @@ M.push(
 for (const [x, h] of [[-17, 3.6], [-13, 2.2], [-9, 3.6], [9, 1.8], [13, 3.6], [17, 2.8]]) M.push(box(x, -12, x + 1, -11, 1.2, 1.2 + h, ST()));
 M.push(
   deck(-17, -12, -8, -11, 5.2, 0.4, ST(K.stone2)),
-  solid(-33, -12, -29, -9, 1.2, 3.4),
+  solid(-33, -12, -29, -9, 1.2, 5.2),
   box(-24, -10, -20, -8.8, 1.2, 2.0, { mat: 'wood', color: K.wood }),
   box(24, -15, 27, -14.2, 1.2, 2.2, ST()),
   box(2, -15, 4, -13, 1.2, 2.2, ST(K.stone2)),
@@ -221,7 +221,7 @@ function buildRuinsDecor(scene, def, env) {
     const face = new THREE.Mesh(new THREE.DodecahedronGeometry(1.9, 1), mossM); face.scale.set(1.1, 1.25, 0.95); fh.add(face);
     const nose = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.0, 0.6), mossM); nose.position.set(0, -0.1, 1.7); fh.add(nose);
     for (const ex of [-0.7, 0.7]) { const eye = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.25, 0.3), std(0x2a3a2a, 0.9, 0)); eye.position.set(ex, 0.5, 1.7); fh.add(eye); }
-    fh.position.set(-31 * s, 2.9, -10.5 * s); fh.rotation.set(0.25, (s > 0 ? 0.7 : 0.7 + Math.PI), -0.35);
+    fh.position.set(-31 * s, 3.45, -10.5 * s); fh.rotation.set(0.25, (s > 0 ? 0.7 : 0.7 + Math.PI), -0.35);
     group.add(fh);
     for (const x of [-7.2, 6.4]) {
       const g = new THREE.Group();
