@@ -551,3 +551,4 @@ button { font: inherit; cursor: pointer; }
 .rw-note { font-size: 13px; color: #d8d2ff; margin: 4px 0; }
 .rw-actions { display: flex; gap: 12px; flex-wrap: wrap; }
 @media (max-width: 900px) { .rw-wrap { grid-template-columns: 1fr; overflow-y: auto; } .rw-stage { width: min(360px, 80vw); margin: 0 auto; } .coll-tiles { grid-template-columns: 1fr; } }
+.wthumb.secret { display: grid; place-items: center; font-family: var(--hfont); font-size: 24px; color: #8a83ad; background: rgba(0,0,0,.25); border-radius: 10px; }

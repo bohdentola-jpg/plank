@@ -58,6 +58,7 @@ export function openWeaponShop(menus, { onPreview, onEquip, onTry, onClose }) {
     node.querySelectorAll('[data-show]').forEach((b) => b.classList.toggle('sel', b.dataset.show === show));
     node.querySelector('[data-sort]').value = sort;
     const ids = visible();
+    const secret = (id) => WEAPONS[id].story === 'island' && !p.owned.includes(id); // the second story's weapon stays a secret
     let lastCls = null;
     list.innerHTML = ids.length ? ids.map((id) => {
       const w = WEAPONS[id], s = weaponStatus(p, id);
@@ -65,7 +66,7 @@ export function openWeaponShop(menus, { onPreview, onEquip, onTry, onClose }) {
       lastCls = w.type;
       const tag = s.owned ? 'OWNED' : s.locked ? `🔒 ${s.locked.kind === 'level' ? `LV ${w.level}` : s.locked.kind === 'story' ? 'STORY' : 'ACHIEVEMENT'}` : `◉ ${fmt(w.price)}`;
       return `${head}<button class="witem ${id === sel ? 'sel' : ''} ${s.owned ? 'own' : ''} ${s.locked ? 'locked' : ''} ${w.story ? 'story' : ''}" data-id="${id}">
-        ${thumbImg(app, id)}<span class="wi-txt"><b>${w.name}</b><small>${w.cls} · ${tag}</small></span>${p.weapon === id ? '<i>★</i>' : ''}</button>`;
+        ${secret(id) ? '<span class="wthumb secret">?</span>' : thumbImg(app, id)}<span class="wi-txt"><b>${secret(id) ? '???' : w.name}</b><small>${w.cls} · ${tag}</small></span>${p.weapon === id ? '<i>★</i>' : ''}</button>`;
     }).join('') : '<p class="hint">Nothing here yet.</p>';
     pumpThumbs(node);
     const w = WEAPONS[sel] || WEAPONS[p.weapon], s = weaponStatus(p, w.id);
@@ -77,7 +78,8 @@ export function openWeaponShop(menus, { onPreview, onEquip, onTry, onClose }) {
     else if (s.locked) action = `<div class="tag lock">${s.locked.kind === 'story' ? 'STORY REWARD' : 'LOCKED'}</div>`;
     else action = `<button class="btn buy" data-buy ${p.coins < w.price ? 'disabled' : ''}><span class="coin">◉</span> ${fmt(w.price)}</button>`;
     const req = s.owned ? (w.story ? '<div class="ws-req story">★ Story reward — you earned this one.</div>' : '') : `<div class="ws-req ${s.locked ? 'lock' : ''}${w.story ? ' story' : ''}">${s.locked ? `🔒 ${s.locked.text}` : `Unlocked · ${s.hint}`}</div>`;
-    det.innerHTML = `
+    if (secret(w.id)) det.innerHTML = `<div class="wd-cls">???</div><div class="wd-name">???</div><div class="wc-desc">A reward from a story nobody has told yet. Some say it washed up from somewhere across the water…</div>${req}`;
+    else det.innerHTML = `
       <div class="wd-cls"><i>${CLASS_INFO[w.type].glyph}</i> ${w.cls.toUpperCase()}${w.scope === false ? ' · NO SCOPE' : ''}</div>
       <div class="wd-name">${w.name}</div>
       <div class="wc-desc">${w.desc}</div>
@@ -85,7 +87,7 @@ export function openWeaponShop(menus, { onPreview, onEquip, onTry, onClose }) {
       <div class="wd-actions">${action}${eq || w.story && !s.owned ? '' : '<button class="btn ghost small" data-try>TRY IT</button>'}</div>
       <div class="stats">${bars}</div>
       <div class="kit"><div><small>SUB</small><b>${SUBS[w.sub].name}</b><span>${SUBS[w.sub].desc}</span></div><div><small>SPECIAL</small><b>${SPECIALS[w.special].name}</b><span>${SPECIALS[w.special].desc}</span></div></div>`;
-    list.querySelectorAll('[data-id]').forEach((b) => b.onclick = () => { sel = b.dataset.id; menus.sfx('ui_move'); onPreview(sel); render(); });
+    list.querySelectorAll('[data-id]').forEach((b) => b.onclick = () => { sel = b.dataset.id; menus.sfx('ui_move'); if (!secret(sel)) onPreview(sel); render(); });
     det.querySelector('[data-eq]')?.addEventListener('click', () => { p.weapon = sel; app.save(); onEquip(sel); menus.sfx('ui_select'); render(); });
     det.querySelector('[data-try]')?.addEventListener('click', () => { onTry(sel); menus.sfx('ui_select'); menus.flash(`Trying the <b>${w.name}</b> — head to the Practice Yard!`); });
     det.querySelector('[data-buy]')?.addEventListener('click', () => {
@@ -129,7 +131,7 @@ export function openCollection(menus, { onClose, tab: tab0 = 'weapons' } = {}) {
         const n = ids.filter((id) => p.owned.includes(id)).length;
         return `<div class="cg"><div class="cg-head"><i>${c.glyph}</i> ${c.name.toUpperCase()} <small>${n}/${ids.length}</small></div><div class="cg-items">${ids.map((id) => {
           const w = WEAPONS[id], s = weaponStatus(p, id);
-          return `<div class="citem ${s.owned ? 'own' : ''} ${w.story ? 'story' : ''}" data-item="${id}">${thumbImg(app, id, 'wthumb' + (s.owned ? '' : ' dim'))}<b>${s.owned || !w.story || w.story === 'underside' ? w.name : '???'}</b><small>${s.owned ? (w.story ? '★ STORY REWARD' : '✓ OWNED') : s.locked ? s.locked.text : s.hint}</small></div>`;
+          return `<div class="citem ${s.owned ? 'own' : ''} ${w.story ? 'story' : ''}" data-item="${id}">${!s.owned && w.story === 'island' ? '<span class="wthumb secret">?</span>' : thumbImg(app, id, 'wthumb' + (s.owned ? '' : ' dim'))}<b>${s.owned || !w.story || w.story === 'underside' ? w.name : '???'}</b><small>${s.owned ? (w.story ? '★ STORY REWARD' : '✓ OWNED') : s.locked ? s.locked.text : s.hint}</small></div>`;
         }).join('')}</div></div>`;
       }).join('');
       pumpThumbs(node);

@@ -480,7 +480,8 @@ export class Menus {
     </div></div>`);
     const close = this.open(node);
     const list = node.querySelector('.shop-list'), det = node.querySelector('.shop-detail');
-    const preview = () => onPreview({ ...p.look, [tab]: sel });
+    // (the second story's outfit stays a secret: no try-on until you own it)
+    const preview = () => { const g = slots[tab].find((x) => x.id === sel); onPreview({ ...p.look, [tab]: g?.story === 'island' && !p.gear.includes(sel) ? p.look[tab] : sel }); };
     const render = () => {
       node.querySelector('.cv').textContent = p.coins.toLocaleString();
       node.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('sel', b.dataset.tab === tab));
@@ -501,7 +502,7 @@ export class Menus {
       else if (gs.locked) action = `<div class="tag lock">${gs.locked.kind === 'story' ? 'STORY REWARD' : 'LOCKED'}</div>`;
       else action = `<button class="btn buy" data-buy ${p.coins < g.price ? 'disabled' : ''}><span class="coin">◉</span> ${g.price.toLocaleString()}</button>`;
       det.innerHTML = `
-        <div class="wd-cls">${g.brand}</div>
+        <div class="wd-cls">${own || g.story !== 'island' ? g.brand : '???'}</div>
         <div class="wd-name">${own || g.story !== 'island' ? g.name : '???'}</div>
         ${ab ? `<div class="ability"><span class="ab-glyph">${ab.glyph}</span><div><b>${ab.name}</b><span>${ab.desc}</span></div></div>` : '<div class="wc-desc">No ability — just vibes.</div>'}
         ${!own && gs.locked ? `<div class="ws-req lock${g.story ? ' story' : ''}">🔒 ${gs.locked.text}</div>` : own && g.story ? '<div class="ws-req story">★ Story reward — you earned this one.</div>' : ''}

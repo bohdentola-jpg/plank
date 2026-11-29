@@ -41,7 +41,7 @@ export const HATS = [
   { id: 'antenna', name: 'Bobble Antennae', brand: B.gloop, price: 2100, ability: 'sub_saver', style: 'antenna', c1: '#2b2f45', c2: '#3cf03c' },
   { id: 'chef', name: 'Chef\'s Puff', brand: B.mirage, price: 2800, ability: 'ink_saver', style: 'chef', c1: '#ffffff', c2: '#e8e2d6' },
   { id: 'halo_glow', name: 'Glow Halo', brand: B.prism, price: 6000, ability: 'special_charge', style: 'halo', c1: '#fff3b0', c2: '#ffd23f', ach: 'specials_100' },
-  { id: 'crown_gold', name: 'Champion Crown', brand: B.prism, price: 12000, ability: 'run_speed', style: 'crown', c1: '#e8c06a', c2: '#3a7bff', ach: 'wins_100' },
+  { id: 'crown_gold', name: 'Champion Crown', brand: B.prism, price: 25000, ability: 'run_speed', style: 'crown', c1: '#e8c06a', c2: '#3a7bff', ach: 'wins_100' },
   { id: 'beanie_rainbow', name: 'Spectrum Beanie', brand: B.gloop, price: 3500, ability: 'ink_recovery', style: 'beanie', c1: '#8e5cff', c2: '#3cf03c', ach: 'classes_all' },
   // story rewards (never sold)
   { id: 'guard_circlet', name: 'Chroma Guard Circlet', brand: 'Chroma Guard', price: 0, ability: 'special_charge', style: 'circlet', c1: '#e8c06a', c2: '#ffffff', story: 'underside' },
@@ -75,7 +75,7 @@ export const CLOTHES = [
   { id: 'vest_puffer', name: 'Puffer Vest', brand: B.mirage, price: 2200, ability: 'run_speed', style: 'vest', c1: '#e63946', c2: '#f4f1ea', emblem: 'none' },
   { id: 'raincoat_pink', name: 'Bubblegum Slicker', brand: B.scale, price: 1800, ability: 'swim_speed', style: 'raincoat', c1: '#ff8ac2', c2: '#ffffff', emblem: 'none' },
   { id: 'tee_champion', name: 'Champion Tee', brand: B.prism, price: 8000, ability: 'special_charge', style: 'tee', c1: '#1b1530', c2: '#e8c06a', emblem: 'star', ach: 'wins_25' },
-  { id: 'jacket_legend', name: 'Legend Jacket', brand: B.prism, price: 15000, ability: 'quick_respawn', style: 'jacket', c1: '#e8c06a', c2: '#1b1530', emblem: 'star', ach: 'level_40' },
+  { id: 'jacket_legend', name: 'Legend Jacket', brand: B.prism, price: 30000, ability: 'quick_respawn', style: 'jacket', c1: '#e8c06a', c2: '#1b1530', emblem: 'star', ach: 'level_40' },
   { id: 'hoodie_snack', name: 'Tongue Snack Hoodie', brand: B.gloop, price: 4000, ability: 'ink_recovery', style: 'hoodie', c1: '#ffd21a', c2: '#2b2f45', emblem: 'splat', ach: 'snack_hi' },
   // story rewards (never sold)
   { id: 'guard_coat', name: 'Chroma Guard Greatcoat', brand: 'Chroma Guard', price: 0, ability: 'ink_saver', style: 'guardcoat', c1: '#8a8f99', c2: '#e8c06a', emblem: 'guard', story: 'underside' },
@@ -103,7 +103,7 @@ export const SHOES = [
   { id: 'flipper_lime', name: 'Splash Flippers', brand: B.gloop, price: 2700, ability: 'swim_speed', style: 'flipper', c1: '#c8ff3a', c2: '#2b2f45' },
   { id: 'rainboot_yellow', name: 'Puddle Boots', brand: B.scale, price: 1200, ability: 'ink_resist', style: 'rainboot', c1: '#ffd23f', c2: '#2b2f45' },
   { id: 'sandal_beach', name: 'Beach Sandals', brand: B.hue, price: 450, ability: 'sub_saver', style: 'sandal', c1: '#ff7b6b', c2: '#f4e9d8' },
-  { id: 'hightop_gold', name: 'Golden High-Tops', brand: B.prism, price: 9000, ability: 'special_charge', style: 'hightop', c1: '#e8c06a', c2: '#1b1530', ach: 'turf_100k' },
+  { id: 'hightop_gold', name: 'Golden High-Tops', brand: B.prism, price: 18000, ability: 'special_charge', style: 'hightop', c1: '#e8c06a', c2: '#1b1530', ach: 'turf_100k' },
   { id: 'kicks_rainbow', name: 'Prism Dashers', brand: B.prism, price: 4500, ability: 'ink_saver', style: 'sneaker', c1: '#f4f1ea', c2: '#8e5cff', ach: 'all_modes' },
   // story rewards (never sold)
   { id: 'guard_boots', name: 'Chroma Guard Boots', brand: 'Chroma Guard', price: 0, ability: 'run_speed', style: 'guardboot', c1: '#5a5f6b', c2: '#e8c06a', story: 'underside' },

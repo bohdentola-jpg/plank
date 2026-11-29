@@ -67,7 +67,7 @@ export function achDone(p, id) { const a = ACH[id]; return !!a && a.get(p) >= a.
 
 // ------------------------------------------------------------------ unlocks
 const fmt = (n) => Math.round(n).toLocaleString('en-US');
-export const STORY_HINT = { underside: 'Story reward · Beat the Underside', island: 'Story reward · ???' };
+export const STORY_HINT = { underside: 'Story reward — Beat the Underside', island: 'Story reward — ???' };
 
 // every unmet requirement (the first one names the kind of lock)
 function lockInfo(p, item) {

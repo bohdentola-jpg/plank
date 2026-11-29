@@ -74,24 +74,32 @@ Any static server works if you serve the **repository root** (the game imports
     (fewer in short matches), otherwise the higher score at time-up. A tie goes to
     sudden-death overtime. The carrier has 15 seconds to get rid of the ball.
 
-### Weapons: 12 weapons in 11 classes (Blastworks)
+### Weapons: 54 weapons in 14 classes (Blastworks)
 
-Each weapon comes with a sub weapon and a special.
+Each weapon comes with a sub weapon and a special, its own stats and its own in-hand model.
 
-| Weapon | Class | How it works | Sub · Special |
-| --- | --- | --- | --- |
-| Spritzer | Shooter | Rapid mid-range spray, the all-rounder | Splash Bomb · Paint Barrage |
-| Spritzer Jr. | Shooter | Huge tank, wide forgiving spray | Spritz Sprinkler · Bubble Shield |
-| Twin Squirts | Dualies | One per hand; dodge-roll, then laser-tight turret shots | Pop Bomb · Jet Pack |
-| Sweeper Roller | Roller | Roll a carpet of ink; fling a wave (a vertical fling if you jump first) | Skid Bomb · Ink Nova |
-| Swish Brush | Brush | Sprint while painting; mash fire for rapid flicks | Pop Bomb · Chroma Camo |
-| Bucketeer | Slosher | Swings arcing sloshes over walls | Splash Bomb · Rain Cloud |
-| Pop Blaster | Blaster | Explosive shots; a direct hit splashes in one shot | Sticky Bomb · Ink Nova |
-| Whirlpool | Splatling | Hold to spin up, release for a long torrent | Spritz Sprinkler · Paint Barrage |
-| Bumbershoot | Brella | Shotgun blast; hold to open a shield that blocks shots | Sticky Bomb · Bubble Shield |
-| Longshot | Charger | Charged beam with a laser sight; a full charge splashes in one hit | Pop Bomb · Rain Cloud |
-| Arc Bow | Stringer | Three-arrow fan; fully drawn arrows burst after landing | Skid Bomb · Chroma Camo |
-| Ink Blade | Splatana | Quick slash waves, or a charged overhead chop | Splash Bomb · Jet Pack |
+| Class | How it works | Weapons |
+| --- | --- | --- |
+| Shooter | Steady sprays | Spritzer, Spritzer Jr., Fizzer (short fizzy cloud), Pipette Pro (long, precise), Marker 88 (two-hit blobs), Airbrush Ace (3-shot bursts), Spectrum Restorer ★ |
+| Dualies | One per hand; dodge-roll, then turret shots | Twin Squirts, Flicklets (3 rolls), Duet Deluxe (1 long-range roll), Pinwheel Pair (long rolls that splash) |
+| Roller | Roll carpets, fling waves | Sweeper Roller, Nubbin Roller (fast), Steam Drum (huge, slow), Skyfling Roller (far flings) |
+| Brush | Sprint while painting, rapid flicks | Swish Brush, Quill Sweep (fastest), Big Broom (wide) |
+| Slosher | Arcing sloshes over walls | Bucketeer, Teapot Tipper (quick), Cauldron (wide slop), Watering Can (long pour) |
+| Blaster | Explosive shots | Pop Blaster, Pocket Popper (quick), Boom Tube (long), Thunderclap (huge blasts) |
+| Splatling | Spin up, unleash a torrent | Whirlpool, Whisk Mini (fast spin), Cyclone XL (long), Turbine Twin (wide) |
+| Brella | Shotgun + a canopy that blocks shots | Bumbershoot, Parasol Pop (light), Bastion (huge canopy) |
+| Charger | Charged beam; full charge splashes | Longshot, Snapshot (no scope, fast), Pinpoint Pop (no scope, two-hit taps), Farsight 9000 (longest), Ripcord (pierces three) |
+| Stringer | Arrows that burst after landing | Arc Bow, Steeple Longbow (one heavy arrow), Fanfare Bow (five-arrow fan) |
+| Splatana | Slash waves or a charged chop | Ink Blade, Palette Knife (fast), Great Cleaver (heavy) |
+| **Hose** (new) | Hold for a continuous stream that reaches out over a moment, never misses its line and paints a stripe | Garden Hose, Fire Hose (long, heavy), Mist Fogger (wide cone), Power Washer (thin, brutal) |
+| **Ringer** (new) | Throw ink rings that fly straight out, loop and boomerang home, hitting on both passes | Halo Ringer, Gemini Rings (two at once), Saturn Ringer (huge loop) |
+| **Mallet** (new) | Tap to bonk; hold to wind up and slam a splash ring, with shockwaves rolling ahead | Tack Hammer, Splash Sledge (three waves), Tidebreaker ★ |
+
+★ story rewards (see below).
+
+**Subs:** Splash Bomb, Sticky Bomb, Pop Bomb, Skid Bomb, Spritz Sprinkler, plus **Ink Mine**
+(hides on the floor, bursts when a foe steps close), **Seeker Snail** (crawls toward the
+nearest foe painting a line) and **Cluster Bomb** (breaks into three pop bombs).
 
 **Specials:**
 - **Paint Barrage:** a volley of giant ink balls.
@@ -100,9 +108,30 @@ Each weapon comes with a sub weapon and a special.
 - **Jet Pack:** hover and fire explosive shots.
 - **Chroma Camo:** go nearly invisible, move faster and refill ink, like a true chameleon.
 - **Bubble Shield:** a dome that blocks enemy fire.
+- **Tide Surge:** a fan of rolling waves across the floor ahead.
+- **Paint Sentry:** a little turret that sprays nearby foes for eight seconds.
+- **Spectrum Flare:** a lobbed prism that bursts into a ring of ink waves.
 
-You can **Try** any weapon in the shop and test it on the Bopbots in the Practice Yard
-before you buy it. Some weapons unlock at higher levels.
+The shop has a tab per class, filters (owned / can buy / locked), sorting, thumbnails,
+stat bars and the exact unlock requirements. You can **Try** any weapon and test it on the
+Bopbots in the Practice Yard before you buy it. Weapons unlock by **coins** (up to
+◉ 25,000), **player level** (up to 30) and some by **achievements** on top (for example
+Ripcord needs *Eagle Eye*: splat 50 opponents with chargers).
+
+### Story rewards
+
+Beating a story gives a weapon and a full outfit that can't be bought and that CPUs never
+wear, so everyone who sees them knows you did it:
+
+- **The Underside** (beat Baron Grisaille): the **Spectrum Restorer** (a gray-to-rainbow
+  prism sprayer whose every fourth shot splits three ways) and the **Chroma Guard** set
+  (a circlet with a colour-cycling prism gem, a greatcoat with the restored-colour sash and
+  the Guard crest, boots with glowing rainbow soles). Saves that already beat the
+  Underside get it on their next load.
+- **The second story**: a secret. Its reward is listed as *???* until you earn it.
+
+A full-screen unlock screen shows your Chromeleon in the new set on a turntable. **WEAR IT
+ALL** equips everything at once.
 
 ### Gear (Scale & Thread)
 
@@ -121,7 +150,19 @@ There are headgear, clothing and shoes; each piece has one ability:
 
 The three abilities you wear stack. Try anything on in the shop before you buy. The
 **Salon** at the back of Scale & Thread changes your crest, scales, pattern, eyes and ink
-color.
+color. There are 28 hats, 29 clothes and 23 pairs of shoes (top hats, crowns, moto lids,
+chef's puffs, a glowing halo, sweaters, overalls, an artist's apron, capes, trench coats,
+roller skates, flippers, rain boots…). Some pieces only unlock with an achievement, and the
+story rewards are never sold.
+
+### Collection and achievements
+
+The **Collection** screen (from the pause menu, or the trophy shelf over your gear wall at
+home) counts weapons, gear and 37 achievements, shows your overall percentage and tells
+you how to unlock everything you're missing. Achievements track real play: wins and
+splats per weapon class, wins in every mode, Zone Clash knockouts, dunks in one Hue Hoops
+match, story bosses, every Lost Swatch, every story upgrade, the Tongue Snack, your level
+and how much you own. 100% takes a long time.
 
 ### Stages
 
@@ -215,11 +256,14 @@ computer without the internet, add `?net=local` to both tabs.
 
 **PLAY** on the title screen wakes you up at home: a sunny loft with a big window over the
 city. You're not carrying anything indoors (no painting inside!). Your weapons live on the
-**gear wall** by the front door, and each class is shown its own way: rollers lean against
-the wall, chargers rest on wall hooks, shooters and blasters hang on a pegboard, dualies
-sit crossed on a little shelf, brushes stand in a paint bucket, sloshers sit on a mat,
-brellas go in an umbrella stand, splatlings rest on a floor stand, stringers hang from a
-peg and splatanas lie on a sword stand. Walk up, aim at one and press **E** to grab it.
+**gear wall** by the front door, with one display per class, each shown its own way:
+rollers lean against the wall, chargers rest on wall hooks, shooters and blasters hang on
+a pegboard, dualies sit crossed on a little shelf, brushes stand in a paint bucket,
+sloshers sit on a mat, brellas go in an umbrella stand, splatlings rest on a floor stand,
+stringers hang from a peg, splatanas lie on a sword stand, mallets hang over the front
+door, rings hang from a brass hook and hoses rest above a hose reel. Each display shows
+the variant of that class you picked last: aim at it and press **Z** / **C** (mouse wheel,
+d-pad or LB / RB) to flip through the ones you own, and **E** to grab it.
 Press E on another to swap, or on the one you're holding to put it back. The front door
 won't open until you've picked a weapon. Step out and you're in Prism Plaza, by the
 **PRISM HEIGHTS** door on the south-east block. Press E at that door to go home again.
@@ -271,8 +315,8 @@ ending in a boss.
 - Each hub gets its color back as you return its cores. Clearing a boss opens the gate to
   the next sector's hub.
 
-Progress (name, look, gear, coins, level, weapons, house, story, settings) is saved in your
-browser.
+Progress (name, look, gear, coins, level, weapons, house, story, achievements, settings) is
+saved in your browser.
 
 ## Under the hood
 
@@ -306,6 +350,7 @@ node chroma/tools/quicktest.mjs [--peerjs] # two-player online quick match
 node chroma/tools/housetest.mjs           # house: grab a weapon, door, plaza + back, buy, decorate, reload
 node chroma/tools/storytest.mjs [s1 s2 s3 hub shop migrate cycle ending l1..l15] [--shots]  # story (STORY_SLOW=<factor> on slow machines)
 node chroma/tools/modetest.mjs            # Zone Clash + Hue Hoops CPU matches on 2 stages, asserts captures / scores / results
+node chroma/tools/weapontest.mjs [sheet wall battle rewards collection net] [--only id,id]  # every weapon: in-hand sheet + clipping, house wall, fires/sub/special in a battle; story rewards; collection; remote players see rewards
 node chroma/tools/nettest.mjs --mode zones|hoops  # online private match in a new mode
 node chroma/tools/shot.mjs "index.html?quick&skipintro&qa&autoplay&fast&sim=5&mode=hoops&stage=mesa&time=60" hoops.png --wait 40000
 ```

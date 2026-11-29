@@ -210,7 +210,9 @@ class App {
     this.menus.loading(false);
     this.loadingNow = false;
     this.last = performance.now();
-    if (!(m instanceof Battle) && !(m instanceof Plaza && m.titleMode) && pendingRewards(this.profile).length) setTimeout(() => { if (this.mode === m) this.showPendingRewards(); }, 900);
+    // a story reward granted by a save migration is celebrated at home / in the plaza / in the tower
+    // (not over a battle, the title screen or a story level)
+    if ((m instanceof House || m instanceof Tower || (m instanceof Plaza && !m.titleMode)) && pendingRewards(this.profile).length) setTimeout(() => { if (this.mode === m) this.showPendingRewards(); }, 900);
     return m;
   }
 

@@ -194,7 +194,7 @@ export const ARSENAL = {
     chargeMoveMul: 0.35, moveMul: 0.5, sub: 'sticky', special: 'shield', specialCost: 210,
   },
   turbine: {
-    from: 'whirlpool', type: 'splatling', cls: 'Splatling', name: 'Turbine Twin', price: 12000, level: 24, ach: 'all_modes',
+    from: 'whirlpool', type: 'splatling', cls: 'Splatling', name: 'Turbine Twin', price: 18000, level: 24, ach: 'all_modes',
     desc: 'Two barrel clusters side by side. A medium spin-up into a wide, fast-firing spray.',
     stats: S(0.65, 0.55, 1.0, 0.75, 0.45),
     chargeTime: 1.1, maxShots: 34, rate: 0.04, ink: 0.0065, dmg: 24, speed: 36, range: 14, spread: 4.5, airSpread: 9, splat: 0.7, trail: 0.42, trailEvery: 2,
@@ -238,7 +238,7 @@ export const ARSENAL = {
     sub: 'mine', special: 'barrage', specialCost: 210,
   },
   ripcord: {
-    from: 'longshot', type: 'charger', cls: 'Charger', name: 'Ripcord', price: 15000, level: 26, ach: 'charger_splats',
+    from: 'longshot', type: 'charger', cls: 'Charger', name: 'Ripcord', price: 25000, level: 30, ach: 'charger_splats',
     desc: 'A coil-wound charger whose full-charge beam punches straight through up to three opponents in a line.',
     stats: S(0.9, 1.0, 0.25, 0.45, 0.4),
     chargeTime: 1.05, ink: 0.18, minRange: 12, maxRange: 32, dmgMin: 40, dmgFull: 160, splat: 0.95, pierce: 3, moveMul: 0.88, chargeMoveMul: 0.36,
@@ -268,7 +268,7 @@ export const ARSENAL = {
     moveMul: 0.92, sub: 'seeker', special: 'camo', specialCost: 180,
   },
   cleaver: {
-    from: 'inkblade', type: 'splatana', cls: 'Splatana', name: 'Great Cleaver', price: 9200, level: 20, ach: 'story_s2',
+    from: 'inkblade', type: 'splatana', cls: 'Splatana', name: 'Great Cleaver', price: 14000, level: 20, ach: 'story_s2',
     desc: 'A butcher\'s cleaver the size of a door. Wide, heavy slashes; the charged chop sends a long, crushing wave.',
     stats: S(0.4, 0.95, 0.45, 0.65, 0.7),
     rate: 0.5, ink: 0.04, slashDmg: 80, slashRange: 2.9, waveDmg: 32, chargeTime: 0.85, chopDmg: 130, chopWaveDmg: 85, chopInk: 0.1, waveSpeed: 24, waveRange: 15,
@@ -297,7 +297,7 @@ export const ARSENAL = {
     sub: 'mine', special: 'camo', specialCost: 170,
   },
   washer: {
-    type: 'hose', cls: 'Hose', name: 'Power Washer', price: 11000, level: 22, ach: 'wins_25',
+    type: 'hose', cls: 'Hose', name: 'Power Washer', price: 16000, level: 22, ach: 'wins_25',
     desc: 'A pressure lance with a gauge. A thin, brutal jet that splashes foes in a blink but barely paints.',
     stats: S(0.52, 0.95, 1.0, 0.35, 0.55),
     hoseRange: 11, dps: 260, inkRate: 0.22, reach: 34, endSplat: 0.42, trail: 0.3, rays: 1, cone: 0, moveMul: 0.55,
@@ -319,7 +319,7 @@ export const ARSENAL = {
     sub: 'seeker', special: 'surge', specialCost: 190,
   },
   saturn: {
-    type: 'ringer', cls: 'Ringer', name: 'Saturn Ringer', price: 9800, level: 21, ach: 'swatches_all',
+    type: 'ringer', cls: 'Ringer', name: 'Saturn Ringer', price: 15000, level: 21, ach: 'swatches_all',
     desc: 'A planet with a ring, thrown like a discus. A huge, slow loop that splashes on a single hit.',
     stats: S(0.7, 0.9, 0.3, 0.75, 0.6),
     rate: 0.95, ink: 0.11, dmg: 70, reachR: 13, curl: 0.24, ringSpeed: 15, rings: 1, ringSize: 0.32, splat: 1.0, trail: 0.5, trailEvery: 1.2, moveMul: 0.68,

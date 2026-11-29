@@ -155,6 +155,61 @@ await step('mode layouts: zones + hoop pads on walkable floor, symmetric, reacha
   }
 });
 
+await step('arsenal: 50-60 weapons, every def complete, models + bots know every class', async () => {
+  const W = await import('../src/actors/weapons.js');
+  const { MODELS } = await import('../src/actors/arsenal.js');
+  const { preferredRange } = await import('../src/actors/bot.js');
+  const n = W.WEAPON_IDS.length;
+  if (n < 50 || n > 60) throw new Error(`${n} weapons`);
+  const counts = {};
+  for (const id of W.WEAPON_IDS) {
+    const d = W.WEAPONS[id];
+    if (d.id !== id || !W.CLASS_INFO[d.type] || !d.name || !d.desc || !d.cls) throw new Error('incomplete def ' + id);
+    if (!W.SUBS[d.sub] || !W.SPECIALS[d.special]) throw new Error('bad kit ' + id);
+    if (!MODELS[id]) throw new Error('no model spec ' + id);
+    const st = Object.values(d.stats || {});
+    if (st.length !== 5 || st.some((v) => !(v >= 0 && v <= 1))) throw new Error('bad stats ' + id);
+    if (!(d.price >= 0) || !(d.level >= 1) || !(d.specialCost > 100)) throw new Error('bad unlock/special ' + id);
+    if (d.story && (d.price !== 0 || W.BOT_WEAPON_IDS.includes(id))) throw new Error('story weapon for sale / for bots ' + id);
+    if (d.scope === false && d.type !== 'charger') throw new Error('scope flag on a non-charger ' + id);
+    if (!(preferredRange(d) > 0)) throw new Error('no bot range ' + id);
+    counts[d.type] = (counts[d.type] || 0) + 1;
+  }
+  for (const c of W.CLASSES) if ((counts[c.type] || 0) < 3) throw new Error(`class ${c.type} has ${counts[c.type] || 0} weapons`);
+  if (W.CLASSES.length < 13) throw new Error('missing new classes');
+  if (!W.WEAPONS.snapshot || W.WEAPONS.snapshot.scope !== false) throw new Error('scopeless charger missing');
+});
+
+await step('collection: old saves migrate, achievements + unlocks, story rewards', async () => {
+  const C = await import('../src/actors/collection.js');
+  const R = await import('../src/actors/rewards.js');
+  const G = await import('../src/actors/gear.js');
+  const old = { owned: ['spritzer', 'roller'], gear: ['cap_red'], stats: { matches: 30, wins: 12, turf: 9000, kills: 80 }, level: 7, coins: 50, story: { v: 2, cleared: ['l1', 'l2', 'l3', 'l4', 'l5'], swatches: [] } };
+  C.migrateCollection(old);
+  for (const id of ['first_win', 'wins_10', 'story_s1']) if (!old.ach.includes(id)) throw new Error('earned achievement not marked: ' + id);
+  if (old.ach.includes('wins_25') || C.newAchievements(old).length) throw new Error('achievement over-granted');
+  if (!old.owned.includes('roller') || !old.prog || !old.rewards) throw new Error('migration lost data');
+  // unlock rules: level, achievement, story
+  const lv = C.weaponStatus(old, 'farsight'); if (lv.locked?.kind !== 'level') throw new Error('level lock ' + JSON.stringify(lv));
+  const ach = C.weaponStatus({ ...old, level: 40 }, 'ripcord'); if (ach.locked?.kind !== 'ach') throw new Error('achievement lock ' + JSON.stringify(ach));
+  const sty = C.weaponStatus(old, 'tidebreaker'); if (sty.locked?.kind !== 'story' || /island|tide/i.test(sty.locked.text)) throw new Error('island hint must stay secret ' + sty.locked?.text);
+  if (C.gearStatus(old, G.HAT.crown_gold).locked?.kind !== 'ach') throw new Error('gear achievement lock');
+  // battle tracking
+  C.recordBattle(old, { won: true, mode: 'zones', wtype: 'charger', kills: 4, deaths: 0, turf: 1500, specials: 3, ko: true, skill: 'hard' });
+  if (old.prog.classWins.charger !== 1 || old.prog.classSplats.charger !== 4 || old.prog.ko !== 1 || old.prog.flawless !== 1 || old.prog.hardWins !== 1 || old.prog.bestTurf !== 1500) throw new Error('tracking ' + JSON.stringify(old.prog));
+  const fresh = C.newAchievements(old).map((a) => a.id);
+  for (const id of ['zones_ko', 'flawless', 'hard_win', 'big_turf']) if (!fresh.includes(id)) throw new Error('not unlocked by tracking: ' + id);
+  // story reward bookkeeping (no DOM): idempotent
+  const p = { owned: ['spritzer'], gear: [] };
+  if (!R.addStoryReward(p, 'underside') || R.addStoryReward(p, 'underside')) throw new Error('addStoryReward not idempotent');
+  const U = R.STORY_REWARDS.underside;
+  if (!p.owned.includes(U.weapon) || Object.values(U.gear).some((g) => !p.gear.includes(g)) || p.owned.filter((x) => x === U.weapon).length !== 1) throw new Error('reward items');
+  if (!R.hasStoryReward(p, 'underside') || R.hasStoryReward(p, 'island')) throw new Error('hasStoryReward');
+  for (const which of ['underside', 'island']) { const r = R.STORY_REWARDS[which]; if (!r.title || !G.HAT[r.gear.hat]?.story || !G.CLOTH[r.gear.clothes]?.story || !G.SHOE[r.gear.shoes]?.story) throw new Error('reward set ' + which); }
+  const st = C.collectionStats(p);
+  if (!(st.pct > 0 && st.pct < 100) || st.weapons[1] < 50 || st.gear[1] < 70 || st.ach[1] < 30) throw new Error('collection stats ' + JSON.stringify(st));
+});
+
 await step('all modules parse + import', async () => {
   const mods = ['util', 'engine/post', 'engine/input', 'world/env', 'world/textures', 'world/materials', 'world/plaza', 'world/stage',
     'actors/character', 'actors/gear', 'world/news', 'world/rotation', 'actors/fighter', 'actors/weapons', 'actors/player', 'fx/particles', 'ui/hud', 'ui/menus', 'modes/battle', 'modes/plaza', 'audio'];
@@ -162,6 +217,7 @@ await step('all modules parse + import', async () => {
   mods.push('net/transport', 'net/room', 'net/netbattle', 'ui/minigame', 'world/tower', 'modes/tower');
   mods.push('world/furniture', 'world/house', 'ui/house', 'modes/house');
   mods.push('modes/modeinfo', 'modes/modekit', 'modes/zones', 'modes/hoops', 'ui/modehud');
+  mods.push('actors/arsenal', 'actors/weaponmodels', 'actors/collection', 'actors/rewards', 'ui/weaponthumbs', 'ui/arsenalui');
   for (const m of mods) await import(`../src/${m}.js`);
 });
 
