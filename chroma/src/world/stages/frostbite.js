@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { rng } from '../../util.js';
 import { decorGroup, spawnPads, setTeamColors, std, instanced, nameBoard, canvasTex, allEntries, edgePoints } from './common.js';
+import { room } from './kit.js';
 
 const K = {
   snow: 0xf4f8ff, ice: 0xcfe9f7, park: 0xe6ecf2, deck: 0xd3e0ee, ramp: 0xb3d2ec, bowl: 0x9fc4e4, dark: 0x9aa6b8, hut: 0xc85a4a, lift: 0x5c87b8,
@@ -19,7 +20,7 @@ export const FROSTBITE = {
   half: { minX: -28, maxX: 28, minZ: -56, maxZ: 56 },
   spawnZ: 52, spawnY: 1.6,
   // Zone Clash rects [x0,z0,x1,z1,y], Hue Hoops pad for team A's hoop + tip-off spot
-  modes: { zones: [[-6, -15, 6, -9.5, 0], [-6, 9.5, 6, 15, 0]], hoop: { x: 0, z: -40, y: 0, r: 3.6 }, tip: [-2.5, 2.0, -2.0] },
+  modes: { zones: [[-6, -15, 6, -9.5, 0], [-6, 9.5, 6, 15, 0]], hoop: { x: 4, z: -31, y: 0, r: 3.4 }, tip: [-2.5, 2.0, -2.0] },
   sym: [
     ['box', [-22, -3, -14], [22, 0, 14], { mat: 'plain', color: K.ice }],
     // central funbox + grind box
@@ -38,8 +39,8 @@ export const FROSTBITE = {
     ['box', [-7.4, -1.2, -56.4], [7.4, 2.6, -56], { mat: 'hazard', paintable: false }],
     ['box', [-18.4, -1.2, -56], [-18, 0.9, -40], { mat: 'hazard', paintable: false }],
     ['box', [18, -1.2, -56], [18.4, 0.9, -40], { mat: 'hazard', paintable: false }],
-    // warming hut + stair set to its roof
-    ['box', [-17, 0, -54], [-11, 2.6, -48], { mat: 'wood', color: K.hut }],
+    // warming hut (walk through it) + stair set to its roof
+    ...room(-17, -54, -11, -48, { h: 2.2, roofT: 0.4, lintel: false, doors: { n: [[-16, -13]], s: [[-16, -13.5]] }, wall: { mat: 'wood', color: K.hut }, top: { mat: 'wood', color: K.hut, hut: true } }),
     ['box', [-11, 0, -46], [-8.5, 0.5, -44.8], { mat: 'concrete', color: K.deck }],
     ['box', [-11, 0, -47.2], [-8.5, 1.0, -46], { mat: 'concrete', color: K.deck }],
     ['box', [-11, 0, -48.4], [-8.5, 1.5, -47.2], { mat: 'concrete', color: K.deck }],
@@ -157,7 +158,7 @@ function buildFrostbiteDecor(scene, def, env) {
   instanced(group, new THREE.CylinderGeometry(0.07, 0.07, 1, 8), metal, copings);
 
   // ---- warming huts: chimney + smoke, snow trim on the roof
-  const huts = entries.filter((e) => e.opts.color === K.hut);
+  const huts = entries.filter((e) => e.opts.hut);
   for (const h of huts) {
     const [x0, , z0] = h.min, [x1, y1, z1] = h.max;
     const back = z0 < 0 ? z0 - 0.45 : z1 + 0.45;

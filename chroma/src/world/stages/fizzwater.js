@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { rng } from '../../util.js';
 import { decorGroup, spawnPads, setTeamColors, std, glow, instanced, nameBoard, canvasTex, allEntries, edgePoints } from './common.js';
+import { room } from './kit.js';
 
 const K = {
   cream: 0xf6efe2, red: 0xe5483c, mint: 0x86d9c6, blue: 0x3f8fd8, yellow: 0xf2c230, belt: 0x3a3f4a, silo: 0xeef3f4, silo2: 0xd7e9ee,
@@ -22,12 +23,12 @@ export const FIZZWATER = {
   half: { minX: -29, maxX: 29, minZ: -57, maxZ: 57 },
   spawnZ: 53, spawnY: 1.6,
   // Zone Clash rects [x0,z0,x1,z1,y], Hue Hoops pad for team A's hoop + tip-off spot
-  modes: { zones: [[-22.5, -7.5, -14.5, 3.5, 2.2], [14.5, -3.5, 22.5, 7.5, 2.2]], hoop: { x: 0, z: -41.5, y: 0, r: 3.6 }, tip: [-3.8, 2.2, -2.8] },
+  modes: { zones: [[-22.5, -7.5, -14.5, 3.5, 2.2], [14.5, -3.5, 22.5, 7.5, 2.2]], hoop: { x: 7, z: -32, y: 0, r: 3.4 }, tip: [-3.8, 2.2, -2.8] },
   sym: [
     ['box', [-23, -3, -20], [23, 0, 20], { mat: 'floor', color: K.pave }],
     // the Carbonator: raised deck with a CO2 tank on top (climbable perch)
     ['box', [-6, 0, -6], [6, 2.2, 6], { mat: 'tiles', color: 0xe6f4f0 }],
-    ['box', [-1.5, 2.2, -1.5], [1.5, 5.2, 1.5], C(K.silo)],
+    ['box', [-1.5, 2.2, -1.5], [1.5, 5.2, 1.5], { ...C(K.silo), perch: true }],
   ],
   mirrored: [
     // pier slabs (water all around)
@@ -42,8 +43,8 @@ export const FIZZWATER = {
     ['box', [-8.4, -1.2, -57.4], [8.4, 2.6, -57], { mat: 'hazard', paintable: false }],
     ['box', [-19.4, -1.2, -57], [-19, 0.9, -46], { mat: 'hazard', paintable: false }],
     ['box', [19, -1.2, -57], [19.4, 0.9, -35], { mat: 'hazard', paintable: false }],
-    // bottling hall (west of spawn) with a crate staircase
-    ['box', [-18, 0, -55], [-11, 2.6, -48], { mat: 'facade2', color: K.cream }],
+    // bottling hall (west of spawn): walk through it, or take the crate staircase onto its roof
+    ...room(-18, -55, -11, -48, { h: 2.2, roofT: 0.4, lintel: false, doors: { e: [[-53, -50]], n: [[-17.4, -15]] }, wall: { mat: 'facade2', color: K.cream }, top: { mat: 'concrete', color: K.cream } }),
     ['box', [-13, 0, -48], [-11.5, 1.0, -46.5], C(K.red)],
     ['box', [-14.5, 0, -48], [-13, 2.0, -46.5], C(K.blue)],
     // pallet dock (east of spawn)
@@ -66,8 +67,8 @@ export const FIZZWATER = {
     ['box', [15.6, 0, -40], [17.1, 1.0, -38.5], C(K.red)],
     ['box', [15.6, 0, -41.5], [17.1, 2.0, -40], C(K.yellow)],
     // silo yard (east)
-    ['box', [20, 0, -33], [25, 7.5, -28], C(K.silo)],
-    ['box', [20, 0, -26], [25, 6.0, -21], C(K.silo2)],
+    ['box', [20, 0, -33], [25, 7.5, -28], { ...C(K.silo), perch: true }],
+    ['box', [20, 0, -26], [25, 6.0, -21], { ...C(K.silo2), perch: true }],
     ['box', [12, 0, -33], [18, 2.2, -27], { mat: 'grate' }],
     ['ramp', [12, 0, -27], [16, 2.2, -22.5], { rise: '-z', mat: 'grate' }],
     ['box', [12, 2.2, -33], [15, 3.2, -30], { mat: 'concreteDark' }],

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { rng } from '../../util.js';
 import { decorGroup, spawnPads, setTeamColors, std, instanced, nameBoard, canvasTex, allEntries, edgePoints } from './common.js';
+import { room } from './kit.js';
 
 const K = {
   sand: 0xf4e6d2, sand2: 0xefe2cf, stone: 0xe6d4bb, band: 0xe0ccb0, clay: 0xc9754e, adobe: 0xf8eedf, adobe2: 0xf1e0c8, dark: 0x8a6a5a,
@@ -19,7 +20,7 @@ export const MESA = {
   half: { minX: -30, maxX: 30, minZ: -58, maxZ: 58 },
   spawnZ: 54.5, spawnY: 2.0,
   // Zone Clash rects [x0,z0,x1,z1,y], Hue Hoops pad for team A's hoop + tip-off spot
-  modes: { zones: [[-7.5, -6, 7.5, 6, 3.5]], hoop: { x: -2, z: -42, y: 0, r: 3.4 }, tip: [-5.5, 3.5, -3] },
+  modes: { zones: [[-7.5, -6, 7.5, 6, 3.5]], hoop: { x: 4, z: -26, y: 1.0, r: 3.4 }, tip: [-5.5, 3.5, -3] },
   sym: [
     ['box', [-24, -4, -22], [24, 0, 22], { mat: 'tiles', color: K.tile }],
     // the big central terrace, a dais and the sun obelisk
@@ -76,9 +77,9 @@ export const MESA = {
     ['box', [22, 1.5, -10], [24, 2.5, -8], { mat: 'wood' }],
     // bale stack on the central terrace
     ['box', [-10.5, 3.5, -4], [-8.5, 4.5, 0], { mat: 'wood' }],
-    // market hall (bazaar perch)
-    ['box', [9, 0, -40], [14, 2.0, -34], { mat: 'concrete', color: K.adobe }],
-    ['ramp', [4.5, 0, -40], [9, 2.0, -36], { rise: '+x', mat: 'concrete', color: K.stone }],
+    // market hall: walk through the bazaar, or up the ramp onto its roof
+    ...room(9, -40, 14, -34, { h: 2.4, roofT: 0.4, lintel: false, doors: { n: [[10, 13]], s: [[10, 13]] }, wall: { mat: 'concrete', color: K.adobe }, top: { mat: 'tiles', color: K.tile } }),
+    ['ramp', [3, 0, -40], [9, 2.8, -36], { rise: '+x', mat: 'concrete', color: K.stone }],
   ],
   decor: buildMesaDecor,
 };
@@ -188,10 +189,11 @@ function buildMesaDecor(scene, def, env) {
   for (const e of edges) {
     if (Math.abs(e.z) > 58 || r() < 0.35) continue;
     const out = 0.6 + r() * 2.2, sz = 2 + r() * 4;
-    outcrops.push({ p: [e.x + e.nx * out * 0.6, -4 - r() * 14 - sz, e.z + e.nz * out * 0.6], s: [sz * (0.8 + r() * 0.6), sz * (1.4 + r() * 1.6), sz * (0.8 + r() * 0.6)], ry: r() * Math.PI, rx: (r() - 0.5) * 0.4, c: [0xb8603e, 0xc97a4e, 0xa9533a, 0xd08a5a][Math.floor(r() * 4)] });
+    const sy = sz * (1.4 + r() * 1.6);
+    outcrops.push({ p: [e.x + e.nx * out * 0.6, Math.min(-4 - r() * 14 - sz, -1.2 - sy * 1.05), e.z + e.nz * out * 0.6], s: [sz * (0.8 + r() * 0.6), sy, sz * (0.8 + r() * 0.6)], ry: r() * Math.PI, rx: (r() - 0.5) * 0.4, c: [0xb8603e, 0xc97a4e, 0xa9533a, 0xd08a5a][Math.floor(r() * 4)] });
   }
   instanced(group, new THREE.IcosahedronGeometry(1, 0), std(0xffffff, 0.95, 0, { flatShading: true }), outcrops);
-  const pebbles = edges.filter(() => r() < 0.6).map((e) => ({ p: [e.x + e.nx * (0.35 + r() * 0.5), -0.5 - r() * 0.8, e.z + e.nz * (0.35 + r() * 0.5)], s: 0.4 + r() * 0.6, ry: r() * 6, rx: r() * 6 }));
+  const pebbles = edges.filter(() => r() < 0.6).map((e) => { const s = 0.3 + r() * 0.4; return { p: [e.x + e.nx * (s + 0.05 + r() * 0.4), -0.35 - s - r() * 0.8, e.z + e.nz * (s + 0.05 + r() * 0.4)], s, ry: r() * 6, rx: r() * 6 }; });
   instanced(group, new THREE.DodecahedronGeometry(1, 0), std(0xc77a50, 0.95, 0), pebbles);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), std(0x9a5a40, 1, 0));
   floor.rotation.x = -Math.PI / 2; floor.position.y = bottom;
