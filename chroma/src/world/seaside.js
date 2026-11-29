@@ -239,6 +239,13 @@ export function buildIslandSurround(parent, opts = {}) {
   ground.position.y = -0.06;
   ground.receiveShadow = true;
   g.add(ground);
+  // the headland is scrub and rock, not paving
+  const headGeo = new THREE.ShapeGeometry(new THREE.Shape(HEADLAND.map(([x, z]) => new THREE.Vector2(x, -z))), 1);
+  headGeo.rotateX(-Math.PI / 2);
+  const head = new THREE.Mesh(headGeo, std(0x7d8a62, 1, 0));
+  head.position.y = -0.03;
+  head.receiveShadow = true;
+  g.add(head);
 
   // ---- seawall ring + foam line + promenade railing posts
   {

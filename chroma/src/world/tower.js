@@ -7,6 +7,7 @@ import { PaintSystem, makeNoiseTexture } from './paint.js';
 import { levelMaterials } from './materials.js';
 import { signTexture } from './textures.js';
 import { rng } from '../util.js';
+import { buildIslandSurround } from './seaside.js';
 
 export const FLOOR_H = 8;
 export const HALF = 15;        // building half-width
@@ -176,43 +177,10 @@ function buildTowerDecor(scene, kiosks, opts) {
   const dark = std(0x1b1e2b, 0.5, 0.3);
   const top = floorY(5);
 
-  // ---- city outside (instanced skyline + streets)
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), std(0x1d2030, 0.95, 0));
-  ground.rotation.x = -Math.PI / 2; ground.position.y = -0.7; ground.receiveShadow = false; g.add(ground);
-  const R = rng(77);
-  const tops = [];
-  const bGeo = new THREE.BoxGeometry(1, 1, 1);
-  bGeo.translate(0, 0.5, 0);
-  for (let set = 0; set < 3; set++) {
-    const tex = windowTexture(11 + set * 7, 0.35 + set * 0.12, set !== 2);
-    textures.push(tex);
-    const mat = new THREE.MeshStandardMaterial({ color: [0x30384f, 0x3a3150, 0x253b4a][set], roughness: 0.4, metalness: 0.5, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 1.1 });
-    const n = 70;
-    const im = new THREE.InstancedMesh(bGeo, mat, n);
-    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
-    for (let i = 0; i < n; i++) {
-      const a = R() * Math.PI * 2, r = 46 + R() * 210;
-      // the tower is the tallest thing around: low blocks near, taller ones far away
-      const w = 10 + R() * 18, d = 10 + R() * 18, h = 8 + R() * (r < 90 ? 20 : r < 160 ? 34 : 56) + (R() < 0.08 ? 30 : 0);
-      p.set(Math.cos(a) * r, -0.7, Math.sin(a) * r);
-      q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), R() * 0.4);
-      s.set(w, h, d);
-      im.setMatrixAt(i, m4.compose(p, q, s));
-      if (h > 34) tops.push([p.x, h - 0.7 + 0.8, p.z]);
-    }
-    im.instanceMatrix.needsUpdate = true;
-    g.add(im);
-  }
-  // rooftop beacons on the skyline
-  const beaconGeo = new THREE.SphereGeometry(0.6, 8, 6);
-  const beacons = new THREE.InstancedMesh(beaconGeo, glow(0xff3050, 3), Math.max(1, tops.length));
-  {
-    const m4 = new THREE.Matrix4();
-    tops.forEach(([x, y, z], i) => { m4.makeTranslation(x, y, z); beacons.setMatrixAt(i, m4); });
-    beacons.count = tops.length;
-  }
-  g.add(beacons);
-  updaters.push((t) => { beacons.visible = Math.sin(t * 2.4) > -0.2; });
+  // ---- the island city outside: streets, blocks, the harbour, the seawall and the sea (world/seaside.js)
+  const isle = buildIslandSurround(g, { offset: [0, -0.7, 38.5], view: 'tower' });
+  textures.push(...isle.textures);
+  updaters.push((t, dt) => isle.update(t, dt));
 
   // ---- curtain walls
   for (let i = 0; i < 5; i++) {

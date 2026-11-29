@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { Environment, SKIES } from '../world/env.js';
 import { Dripkin } from '../actors/character.js';
-import { buildIslandSurround, makeSea, rockPile, WATER_Y } from '../world/seaside.js';
+import { buildIslandSurround, rockPile, WATER_Y } from '../world/seaside.js';
 import { buildOldBoat } from '../world/cove.js';
 import { COVE } from '../world/cove.js';
 import { StoryHUD } from '../story/hud.js';
@@ -35,8 +35,6 @@ export class Voyage {
     this.skyB = out ? { ...SKIES.golden, ...ISKY.ihub } : SKIES.golden;
     this.env = new Environment(scene, app.renderer, out ? 'golden' : this.skyA);
     // the sea, Prism Island (with its cove), the boat
-    this.sea = makeSea(WATER_Y, 0x1f9fb8, { size: 3200 });
-    scene.add(this.sea);
     this.isle = buildIslandSurround(scene, { view: 'tower' });
     this.tower = this.buildTower(scene);
     this.old = this.buildOldPrism(scene);
@@ -45,6 +43,10 @@ export class Voyage {
     this.kid = new Dripkin(prof.look, prof.ink || '#ff2e88', prof.weapon);
     this.kid.root.position.set(0, 0.6, 1.4);
     this.boat.add(this.kid.root);
+    // the bow lantern lights up the cave walls and the fog around the boat
+    this.lamp = new THREE.PointLight(0xffb050, 9, 16, 1.6);
+    this.lamp.position.set(0, 2.2, 3.1);
+    this.boat.add(this.lamp);
     // the route: legs in crossing coordinates
     const cove = COVE.boat.clone().setY(WATER_Y);
     const mouth = new THREE.Vector3(-56, WATER_Y, 100);
@@ -62,14 +64,15 @@ export class Voyage {
     this.hud.showPlay(false);
     this.hud.setInk(prof.ink || '#ff2e88');
     this.hud.objective('');
-    this.hud.prompt('Skip the crossing', 'E');
+    this.hud.prompt(null);
+    this.hud.toast('Press <b>E</b> to skip the crossing', 5);
     this.hud.el.sw.style.display = 'none';
     this.lines = out ? D.VOYAGE_OUT : D.VOYAGE_HOME;
     this.lineAt = out ? [1.2, 5.5, 10, 16.5] : [1.2, 8];
     this.said = 0;
     this.waves = app.audio?.loop('fountain');
     this.waves?.setVolume(0.35);
-    app.audio?.music(out ? 'story_hub' : 'plaza');
+    app.audio?.music(out ? 'island_hub' : 'plaza');
     app.input.unlock();
     this.skip = (e) => { if (e.type === 'pointerdown' || ['KeyE', 'Space', 'Enter', 'Escape'].includes(e.code)) this.finish(); };
     addEventListener('keydown', this.skip);
@@ -97,14 +100,19 @@ export class Voyage {
   buildOldPrism(scene) {
     const g = new THREE.Group(); g.position.copy(OLD); scene.add(g);
     g.add(rockPile([[0, WATER_Y - 6, 0, 120, 10, 70], [60, WATER_Y - 5, 30, 50, 8, 40], [-70, WATER_Y - 6, -10, 60, 9, 50], [-90, WATER_Y - 4, 60, 22, 14, 22]], { seed: 88, moss: 0x5a6a48, color: 0x6a6660 }));
-    const gray = new THREE.MeshStandardMaterial({ color: 0x8a8c88, roughness: 0.9 });
+    const grays = [0x5e625c, 0x6a6660, 0x545a56].map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 }));
+    const moss = new THREE.MeshStandardMaterial({ color: 0x4e6040, roughness: 0.95 });
     const R = (a) => Math.sin(a * 12.9898) * 0.5 + 0.5;
     for (let i = 0; i < 26; i++) {
       const x = (R(i) - 0.5) * 150, z = (R(i + 50) - 0.5) * 70, h = 6 + R(i + 9) * 20;
-      const b = new THREE.Mesh(new THREE.BoxGeometry(10 + R(i + 3) * 10, h, 10 + R(i + 4) * 8), gray);
-      b.position.set(x, WATER_Y + h / 2 - 1, z); b.rotation.set((R(i + 7) - 0.5) * 0.1, R(i + 8) * 2, (R(i + 6) - 0.5) * 0.12); g.add(b);
+      const w = 10 + R(i + 3) * 10, d = 10 + R(i + 4) * 8;
+      const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), grays[i % 3]);
+      b.position.set(x, WATER_Y + h / 2 - 1, z); b.rotation.set((R(i + 7) - 0.5) * 0.12, R(i + 8) * 2, (R(i + 6) - 0.5) * 0.16); g.add(b);
+      // caved-in roofs and overgrowth
+      const r = new THREE.Mesh(new THREE.BoxGeometry(w * 0.7, 1.2, d * 0.5), i % 2 ? moss : grays[(i + 1) % 3]);
+      r.position.set(x, WATER_Y + h - 0.6, z); r.rotation.set(0.3, R(i + 8) * 2, 0.25); g.add(r);
     }
-    const glass = new THREE.MeshStandardMaterial({ color: 0x6a7478, roughness: 0.35, metalness: 0.6 });
+    const glass = new THREE.MeshStandardMaterial({ color: 0x4e5658, roughness: 0.5, metalness: 0.5 });
     const stub = new THREE.Mesh(new THREE.BoxGeometry(16, 50, 13), glass); stub.position.set(0, 25 + WATER_Y, -10); g.add(stub);
     const top = new THREE.Mesh(new THREE.BoxGeometry(12, 30, 10), glass); top.position.set(20, 16 + WATER_Y, -14); top.rotation.z = -1.2; g.add(top);
     const lh = new THREE.Mesh(new THREE.CylinderGeometry(2, 3, 26, 12), new THREE.MeshStandardMaterial({ color: 0x9a948a, roughness: 0.8 }));
@@ -150,13 +158,19 @@ export class Voyage {
     this.kid.update(dt, { speed: 0, grounded: true, vy: 0, pitch: 0, aiming: false, firing: false, weapon: this.kid.weaponId, chroma: 0.15 });
     this.kid.emote = this.t > this.total - 4 ? 'wave' : null;
     // wake foam
-    // camera per shot
+    // camera per shot: 'behind' looks past the boat at what's ahead, 'front' looks back at
+    // the boat with what it's leaving behind it
     const fwd = _w.set(Math.sin(heading), 0, Math.cos(heading));
     const side = new THREE.Vector3(fwd.z, 0, -fwd.x);
     const cam = this.camera;
-    if (li === 0) { cam.position.copy(P).addScaledVector(fwd, -9 + k * 2).addScaledVector(side, 2.2).setY(WATER_Y + 3.4); cam.lookAt(P.x + fwd.x * 8, WATER_Y + 1.6, P.z + fwd.z * 8); }
-    else if (li === 1) { cam.position.copy(P).addScaledVector(side, -10 + k * 3).addScaledVector(fwd, 4).setY(WATER_Y + 4.5); const look = this.dir === 'out' ? new THREE.Vector3(0, 30, -30) : P.clone().addScaledVector(fwd, 30).setY(20); cam.lookAt(look.lerp(P, 0.35)); }
-    else { cam.position.copy(P).addScaledVector(fwd, 14 - k * 4).addScaledVector(side, 5).setY(WATER_Y + 3.8 + k); const look = this.dir === 'out' ? OLD.clone().setY(18).lerp(P, 0.5) : P.clone().setY(WATER_Y + 1.5); cam.lookAt(look); }
+    const front = this.dir === 'out' ? li === 1 : li === 0;
+    if (front) {
+      cam.position.copy(P).addScaledVector(fwd, 11 - k * 2).addScaledVector(side, 3.5 + k * 2).setY(WATER_Y + 2.6);
+      cam.lookAt(P.x - fwd.x * 6, WATER_Y + 3.5, P.z - fwd.z * 6);
+    } else {
+      cam.position.copy(P).addScaledVector(fwd, -9.5 + k * 1.5).addScaledVector(side, 2.6).setY(WATER_Y + 3.6);
+      cam.lookAt(P.x + fwd.x * 26, WATER_Y + (li === 2 ? 5 : 2.4), P.z + fwd.z * 26);
+    }
     // the fog bank: thick in the middle of the crossing, Old Prism inside it
     const f = this.dir === 'out' ? smooth(Math.min(1, Math.max(0, (this.t - 6) / 10))) : 1 - smooth(Math.min(1, Math.max(0, (this.t - 3) / 8)));
     const A = this.skyA, B = this.skyB, U = this.env.skyMat.uniforms;
@@ -173,7 +187,6 @@ export class Voyage {
     if (this.said < this.lineAt.length && this.t > this.lineAt[this.said]) { this.hud.dialog([this.lines[this.said]], { blocking: false }); this.said++; }
     this.env.update(dt);
     this.env.follow(P);
-    this.sea.userData.uniforms.uTime.value = this.t;
     this.isle.update(this.t, dt);
     this.hud.update(dt);
     if (this.t >= this.total) this.finish();
