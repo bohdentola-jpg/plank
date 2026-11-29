@@ -361,7 +361,7 @@ export function buildShell(scene, kit, { wall = 'cream', floor = 'oak', ink = '#
   for (const s of [-1, 1]) add(box(0.06, DOOR.h, R.t), trim, DOOR.x + s * (DOOR.w / 2 + 0.03), DOOR.h / 2, R.z1 + R.t / 2, doorG);
   // "home sweet home" stitch above the door
   const stitch = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.42), new THREE.MeshStandardMaterial({ map: signTexture('HOME SWEET HOME', { w: 512, h: 160, size: 54, bg: '#fff4dc', fg: '#e05a7a', accent: '#7fc8a9', font: '"Lilita One", "Arial Black", sans-serif' }), roughness: 0.8 }));
-  stitch.position.set(DOOR.x, DOOR.h + 0.62, R.z1 - 0.02); stitch.rotation.y = Math.PI; doorG.add(stitch);
+  stitch.position.set(DOOR.x, DOOR.h + 0.32, R.z1 - 0.02); stitch.rotation.y = Math.PI; stitch.scale.setScalar(0.78); doorG.add(stitch); // (the mallet rack hangs above it)
   let doorOpen = 0, doorTarget = 0;
   updaters.push((t, dt) => { doorOpen += (doorTarget - doorOpen) * (1 - Math.exp(-dt * 7)); pivot.rotation.y = -doorOpen * 1.4; });
 
@@ -651,8 +651,8 @@ export function buildArmory(scene, kit, { owned = [], ink = '#ff2e88', pick = {}
         return { m, holder, bx, front: W(D.u, 0, 1.1), label: W(D.u, 1.55, 0.012) };
       };
     } else if (D.kind === 'overdoor') {
-      // mallets hang over the front door on two iron brackets
-      const y = 2.98;
+      // mallets hang over the front door on two iron brackets, head pointing into the room
+      const y = 3.2;
       for (const s of [-0.42, 0.42]) {
         P(box(0.05, 0.05, 0.22), dark, W(D.u + s, y - 0.06, 0.11), WG, rotW);
         P(box(0.05, 0.1, 0.05), dark, W(D.u + s, y - 0.01, 0.2), WG, rotW);
@@ -660,9 +660,9 @@ export function buildArmory(scene, kit, { owned = [], ink = '#ff2e88', pick = {}
       P(rbox(1.1, 0.06, 0.03, 0.01), wood, W(D.u, y - 0.12, 0.015), WG, rotW);
       place = (id) => {
         const { m, holder } = makeModel(id);
-        basis(m, a.clone().negate(), UP);
-        const bx = anchor(m, W(D.u, y - 0.03, 0.16), { x: 'c', y: 'min', z: 'c' });
-        return { m, holder, bx, front: W(D.u, 0, 1.25), label: W(D.u, 2.68, 0.03) };
+        basis(m, a.clone().negate(), n);
+        const bx = anchor(m, W(D.u, y - 0.03, 0.07), { x: 'c', y: 'min', z: 'max' }); // (wall 2: +z is the wall side)
+        return { m, holder, bx, front: W(D.u, 0, 1.25), label: W(DOOR.x + DOOR.w / 2 + 0.36, 2.3, 0.012), plaqueScale: 0.8 };
       };
     } else if (D.kind === 'pegboard') {
       const BW = 2.0, BH = 1.4, yc = 1.62;
@@ -715,8 +715,8 @@ export function buildArmory(scene, kit, { owned = [], ink = '#ff2e88', pick = {}
       P(sph(0.022, 8, 6), kit.brass(), W(D.u, y + 0.012, 0.15), WG);
       place = (id) => {
         const { m, holder } = makeModel(id);
-        basis(m, UP.clone().negate(), n);
-        const bx = anchor(m, W(D.u, y - 0.02, 0.12), { x: 'c', y: 'max', z: 'c' });
+        basis(m, UP.clone().negate(), a);
+        const bx = anchor(m, W(D.u, y - 0.02, 0.1), { x: 'c', y: 'max', z: 'c' });
         return { m, holder, bx, front, label: W(D.u, Math.min(1.35, bx.min.y - 0.2), 0.012) };
       };
     } else if (D.kind === 'reel') {

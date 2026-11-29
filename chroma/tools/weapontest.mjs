@@ -426,7 +426,7 @@ if (run.includes('wall')) {
   await page.keyboard.press('KeyZ');
   await page.waitForTimeout(400);
   // close-ups of every display with every variant
-  await page.evaluate(() => { const m = window.__chroma.mode; m.setHeld(null, true); m.uiOpen = 'nap'; document.getElementById('prompt').classList.remove('on'); document.getElementById('plaza-hud').classList.remove('on'); });
+  await page.evaluate(() => { const m = window.__chroma.mode; m.setHeld(null, true); m.player.place(new m.player.pos.constructor(4, 0, -3), 0); m.uiOpen = 'nap'; document.getElementById('prompt').classList.remove('on'); document.getElementById('plaza-hud').classList.remove('on'); });
   const slots = await page.evaluate(() => window.__chroma.mode.armory.slots.map((x) => ({ type: x.type, mine: x.mine })));
   const shots = [];
   for (const sl of slots) {
