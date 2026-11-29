@@ -207,14 +207,19 @@ export function buildOldBoat(o = {}) {
   g.name = 'wayfinder';
   const L = 7.4, W = 2.7;
   const hullMat = std(0x6f8a8a, 0.8, 0.05), trim = std(0xe8dcc0, 0.7), wood = std(0x9a7656, 0.85), dark = std(0x2b2833, 0.6, 0.4);
-  // hull: a lathe-ish shape from a stretched half cylinder + a pointed bow
-  const hull = new THREE.Mesh(new THREE.CylinderGeometry(W / 2, W / 2.4, L * 0.78, 14, 1, false, Math.PI / 2, Math.PI), hullMat);
-  hull.rotation.set(Math.PI / 2, 0, 0); hull.position.set(0, 0.25, -0.5); hull.scale.set(1, 1, 0.6); hull.castShadow = true; g.add(hull);
-  const bow = new THREE.Mesh(new THREE.ConeGeometry(W / 2, L * 0.32, 14, 1, false, Math.PI / 2, Math.PI), hullMat);
-  bow.rotation.set(Math.PI / 2, 0, Math.PI); bow.position.set(0, 0.25, L * 0.39 - 0.5 + L * 0.16 - 0.05); bow.scale.set(1, 0.6, 1); g.add(bow);
-  void bow;
-  put(g, new THREE.BoxGeometry(W * 0.98, 0.12, L * 0.78), trim, 0, 0.62, -0.5);
-  put(g, new THREE.BoxGeometry(W * 0.86, 0.06, L * 0.8), wood, 0, 0.55, -0.3);
+  // hull: the deck outline (square stern, rounded pointed bow) extruded down to a tapered keel
+  const outline = new THREE.Shape();
+  outline.moveTo(-W / 2, -L / 2); outline.lineTo(W / 2, -L / 2); outline.lineTo(W / 2, L * 0.14);
+  outline.quadraticCurveTo(W / 2, L * 0.4, 0, L / 2); outline.quadraticCurveTo(-W / 2, L * 0.4, -W / 2, L * 0.14); outline.closePath();
+  const hullGeo = new THREE.ExtrudeGeometry(outline, { depth: 1.15, bevelEnabled: false, curveSegments: 8 });
+  hullGeo.rotateX(Math.PI / 2); // outline y -> forward (+z), extrusion -> down
+  const HP = hullGeo.attributes.position;
+  for (let i = 0; i < HP.count; i++) { const k = 1 + (HP.getY(i) / 1.15) * 0.5; HP.setX(i, HP.getX(i) * k); }
+  hullGeo.computeVertexNormals();
+  const hull = new THREE.Mesh(hullGeo, hullMat);
+  hull.position.set(0, 0.58, -0.3); hull.castShadow = true; g.add(hull);
+  put(g, new THREE.BoxGeometry(W * 0.86, 0.05, L * 0.62), wood, 0, 0.6, -0.9);
+  for (const sx of [-1, 1]) put(g, new THREE.BoxGeometry(0.1, 0.22, L * 0.66), trim, sx * (W / 2 - 0.05), 0.69, -0.95);
   // painted compass rose on the deck
   const rose = canvasTex(256, 256, (x, w, h) => {
     x.clearRect(0, 0, w, h);
@@ -227,7 +232,7 @@ export function buildOldBoat(o = {}) {
       x.restore();
     }
   });
-  put(g, new THREE.PlaneGeometry(1.6, 1.6), new THREE.MeshStandardMaterial({ map: rose, transparent: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 }), 0, 0.59, 1.0, -Math.PI / 2);
+  put(g, new THREE.PlaneGeometry(1.6, 1.6), new THREE.MeshStandardMaterial({ map: rose, transparent: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 }), 0, 0.64, 0.6, -Math.PI / 2);
   // wheelhouse
   put(g, new THREE.BoxGeometry(1.9, 1.5, 1.8), std(0xe0d4bc, 0.75), 0, 1.33, -1.7).castShadow = true;
   put(g, new THREE.BoxGeometry(2.1, 0.12, 2.1), std(0x8a3a32, 0.6), 0, 2.13, -1.7);
@@ -251,7 +256,7 @@ export function buildOldBoat(o = {}) {
   const halo = put(g, new THREE.SphereGeometry(0.9, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffb050, transparent: true, opacity: 0.1, depthWrite: false, blending: THREE.AdditiveBlending }), 0, 1.75, 3.1);
   // the name on the stern
   const name = canvasTex(512, 96, (x, w, h) => { x.clearRect(0, 0, w, h); x.font = '64px "Lilita One", "Arial Black", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#e8dcc0'; x.fillText('WAYFINDER', w / 2, h / 2 + 4); });
-  put(g, new THREE.PlaneGeometry(1.8, 0.34), new THREE.MeshBasicMaterial({ map: name, transparent: true }), 0, 0.45, -3.42, 0, Math.PI);
+  put(g, new THREE.PlaneGeometry(1.8, 0.34), new THREE.MeshBasicMaterial({ map: name, transparent: true }), 0, 0.25, -4.33, 0, Math.PI);
   let bix = null;
   if (o.bix) { bix = buildBix(); bix.position.set(0.55, 0.62, -0.4); bix.rotation.y = 0.5; g.add(bix); }
   g.userData.lamp = lamp; g.userData.bix = bix;
