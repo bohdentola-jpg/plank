@@ -319,9 +319,10 @@ node chroma/tools/housetest.mjs           # house: grab a weapon, door, plaza + 
 node chroma/tools/storytest.mjs [s1 s2 s3 hub shop migrate cycle ending l1..l15] [--shots]  # story (STORY_SLOW=<factor> on slow machines)
 node chroma/tools/modetest.mjs            # Zone Clash + Hue Hoops CPU matches on 2 stages, asserts captures / scores / results
 node chroma/tools/stagecheck.mjs [stage]  # layout checks: z-fighting faces, overlapping solids, nav islands, spawns, mode spots
-node chroma/tools/stagetest.mjs [stage ...] [--no-match] [--time 60] [--audit-only]  # per stage: layout checks, screenshots
+node chroma/tools/stagetest.mjs [stage ...] [--no-match] [--time 60] [--audit-only] [--bench-only]  # per stage: layout checks, screenshots
                                           # (map, obliques, spawn, mid, lobby preview), decor-vs-geometry audit, render cost,
-                                          # and a short bot Turf Rush checking nav to key spots + coverage for both teams
+                                          # and a short bot Turf Rush checking nav to key spots + coverage for both teams;
+                                          # the audit lists decor clipping into the level and props you could walk through
 node chroma/tools/nettest.mjs --mode zones|hoops  # online private match in a new mode
 node chroma/tools/shot.mjs "index.html?quick&skipintro&qa&autoplay&fast&sim=5&mode=hoops&stage=mesa&time=60" hoops.png --wait 40000
 ```

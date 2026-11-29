@@ -5,7 +5,7 @@
 // hall up to the shrine plateau.
 import * as THREE from 'three';
 import { rng } from '../../util.js';
-import { decorGroup, spawnPads, setTeamColors, std, glow, instanced, canvasTex, allEntries } from './common.js';
+import { decorGroup, spawnPads, setTeamColors, std, glow, instanced, canvasTex, allEntries, railings } from './common.js';
 import { box, ramp, deck, stairs, room, rail, solid, grid } from './kit.js';
 import { signTexture } from '../textures.js';
 
@@ -151,6 +151,7 @@ function buildRuinsDecor(scene, def, env) {
   const anim = [];
   env.addWater(-1.15, def.water);
   spawnPads(group, def);
+  railings(group, allEntries(def));
   const entries = allEntries(def);
   const boxGeo = new THREE.BoxGeometry(1, 1, 1);
   const leaves = std(0xffffff, 0.85, 0, { map: leafTex(r) });

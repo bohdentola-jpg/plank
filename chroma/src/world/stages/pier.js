@@ -4,7 +4,7 @@
 // pier head, and a Ferris wheel turning over the water on each side.
 import * as THREE from 'three';
 import { rng } from '../../util.js';
-import { decorGroup, spawnPads, setTeamColors, std, glow, basic, instanced, nameBoard, canvasTex, allEntries, edgePoints } from './common.js';
+import { decorGroup, spawnPads, setTeamColors, std, glow, basic, instanced, nameBoard, canvasTex, allEntries, edgePoints, railings } from './common.js';
 import { box, ramp, deck, rail, room, solid } from './kit.js';
 
 const K = {
@@ -151,6 +151,7 @@ function buildPierDecor(scene, def, env) {
   const anim = [];
   env.addWater(-1.15, def.water);
   spawnPads(group, def);
+  railings(group, allEntries(def));
   const entries = allEntries(def);
   const boxGeo = new THREE.BoxGeometry(1, 1, 1);
   const dark = std(0x23263a, 0.6, 0.5), steel = std(0x9aa3b4, 0.4, 0.7), white = std(0xf4f2ec, 0.5, 0.1);

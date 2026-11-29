@@ -5,7 +5,7 @@
 // light-well cuts the plaza roof, and bridges hop the alleys.
 import * as THREE from 'three';
 import { rng } from '../../util.js';
-import { decorGroup, spawnPads, setTeamColors, std, glow, instanced, nameBoard, canvasTex, allEntries } from './common.js';
+import { decorGroup, spawnPads, setTeamColors, std, glow, instanced, nameBoard, canvasTex, allEntries, railings } from './common.js';
 import { box, ramp, deck, stairs, rail, room, solid, grid } from './kit.js';
 
 const K = { roof: 0xd8d0c4, roof2: 0xc9c2b8, tall: 0xe0d2c0, court: 0x5f8fc0, courtLine: 0xf4f0e8, gravel: 0xc8bfb2, glass: 0xbfe6ff, brick: 0xd88a6a };
@@ -125,6 +125,7 @@ function buildSkylineDecor(scene, def, env) {
   const r = rng(77);
   const anim = [];
   spawnPads(group, def, { radius: 3.0 });
+  railings(group, allEntries(def));
   const entries = allEntries(def);
   const boxGeo = new THREE.BoxGeometry(1, 1, 1);
   const ftex = facadeTex(r);

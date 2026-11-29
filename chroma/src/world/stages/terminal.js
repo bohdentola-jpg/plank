@@ -5,7 +5,7 @@
 // middle, all under the big orange cranes.
 import * as THREE from 'three';
 import { rng } from '../../util.js';
-import { decorGroup, spawnPads, setTeamColors, std, glow, instanced, nameBoard, canvasTex, allEntries, edgePoints } from './common.js';
+import { decorGroup, spawnPads, setTeamColors, std, glow, instanced, nameBoard, canvasTex, allEntries, edgePoints, railings } from './common.js';
 import { box, ramp, deck, stairs, rail, room, solid, grid } from './kit.js';
 import { signTexture } from '../textures.js';
 
@@ -127,6 +127,7 @@ function buildTerminalDecor(scene, def, env) {
   const anim = [];
   env.addWater(-1.15, def.water);
   spawnPads(group, def);
+  railings(group, allEntries(def));
   const entries = allEntries(def);
   const boxGeo = new THREE.BoxGeometry(1, 1, 1);
   const craneMat = std(C.orange, 0.5, 0.4), craneDark = std(0x30343f, 0.6, 0.4), dark = std(0x2d3040, 0.5, 0.6);

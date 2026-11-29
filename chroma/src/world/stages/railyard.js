@@ -6,7 +6,7 @@
 // and the middle is the old turntable pit.
 import * as THREE from 'three';
 import { rng } from '../../util.js';
-import { decorGroup, spawnPads, setTeamColors, std, glow, instanced, nameBoard, canvasTex, allEntries, edgePoints } from './common.js';
+import { decorGroup, spawnPads, setTeamColors, std, glow, instanced, nameBoard, canvasTex, allEntries, edgePoints, railings } from './common.js';
 import { box, ramp, deck, stairs, rail, room, solid, grid } from './kit.js';
 
 const K = {
@@ -156,6 +156,7 @@ function buildRailyardDecor(scene, def, env) {
   const anim = [];
   env.addWater(-1.15, def.water);
   spawnPads(group, def);
+  railings(group, allEntries(def));
   const entries = allEntries(def);
   const boxGeo = new THREE.BoxGeometry(1, 1, 1);
   const steel = std(0x8a8f98, 0.35, 0.85), dark = std(0x26282e, 0.7, 0.4), sleeperM = std(0x5a4636, 0.9, 0);

@@ -130,6 +130,25 @@ export function edgePoints(def, { spacing = 3, floorBottom = -2.5, offset = 0 } 
   return pts;
 }
 
+// Railings for the rail colliders from kit.rail(): posts every ~1.2 m, a top
+// bar and a mid bar, in each rail's colour.
+export function railings(group, entries) {
+  const posts = [], bars = [];
+  for (const e of entries) {
+    if (!e.opts.rail) continue;
+    const [x0, y0, z0] = e.min, [x1, y1, z1] = e.max;
+    const alongX = x1 - x0 >= z1 - z0, len = alongX ? x1 - x0 : z1 - z0;
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, h = y1 - y0, c = e.opts.color ?? 0x3a3f4c;
+    const n = Math.max(1, Math.round(len / 1.2));
+    for (let i = 0; i <= n; i++) { const t = i / n; posts.push({ p: alongX ? [x0 + len * t, y0 + h / 2, cz] : [cx, y0 + h / 2, z0 + len * t], s: [0.07, h, 0.07], c }); }
+    bars.push({ p: [cx, y1 - 0.04, cz], s: alongX ? [len, 0.08, 0.08] : [0.08, 0.08, len], c });
+    bars.push({ p: [cx, y0 + h * 0.5, cz], s: alongX ? [len, 0.05, 0.05] : [0.05, 0.05, len], c });
+  }
+  const geo = new THREE.BoxGeometry(1, 1, 1), mat = std(0xffffff, 0.5, 0.5);
+  instanced(group, geo, mat, posts);
+  instanced(group, geo, mat, bars);
+}
+
 // Canvas texture helper (sRGB, repeat)
 export function canvasTex(w, h, draw, { repeat = true } = {}) {
   const c = document.createElement('canvas');

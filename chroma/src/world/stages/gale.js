@@ -5,7 +5,7 @@
 // crossed by a grated bridge.
 import * as THREE from 'three';
 import { rng } from '../../util.js';
-import { decorGroup, spawnPads, setTeamColors, std, glow, instanced, nameBoard, canvasTex, allEntries } from './common.js';
+import { decorGroup, spawnPads, setTeamColors, std, glow, instanced, nameBoard, canvasTex, allEntries, railings } from './common.js';
 import { box, ramp, deck, rail, room, solid, grid } from './kit.js';
 
 const K = {
@@ -136,6 +136,7 @@ function buildGaleDecor(scene, def, env) {
   const anim = [];
   env.addWater(-26, def.water);
   spawnPads(group, def);
+  railings(group, allEntries(def));
   const entries = allEntries(def);
   const boxGeo = new THREE.BoxGeometry(1, 1, 1);
   const white = std(0xf2f2ee, 0.5, 0.1), dark = std(0x2b3140, 0.6, 0.4), steel = std(0xb8c0cc, 0.35, 0.8), redM = std(K.red, 0.5, 0.1);

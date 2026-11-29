@@ -35,13 +35,14 @@ export function stairs(x0, z0, x1, z1, y0, y1, dir, n, o = {}) {
   }
   return out;
 }
-// thin guard rail along a line (axis-aligned), from y up `h`
+// guard rail along a line (axis-aligned), from y up `h`: an invisible collider;
+// the decor draws it as posts and bars with railings() from common.js
 export function rail(x0, z0, x1, z1, y, h = 0.95, o = {}) {
   const t = 0.12;
   const [ax, bx] = ord(x0, x1), [az, bz] = ord(z0, z1);
   const fx = bx - ax < t ? [ax - t / 2, ax + t / 2] : [ax, bx];
   const fz = bz - az < t ? [az - t / 2, az + t / 2] : [az, bz];
-  return box(fx[0], fz[0], fx[1], fz[1], y, y + h, { mat: 'metal', paintable: false, color: 0x3a3f4c, ...o });
+  return box(fx[0], fz[0], fx[1], fz[1], y, y + h, { mat: 'metal', color: 0x3a3f4c, ...o, paintable: false, render: false, rail: true });
 }
 // walls of a room with door gaps, optionally roofed. doors: { s|n: [[x0,x1]...], w|e: [[z0,z1]...] }
 export function room(x0, z0, x1, z1, { y = 0, h = 3.4, t = 0.45, doors = {}, roof = true, roofT = 0.4, wall = {}, top = {}, lintel = true } = {}) {
