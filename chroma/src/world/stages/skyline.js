@@ -89,6 +89,8 @@ M.push(
   // court-side benches and the decor hoop pole
   box(-4, -10.8, 4, -10.2, 0, 0.6, { mat: 'wood' }),
   solid(-0.15, 12.85, 0.15, 13.15, 0, 3.2),
+  solid(-11.12, -12.12, -10.88, -11.88, 0, 6), solid(10.88, -12.12, 11.12, -11.88, 0, 6), // string-light posts
+  box(22.25, -37.4, 23.05, -31, 0, 0.45, { mat: 'wood' }), solid(22.25, -37.4, 23.05, -31, 0.45, 1.8), // greenhouse planter + its plants
 );
 
 export const SKYLINE = {
@@ -220,9 +222,9 @@ function buildSkylineDecor(scene, def, env) {
 
   // ---- greenhouse plants, AC fans, pigeons
   const plants = [];
-  for (let i = 0; i < 10; i++) plants.push({ p: [18.4 + (i % 5) * 1.15, 0, -36.8 + Math.floor(i / 5) * 5.6], s: [0.5, 0.9 + r() * 0.6, 0.5] });
-  for (const p of [...plants]) plants.push({ p: [-p.p[0], 0, -p.p[2]], s: p.s });
-  instanced(group, new THREE.ConeGeometry(0.6, 1.4, 6), std(0x4f9a4c, 0.8, 0), plants.map((p) => ({ ...p, p: [p.p[0], 0.7 * p.s[1], p.p[2]] })));
+  for (let i = 0; i < 6; i++) plants.push({ p: [22.65, 0.45, -36.8 + i * 1.1], s: [0.5, 0.9 + r() * 0.6, 0.5] });
+  for (const p of [...plants]) plants.push({ p: [-p.p[0], p.p[1], -p.p[2]], s: p.s });
+  instanced(group, new THREE.ConeGeometry(0.6, 1.4, 6), std(0x4f9a4c, 0.8, 0), plants.map((p) => ({ ...p, p: [p.p[0], p.p[1] + 0.7 * p.s[1], p.p[2]] })));
   const fans = [];
   for (const e of entries.filter((e) => e.opts.mat === 'container' && e.max[1] < 2)) {
     const f = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.04, 0.16), dark);

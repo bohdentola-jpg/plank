@@ -100,6 +100,9 @@ for (const [x, z] of [[11, -10], [17.6, -10], [11, -3.4], [17.6, -3.4]]) M.push(
 for (let i = 0; i < 3; i++) { const a = (i / 6) * Math.PI * 2 + 0.3; M.push(solid(Math.cos(a) * 2.6 - 0.15, Math.sin(a) * 2.6 - 0.15, Math.cos(a) * 2.6 + 0.15, Math.sin(a) * 2.6 + 0.15, 0.8, 4.6)); }
 
 // lamp posts along the wharves (solid, so nobody walks through them)
+// coaster station canopy posts and bumper-car poles are solid too
+for (const [x, z] of [[-35.8, -41.8], [-28.2, -41.8], [-35.8, -24.2], [-28.2, -24.2]]) M.push(solid(x - 0.15, z - 0.15, x + 0.15, z + 0.15, 3.6, 7.6));
+for (const [x, z] of [[1.7, -19.75], [5.2, -23.25]]) M.push(solid(x - 0.06, z - 0.06, x + 0.06, z + 0.06, -0.2, 1.6));
 const LAMPS = [[-24.6, -48], [-24.6, -28], [-24.6, -8], [16.6, -48], [16.6, -30], [-20, -60], [20, -58], [-30, -1]];
 for (const [x, z] of LAMPS) M.push(solid(x - 0.15, z - 0.15, x + 0.15, z + 0.15, 0, 4.6));
 
@@ -244,7 +247,7 @@ function buildPierDecor(scene, def, env) {
     const C = new THREE.Group(); group.add(C);
     const canopy = new THREE.Mesh(new THREE.ConeGeometry(6.2, 2.2, 24, 1, true), std(0xffffff, 0.6, 0.1, { map: stripeTex('#ff6ad5', '#fff4e0'), side: THREE.DoubleSide }));
     canopy.position.y = 6.3; C.add(canopy);
-    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 6.2, 0.7, 24, 1, true), std(K.gold, 0.4, 0.5, { side: THREE.DoubleSide })); skirt.position.y = 4.95; C.add(skirt);
+    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 6.2, 0.7, 24, 1, true), std(K.gold, 0.4, 0.5, { side: THREE.DoubleSide })); skirt.position.y = 4.95; skirt.userData.noAudit = true; C.add(skirt); // an open ring around the drum
     const finial = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 8), glow(0xffd27a, 3)); finial.position.y = 7.6; C.add(finial);
     const capLights = [];
     for (let i = 0; i < 36; i++) { const a = (i / 36) * Math.PI * 2; capLights.push({ p: [Math.cos(a) * 6.25, 4.6, Math.sin(a) * 6.25], c: bulbCols[i % 4] }); }
@@ -360,8 +363,9 @@ function buildPierDecor(scene, def, env) {
   for (const e of carSpots) {
     const cx = (e.min[0] + e.max[0]) / 2, cz = (e.min[2] + e.max[2]) / 2;
     const bump = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.1, 8, 20), dark); bump.rotation.x = Math.PI / 2; bump.scale.set(1, 1, 1); bump.position.set(cx, -0.72, cz); group.add(bump);
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.8, 6), steel); pole.position.set(cx, 0.7, cz - 0.45); group.add(pole);
-    const spark = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), glow(0x6af0ff, 4)); spark.position.set(cx, 1.62, cz - 0.45); group.add(spark);
+    const pz = cz + (cz < 0 ? -0.45 : 0.45);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.8, 6), steel); pole.position.set(cx, 0.7, pz); group.add(pole);
+    const spark = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 6), glow(0x6af0ff, 4)); spark.position.set(cx, 1.62, pz); group.add(spark);
   }
   // the rink's ceiling grid on four posts
   for (const s of [1, -1]) {

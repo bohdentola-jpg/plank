@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { rng } from '../../util.js';
 import { decorGroup, spawnPads, setTeamColors, std, glow, instanced, nameBoard, canvasTex, allEntries, edgePoints } from './common.js';
-import { room } from './kit.js';
+import { room, solid } from './kit.js';
 
 const K = {
   cream: 0xf6efe2, red: 0xe5483c, mint: 0x86d9c6, blue: 0x3f8fd8, yellow: 0xf2c230, belt: 0x3a3f4a, silo: 0xeef3f4, silo2: 0xd7e9ee,
@@ -102,6 +102,11 @@ export const FIZZWATER = {
   ],
   decor: buildFizzwaterDecor,
 };
+// the silos' corner pipes are solid
+for (const [kind, min, max, o] of FIZZWATER.mirrored.slice()) {
+  if (kind !== 'box' || o.mat !== 'container' || max[1] - min[1] <= 4) continue;
+  for (const [px, pz] of [[min[0] - 0.18, min[2] - 0.18], [max[0] + 0.18, max[2] + 0.18]]) FIZZWATER.mirrored.push(solid(px - 0.15, pz - 0.15, px + 0.15, pz + 0.15, min[1], max[1]));
+}
 
 // ---------------------------------------------------------------------------
 function brickFacade(r) {
@@ -204,7 +209,8 @@ function buildFizzwaterDecor(scene, def, env) {
       else rails.push({ p: [cx + side * (wdt / 2 + 0.07), y1 - 0.12, cz], s: [0.12, 0.22, z1 - z0] });
     }
   }
-  instanced(group, drumGeo, steel, drums, { shadow: true });
+  const drumMesh = instanced(group, drumGeo, steel, drums, { shadow: true });
+  if (drumMesh) drumMesh.userData.noAudit = true; // drums sit half inside the belt ends on purpose
   instanced(group, new THREE.BoxGeometry(1, 1, 1), yellow, rails);
 
   // ---- silos: red bands, corner pipes, ladders; CO2 tank pipes + gauge
@@ -224,9 +230,11 @@ function buildFizzwaterDecor(scene, def, env) {
     }
   }
   const boxGeo = new THREE.BoxGeometry(1, 1, 1);
-  instanced(group, boxGeo, red, bands);
+  const bandMesh = instanced(group, boxGeo, red, bands);
+  if (bandMesh) bandMesh.userData.noAudit = true; // bands wrap the silos
   instanced(group, new THREE.CylinderGeometry(0.14, 0.14, 1, 8), steel, pipes, { shadow: true });
-  instanced(group, boxGeo, dark, [...rungs, ...ladderRails]);
+  const ladderMesh = instanced(group, boxGeo, dark, [...rungs, ...ladderRails]);
+  if (ladderMesh) ladderMesh.userData.noAudit = true; // ladders are flush on the silo walls
   // pressure gauges on the central tank
   for (const s of [1, -1]) {
     const g = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.1, 20), white);

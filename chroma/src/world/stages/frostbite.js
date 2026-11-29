@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { rng } from '../../util.js';
 import { decorGroup, spawnPads, setTeamColors, std, instanced, nameBoard, canvasTex, allEntries, edgePoints } from './common.js';
-import { room } from './kit.js';
+import { room, solid } from './kit.js';
 
 const K = {
   snow: 0xf4f8ff, ice: 0xcfe9f7, park: 0xe6ecf2, deck: 0xd3e0ee, ramp: 0xb3d2ec, bowl: 0x9fc4e4, dark: 0x9aa6b8, hut: 0xc85a4a, lift: 0x5c87b8,
@@ -92,6 +92,7 @@ export const FROSTBITE = {
   ],
   decor: buildFrostbiteDecor,
 };
+FROSTBITE.mirrored.push(solid(-16.55, -53.55, -15.65, -52.65, 2.6, 4.4)); // the hut's chimney
 
 // ---------------------------------------------------------------------------
 function pineGeometry() {
@@ -143,8 +144,14 @@ function buildFrostbiteDecor(scene, def, env) {
   });
   instanced(group, new THREE.ConeGeometry(0.09, 1, 5), iceMat, icicles);
   // snow lips along the slab edges
-  const lipItems = edgePoints(def, { spacing: 2.2 }).map((e) => ({ p: [e.x + e.nx * 0.05, -0.05, e.z + e.nz * 0.05], s: [e.nx ? 0.35 : 2.3, 0.28, e.nz ? 0.35 : 2.3] }));
-  instanced(group, boxGeo, snowMat, lipItems);
+  // (a lip that would run past a concave corner onto the neighbouring floor is left out)
+  const coverAt = (x, z) => entries.some((o) => (o.min[1] <= -2.5 || o.max[1] > -1.2) && x > o.min[0] && x < o.max[0] && z > o.min[2] && z < o.max[2]);
+  const lipItems = edgePoints(def, { spacing: 2.2 }).filter((e) => {
+    for (const k of [-1.15, 1.15]) { const x = e.x + e.nz * k + e.nx * 0.25, z = e.z + e.nx * k + e.nz * 0.25; if (coverAt(x, z)) return false; }
+    return true;
+  }).map((e) => ({ p: [e.x + e.nx * 0.05, -0.05, e.z + e.nz * 0.05], s: [e.nx ? 0.35 : 2.3, 0.28, e.nz ? 0.35 : 2.3] }));
+  const lipMesh = instanced(group, boxGeo, snowMat, lipItems);
+  if (lipMesh) lipMesh.userData.noAudit = true; // snow draped over the slab rims on purpose
 
   // ---- coping rails on the skate ramps that meet a deck
   const copings = [];
@@ -161,10 +168,10 @@ function buildFrostbiteDecor(scene, def, env) {
   const huts = entries.filter((e) => e.opts.hut);
   for (const h of huts) {
     const [x0, , z0] = h.min, [x1, y1, z1] = h.max;
-    const back = z0 < 0 ? z0 - 0.45 : z1 + 0.45;
-    const cx = x0 < 0 ? x0 + 1.4 : x1 - 1.4;
-    const chim = new THREE.Mesh(new THREE.BoxGeometry(0.9, y1 + 1.8, 0.9), std(0x8a5a48, 0.9, 0));
-    chim.position.set(cx, (y1 + 1.8) / 2, back); chim.castShadow = true; group.add(chim);
+    const back = z0 < 0 ? z0 + 0.9 : z1 - 0.9; // chimney stands on the roof corner (its collider is in the layout)
+    const cx = x0 < 0 ? x0 + 0.9 : x1 - 0.9;
+    const chim = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.8, 0.9), std(0x8a5a48, 0.9, 0));
+    chim.position.set(cx, y1 + 0.9, back); chim.castShadow = true; group.add(chim);
     const puffMat = new THREE.MeshStandardMaterial({ color: 0xe8eef4, roughness: 1, transparent: true, opacity: 0.75, depthWrite: false });
     const puffs = [];
     for (let i = 0; i < 5; i++) { const p = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 8), puffMat); group.add(p); puffs.push(p); }

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { rng } from '../../util.js';
 import { decorGroup, spawnPads, setTeamColors, std, instanced, nameBoard, canvasTex, allEntries, edgePoints } from './common.js';
-import { room } from './kit.js';
+import { room, solid } from './kit.js';
 
 const K = {
   sand: 0xf4e6d2, sand2: 0xefe2cf, stone: 0xe6d4bb, band: 0xe0ccb0, clay: 0xc9754e, adobe: 0xf8eedf, adobe2: 0xf1e0c8, dark: 0x8a6a5a,
@@ -83,6 +83,18 @@ export const MESA = {
   ],
   decor: buildMesaDecor,
 };
+// colliders for decor that stands in the way: stall awning posts, brazier stands
+for (const [kind, min, max, o] of MESA.mirrored.slice()) {
+  if (kind === 'box' && o.mat === 'wood' && max[1] - min[1] <= 1.01 && max[2] - min[2] < 1.6 && max[0] - min[0] >= 3) {
+    const cz = (min[2] + max[2]) / 2, z = (cz < 0 ? min[2] : max[2]) - (cz < 0 ? 1 : -1) * 0.08;
+    for (const x of [min[0] + 0.1, max[0] - 0.1]) MESA.mirrored.push(solid(x - 0.08, z - 0.08, x + 0.08, z + 0.08, 0, 3));
+  }
+  if (kind === 'box' && o.color === K.stone && min[1] === 0 && max[1] >= 3) {
+    const x = min[0] < 0 ? min[0] + 0.6 : max[0] - 0.6, z = min[2] < 0 ? min[2] + 0.6 : max[2] - 0.6;
+    MESA.mirrored.push(solid(x - 0.2, z - 0.2, x + 0.2, z + 0.2, max[1], max[1] + 1.1));
+  }
+}
+for (const x of [11.3, -11.3]) MESA.mirrored.push(solid(x - 0.2, -11.5, x + 0.2, -11.1, 3.5, 4.6));
 
 // ---------------------------------------------------------------------------
 function strataTex(r, cols, size = 256) {
@@ -292,7 +304,7 @@ function buildMesaDecor(scene, def, env) {
   }));
   for (const y of [5.0, 8.4]) {
     const band = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.22, 1.75), gold);
-    band.position.set(0, y, 0); group.add(band);
+    band.position.set(0, y, 0); band.userData.noAudit = true; group.add(band); // bands wrap the obelisk
   }
 
   // ---- the town on the shelves behind each base

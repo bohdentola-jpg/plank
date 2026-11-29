@@ -85,7 +85,7 @@ M.push(
   // radar ridge: platform + ramp, exits down to the west lane and the middle
   box(-26, -36, -20, -30, 3.2, 4.8, { mat: 'concrete', color: K.pad }), ramp(-20, -36, -16, -32, 3.2, 4.8, '-x', { mat: 'concrete', color: K.pad }),
   ramp(-16, -30, -12, -24, 1.6, 3.2, '-x', RK()), ramp(-26, -20, -22, -14, 1.6, 3.2, '-z', RK()),
-  solid(-29, -57, -25, -53, 3.2, 24),
+  solid(-29, -57, -25, -53, 3.2, 24), solid(-23.35, -33.35, -22.65, -32.65, 4.8, 7.6), // lighthouse, radar mast
   // weather hut in the middle-west, roof reached by a ramp along its south side
   ...room(-22, -12, -14, -6, { y: 1.6, h: 2.8, doors: { s: [[-17, -14.6]], n: [[-20, -17]], e: [[-10.2, -7.8]] }, wall: { mat: 'plain', color: K.hut }, top: MT(0xb7bec8) }),
   ramp(-22, -19, -17, -12, 1.6, 4.8, '+z', RK()),

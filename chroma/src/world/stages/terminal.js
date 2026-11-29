@@ -66,6 +66,7 @@ M.push(
   ...stairs(16, -22, 22, -16, 0, 4.0, '-z', 10, { mat: 'grate' }),
   box(13, -34, 15, -32, 0, 1.2, { mat: 'wood' }), box(13, -32, 14.4, -30.6, 0, 2.4, { mat: 'wood' }), box(17, -27, 19.6, -25.8, 0, 1.0, { mat: 'concreteDark' }),
   solid(18.5, -33.6, 20.5, -31.4, 0, 2.2),
+  solid(12.5, -33.5, 13.5, -32.5, 4.0, 4.8), solid(18.5, -26.5, 19.5, -25.5, 4.0, 4.8), solid(14.5, -24.5, 15.5, -23.5, 4.0, 4.8), // roof vents
   // fuel tanks by the spawn (decor is the tank, the collider can't be inked)
   solid(13, -46, 16.6, -42.4, 0, 4.2), solid(17.4, -46, 21, -42.4, 0, 4.2),
   box(8, -38, 12, -37.4, 0, 1.0, { mat: 'concreteDark' }),
@@ -100,6 +101,17 @@ export const TERMINAL = {
   mirrored: M,
   decor: buildTerminalDecor,
 };
+// mooring bollards along the quay edges (solid; clear of everything else on the quay)
+const BOLLARDS = [];
+{
+  const all = allEntries(TERMINAL);
+  const clear = (x, z, r) => !all.some((o) => o.max[1] > 0.05 && o.min[1] < 1 && x > o.min[0] - r && x < o.max[0] + r && z > o.min[2] - r && z < o.max[2] + r);
+  for (const e of edgePoints(TERMINAL, { spacing: 9, floorBottom: -2.5 })) {
+    const x = e.x - e.nx * 0.45, z = e.z - e.nz * 0.45;
+    if (z < 0 && clear(x, z, 0.35)) BOLLARDS.push([x, z]);
+  }
+  for (const [x, z] of BOLLARDS) M.push(solid(x - 0.26, z - 0.26, x + 0.26, z + 0.26, 0, 0.6));
+}
 
 // ---------------------------------------------------------------------------
 function windowTexture(r) {
@@ -124,8 +136,7 @@ function buildTerminalDecor(scene, def, env) {
   instanced(group, new THREE.CylinderGeometry(0.32, 0.36, 5, 10), std(0x5b4a3e, 0.9, 0), edges.map((e) => ({ p: [e.x + e.nx * 0.3, -3.2, e.z + e.nz * 0.3] })));
   instanced(group, new THREE.TorusGeometry(0.42, 0.16, 8, 16), std(0x24262c, 0.9, 0), edges.filter((_, i) => i % 3 === 1).map((e) => ({ p: [e.x + e.nx * 0.2, -0.9, e.z + e.nz * 0.2], ry: Math.atan2(e.nx, e.nz) })));
   // bollards on the quay edge (small, out of the way)
-  const clear = (x, z, r) => !entries.some((o) => o.max[1] > 0.05 && o.min[1] < 1 && x > o.min[0] - r && x < o.max[0] + r && z > o.min[2] - r && z < o.max[2] + r);
-  const bollards = edgePoints(def, { spacing: 9, floorBottom: -2.5 }).map((e) => ({ p: [e.x - e.nx * 0.45, 0.3, e.z - e.nz * 0.45] })).filter((b) => clear(b.p[0], b.p[2], 0.35));
+  const bollards = BOLLARDS.flatMap(([x, z]) => [{ p: [x, 0.3, z] }, { p: [-x, 0.3, -z] }]);
   instanced(group, new THREE.CylinderGeometry(0.22, 0.28, 0.6, 10), std(0x30343f, 0.5, 0.5), bollards);
 
   // ---- the big gantry crane straddling the middle (legs stand in the water)

@@ -125,7 +125,7 @@ M.push(
   box(-6, -46, -3, -45, 1.2, 2.2, { mat: 'wood', color: 0x8a6a4a }), box(4, -42, 6, -40.6, 1.2, 2.0, { mat: 'plain', color: 0xd8473a }),
 );
 for (const x of [-20, -9, 2]) M.push(solid(x, -41.3, x + 0.4, -40.7, 1.2, 5.15));
-M.push(solid(19.8, -41.3, 20.2, -40.7, 1.2, 5.15));
+M.push(solid(19.8, -41.3, 20.2, -40.7, 1.2, 5.15), solid(-31.65, -36.65, -31.35, -36.35, 0, 6), solid(23.7, -33.3, 24.3, -32.7, 4.0, 4.8)); // signal gantry mast, loco stack
 // the turntable bridge across the pit
 S.push(deck(-10, -1.5, 10, 1.5, 0, 0.25, { mat: 'metal', color: 0x8a96a6 })); // thin enough to swim under (0.65 m gap)
 
@@ -235,7 +235,7 @@ function buildRailyardDecor(scene, def, env) {
     for (const [lx, lz] of [[-2.7, -1.7], [2.7, -1.7], [-2.7, 1.7], [2.7, 1.7]]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.6, 9, 0.6), dark); leg.position.set(lx, 4.5, lz); tower.add(leg); }
     const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 4, 8), dark); spout.position.set(-3.2, 9.6, 0); spout.rotation.z = 1.0; tower.add(spout);
     // signal gantry over train line 2's west end
-    const g = new THREE.Group(); g.position.set(-32 * s, 0, -36.5 * s); group.add(g);
+    const g = new THREE.Group(); g.position.set(-31.5 * s, 0, -36.5 * s); group.add(g);
     const mast = new THREE.Mesh(new THREE.BoxGeometry(0.3, 6, 0.3), dark); mast.position.y = 3; g.add(mast);
     for (let k = 0; k < 3; k++) { const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), glow([0xff3030, 0xffc030, 0x30ff60][k], 3)); lamp.position.set(0, 5.6 - k * 0.45, 0.2 * s); g.add(lamp); }
   }
