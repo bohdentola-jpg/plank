@@ -6,6 +6,9 @@ import { SKIN_TONES, EYE_COLORS, CRESTS, PATTERNS, PATTERN_COLORS, BOTTOMS, CRES
 import { COLOR_PAIRS, hexToCss } from '../util.js';
 import { STAGE_IDS, stageInfo } from '../world/stage.js';
 import { TongueSnack } from './minigame.js';
+// --- the big arsenal: shop, pickers, collection ---
+import { openWeaponShop, openCollection, weaponPickerHTML, pumpPickerThumbs, achievementsRow } from './arsenalui.js';
+import { gearStatus } from '../actors/collection.js';
 
 const SPLAT = 'M50 4c8 0 9 13 17 14s15-9 21-2-5 15 0 22 16 6 12 16-16 3-20 9 1 19-8 21-11-10-19-8-10 15-19 11 1-15-6-20-19 2-20-8 11-11 10-19-13-8-11-17 14-5 20-11-2-22 6-25 8 8 15 6 3-7 9-7z';
 const INK_CHOICES = [...new Set(COLOR_PAIRS.flatMap((c) => [c.a, c.b]))];
@@ -159,10 +162,12 @@ export class Menus {
       <button class="btn big" data-a="resume" data-back>RESUME</button>
       ${this.settingsHTML()}
       <div class="keys">WASD move · Mouse aim · LMB fire · SHIFT swim · SPACE jump · RMB bomb · Q special · TAB map · E interact</div>
+      <button class="btn ghost small" data-a="coll">🏆 COLLECTION</button>
       <button class="btn ghost" data-a="quit">${opts.quitLabel || 'QUIT'}</button>
     </div></div>`);
     this._pauseClose = this.open(node);
     this.bindSettings(node);
+    node.querySelector('[data-a="coll"]').onclick = () => { this.sfx('ui_select'); this.collection({}); };
     node.querySelector('[data-a="resume"]').onclick = () => { this.sfx('ui_select'); this.pause(false); opts.onResume?.(); };
     node.querySelector('[data-a="quit"]').onclick = () => { this.sfx('ui_back'); this.pause(false); opts.onQuit?.(); };
     const esc = (e) => {
@@ -334,8 +339,9 @@ export class Menus {
           put(`.rteam[data-team="${t}"] h3`, `${t === 1 ? 'ALPHA' : 'BRAVO'}${me.team !== t ? ' <button class="mini" data-join-team="' + t + '">JOIN</button>' : ''}`);
         }
       }
-      // weapon picker (own)
-      put('.wpick', p.owned.map((id) => `<button class="chip ${me?.weapon === id ? 'sel' : ''}" data-w="${id}"><b>${WEAPONS[id].name}</b><small>${WEAPONS[id].cls}</small></button>`).join(''));
+      // weapon picker (own): a compact grid by class
+      put('.wpick', weaponPickerHTML(app, p.owned, me?.weapon));
+      pumpPickerThumbs(node);
       // settings
       const set = node.querySelector('.room-settings');
       if (priv && host) {
@@ -397,7 +403,7 @@ export class Menus {
       <div class="lobby-grid">
         <div>
           <h3>Your weapon</h3>
-          <div class="wpick">${p.owned.map((id) => `<button class="chip ${id === weapon ? 'sel' : ''}" data-w="${id}"><b>${WEAPONS[id].name}</b><small>${WEAPONS[id].cls}</small></button>`).join('')}</div>
+          <div class="wpick">${weaponPickerHTML(this.app, p.owned, weapon)}</div>
           <p class="hint">Buy more at <b>Blastworks</b> in the plaza.</p>
         </div>
         <div>
@@ -415,6 +421,7 @@ export class Menus {
       </div>
     </div></div>`);
     const close = this.open(node);
+    pumpPickerThumbs(node);
     const sel = (attr, v) => node.querySelectorAll(`[data-${attr}]`).forEach((b) => b.classList.toggle('sel', b.dataset[attr] === v));
     node.querySelectorAll('[data-st]').forEach((b) => b.onclick = () => { stage = b.dataset.st; sel('st', stage); this.sfx('ui_select'); });
     node.querySelectorAll('[data-w]').forEach((b) => b.onclick = () => { weapon = b.dataset.w; sel('w', weapon); this.sfx('ui_select'); });
@@ -453,54 +460,11 @@ export class Menus {
     this.padNav(node);
   }
 
+  // ------------------------------------------------------------ collection (weapons / gear / achievements)
+  collection(opts = {}) { return openCollection(this, opts); }
+
   // ------------------------------------------------------------ weapon shop (Blastworks)
-  weaponShop({ onPreview, onEquip, onTry, onClose }) {
-    const app = this.app, p = app.profile;
-    let sel = p.weapon;
-    const node = el(`<div class="overlay side-right wshop"><div class="panel shopwide">
-      <div class="shop-head"><h2>BLASTWORKS</h2><div class="coins"><span class="coin">◉</span> <b class="cv"></b></div></div>
-      <div class="shop-cols"><div class="shop-list"></div><div class="shop-detail"></div></div>
-      <button class="btn ghost" data-back>LEAVE COUNTER</button>
-    </div></div>`);
-    const close = this.open(node);
-    const list = node.querySelector('.shop-list'), det = node.querySelector('.shop-detail');
-    const render = () => {
-      node.querySelector('.cv').textContent = p.coins.toLocaleString();
-      list.innerHTML = WEAPON_IDS.map((id) => {
-        const w = WEAPONS[id];
-        const own = p.owned.includes(id), locked = p.level < w.level;
-        return `<button class="witem ${id === sel ? 'sel' : ''} ${own ? 'own' : ''} ${locked ? 'locked' : ''}" data-id="${id}">
-          <b>${w.name}</b><small>${w.cls}${own ? ' · OWNED' : locked ? ` · LV ${w.level}` : ` · ◉ ${w.price}`}</small>${p.weapon === id ? '<i>★</i>' : ''}</button>`;
-      }).join('');
-      const w = WEAPONS[sel];
-      const own = p.owned.includes(sel), eq = p.weapon === sel, locked = p.level < w.level;
-      const bars = Object.entries(w.stats).map(([k, v]) => `<div class="stat"><span>${k}</span><i><b style="width:${v * 100}%"></b></i></div>`).join('');
-      let action;
-      if (eq) action = '<div class="tag eq">EQUIPPED</div>';
-      else if (own) action = `<button class="btn" data-eq>EQUIP</button>`;
-      else if (locked) action = `<div class="tag lock">REACH LV ${w.level}</div>`;
-      else action = `<button class="btn buy" data-buy ${p.coins < w.price ? 'disabled' : ''}><span class="coin">◉</span> ${w.price.toLocaleString()}</button>`;
-      det.innerHTML = `
-        <div class="wd-cls">${w.cls.toUpperCase()}</div>
-        <div class="wd-name">${w.name}</div>
-        <div class="wc-desc">${w.desc}</div>
-        <div class="kit"><div><small>SUB</small><b>${SUBS[w.sub].name}</b><span>${SUBS[w.sub].desc}</span></div><div><small>SPECIAL</small><b>${SPECIALS[w.special].name}</b><span>${SPECIALS[w.special].desc}</span></div></div>
-        <div class="stats">${bars}</div>
-        <div class="wd-actions">${action}${eq ? '' : '<button class="btn ghost small" data-try>TRY IT</button>'}</div>`;
-      list.querySelectorAll('[data-id]').forEach((b) => b.onclick = () => { sel = b.dataset.id; this.sfx('ui_move'); onPreview(sel); render(); });
-      det.querySelector('[data-eq]')?.addEventListener('click', () => { p.weapon = sel; app.save(); onEquip(sel); this.sfx('ui_select'); render(); });
-      det.querySelector('[data-try]')?.addEventListener('click', () => { onTry(sel); this.sfx('ui_select'); app.menus.flash(`Trying the <b>${w.name}</b> — head to the Practice Yard!`); });
-      det.querySelector('[data-buy]')?.addEventListener('click', () => {
-        if (p.coins < w.price) { this.sfx('ui_error'); return; }
-        p.coins -= w.price; p.owned.push(w.id); p.weapon = w.id; app.save();
-        this.sfx('buy'); onEquip(w.id); render();
-      });
-    };
-    onPreview(sel);
-    render();
-    node.querySelector('[data-back]').onclick = () => { this.sfx('ui_back'); close(); onClose(); };
-    this.padNav(node);
-  }
+  weaponShop(opts) { return openWeaponShop(this, opts); }
 
   // ------------------------------------------------------------ gear shop (Scale & Thread)
   gearShop({ onPreview, onEquip, onClose }) {
@@ -521,28 +485,33 @@ export class Menus {
       node.querySelector('.cv').textContent = p.coins.toLocaleString();
       node.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('sel', b.dataset.tab === tab));
       list.innerHTML = slots[tab].map((g) => {
-        const own = p.gear.includes(g.id);
-        return `<button class="witem ${g.id === sel ? 'sel' : ''} ${own ? 'own' : ''}" data-id="${g.id}">
-          <b><span class="swatchdot" style="--c:${g.c1 || '#888'}"></span>${g.name}</b><small>${g.ability ? ABILITIES[g.ability].glyph + ' ' + ABILITIES[g.ability].short : '—'}${own ? ' · OWNED' : ` · ◉ ${g.price}`}</small>${p.look[tab] === g.id ? '<i>★</i>' : ''}</button>`;
+        const s = gearStatus(p, g), own = s.owned;
+        const tag = own ? ' · OWNED' : s.locked ? (s.locked.kind === 'story' ? ' · ★ STORY' : ' · 🔒 ACHIEVEMENT') : ` · ◉ ${g.price.toLocaleString()}`;
+        const name = own || g.story !== 'island' ? g.name : '???';
+        return `<button class="witem ${g.id === sel ? 'sel' : ''} ${own ? 'own' : ''} ${s.locked ? 'locked' : ''} ${g.story ? 'story' : ''}" data-id="${g.id}">
+          <b><span class="swatchdot" style="--c:${g.c1 || '#888'}"></span>${name}</b><small>${g.ability ? ABILITIES[g.ability].glyph + ' ' + ABILITIES[g.ability].short : '—'}${tag}</small>${p.look[tab] === g.id ? '<i>★</i>' : ''}</button>`;
       }).join('');
       const g = slots[tab].find((x) => x.id === sel) || slots[tab][0];
-      const own = p.gear.includes(g.id), eq = p.look[tab] === g.id;
+      const gs = gearStatus(p, g);
+      const own = gs.owned, eq = p.look[tab] === g.id;
       const ab = g.ability ? ABILITIES[g.ability] : null;
       let action;
       if (eq) action = '<div class="tag eq">WEARING</div>';
       else if (own) action = `<button class="btn" data-eq>WEAR</button>`;
+      else if (gs.locked) action = `<div class="tag lock">${gs.locked.kind === 'story' ? 'STORY REWARD' : 'LOCKED'}</div>`;
       else action = `<button class="btn buy" data-buy ${p.coins < g.price ? 'disabled' : ''}><span class="coin">◉</span> ${g.price.toLocaleString()}</button>`;
       det.innerHTML = `
         <div class="wd-cls">${g.brand}</div>
-        <div class="wd-name">${g.name}</div>
+        <div class="wd-name">${own || g.story !== 'island' ? g.name : '???'}</div>
         ${ab ? `<div class="ability"><span class="ab-glyph">${ab.glyph}</span><div><b>${ab.name}</b><span>${ab.desc}</span></div></div>` : '<div class="wc-desc">No ability — just vibes.</div>'}
+        ${!own && gs.locked ? `<div class="ws-req lock${g.story ? ' story' : ''}">🔒 ${gs.locked.text}</div>` : own && g.story ? '<div class="ws-req story">★ Story reward — you earned this one.</div>' : ''}
         <div class="wd-actions">${action}</div>
         <p class="hint">Your three gear abilities stack. Try on anything — it only changes when you wear it.</p>`;
       node.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => { tab = b.dataset.tab; sel = p.look[tab]; this.sfx('ui_move'); preview(); render(); });
       list.querySelectorAll('[data-id]').forEach((b) => b.onclick = () => { sel = b.dataset.id; this.sfx('ui_move'); preview(); render(); });
       det.querySelector('[data-eq]')?.addEventListener('click', () => { p.look = { ...p.look, [tab]: sel }; app.save(); onEquip(p.look); this.sfx('ui_select'); render(); });
       det.querySelector('[data-buy]')?.addEventListener('click', () => {
-        if (p.coins < g.price) { this.sfx('ui_error'); return; }
+        if (p.coins < g.price || gearStatus(p, g).locked) { this.sfx('ui_error'); return; }
         p.coins -= g.price; p.gear.push(g.id); p.look = { ...p.look, [tab]: g.id }; app.save();
         this.sfx('buy'); onEquip(p.look); render();
       });
@@ -700,6 +669,7 @@ export class Menus {
           <div class="rw">+${s.xp} <small>XP</small></div>
           <div class="lvl">LV <b>${pg.level}</b><div class="xpbar"><i style="width:${pg.pct}%"></i></div>${pg.levelUp ? '<span class="lvup">LEVEL UP!</span>' : ''}</div>
         </div>
+        ${achievementsRow(pg.ach)}
         <div class="rs-actions">
           <button class="btn ghost" data-a="plaza">${s.plazaLabel || 'BACK TO PLAZA'}</button>
           <button class="btn big" data-a="again">${s.againLabel || 'PLAY AGAIN'}</button>
