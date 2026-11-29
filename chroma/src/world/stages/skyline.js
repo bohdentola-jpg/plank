@@ -187,7 +187,7 @@ function buildSkylineDecor(scene, def, env) {
   const ring = new THREE.Mesh(new THREE.RingGeometry(3.4, 3.6, 40), lineMat); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.01; ring.userData.noAudit = true; group.add(ring);
   const mid = new THREE.Mesh(new THREE.PlaneGeometry(27, 0.2), lineMat); mid.rotation.x = -Math.PI / 2; mid.position.y = 0.01; mid.userData.noAudit = true; group.add(mid);
   for (const s of [1, -1]) {
-    const arc = new THREE.Mesh(new THREE.RingGeometry(5.8, 6.0, 40, 1, 0, Math.PI), lineMat); arc.rotation.x = -Math.PI / 2; arc.rotation.z = s > 0 ? Math.PI : 0; arc.position.set(0, 0.01, 13.9 * s); arc.userData.noAudit = true; group.add(arc);
+    const arc = new THREE.Mesh(new THREE.RingGeometry(5.8, 6.0, 40, 1, 0, Math.PI), lineMat); arc.rotation.x = -Math.PI / 2; arc.rotation.z = s > 0 ? 0 : Math.PI; arc.position.set(0, 0.01, 13.9 * s); arc.userData.noAudit = true; group.add(arc); // the key arc opens towards the middle
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 3.2, 8), dark); pole.position.set(0, 1.6, 13 * s);
     const board = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.1, 0.08), std(0xffffff, 0.3, 0.1)); board.position.set(0, 3.6, 12.8 * s);
     const rim = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.03, 6, 16), std(0xff6a1f, 0.4, 0.4)); rim.rotation.x = Math.PI / 2; rim.position.set(0, 3.15, 12.45 * s);

@@ -82,6 +82,10 @@ M.push(
   box(-19, -14, -17.6, -12.6, 0, 1.2, { mat: 'wood' }), box(-17.6, -14, -16.2, -12.6, 0, 2.4, { mat: 'wood' }),
 );
 
+// quay lamp posts (solid)
+const LAMPS = [[-23.6, -10], [23.6, -20], [-10.4, -44], [-23.6, -34]];
+for (const [x, z] of LAMPS) M.push(solid(x - 0.16, z - 0.16, x + 0.16, z + 0.16, 0, 7));
+
 export const TERMINAL = {
   name: 'Tangerine Terminal',
   blurb: 'Sunny container docks: a container canyon, a warehouse with a roof walk, a zig-zag deck',
@@ -192,7 +196,7 @@ function buildTerminalDecor(scene, def, env) {
   }
   instanced(group, new THREE.CylinderGeometry(0.5, 0.5, 0.8, 12), std(0xb8bcc4, 0.4, 0.7), [[13, -33], [19, -26], [15, -24]].flatMap(([x, z]) => [{ p: [x, 4.4, z] }, { p: [-x, 4.4, -z] }]));
   const lampMat = std(0x2d3040, 0.5, 0.6), bulbMat = glow(0xfff2c0, 3);
-  const lampSpots = [[-23.6, -10], [23.6, -20], [-10.4, -44], [-23.6, -34]];
+  const lampSpots = LAMPS;
   const lamps = lampSpots.flatMap(([x, z]) => [[x, z], [-x, -z]]);
   instanced(group, new THREE.CylinderGeometry(0.12, 0.16, 7, 10), lampMat, lamps.map(([x, z]) => ({ p: [x, 3.5, z] })));
   instanced(group, new THREE.SphereGeometry(0.28, 12, 10), bulbMat, lamps.map(([x, z]) => ({ p: [x, 7.1, z] })));

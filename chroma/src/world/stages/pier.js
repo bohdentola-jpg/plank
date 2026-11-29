@@ -99,6 +99,10 @@ M.push(
 for (const [x, z] of [[11, -10], [17.6, -10], [11, -3.4], [17.6, -3.4]]) M.push(solid(x, z, x + 0.4, z + 0.4, 1.2, 4.8)); // bandstand posts
 for (let i = 0; i < 3; i++) { const a = (i / 6) * Math.PI * 2 + 0.3; M.push(solid(Math.cos(a) * 2.6 - 0.15, Math.sin(a) * 2.6 - 0.15, Math.cos(a) * 2.6 + 0.15, Math.sin(a) * 2.6 + 0.15, 0.8, 4.6)); }
 
+// lamp posts along the wharves (solid, so nobody walks through them)
+const LAMPS = [[-24.6, -48], [-24.6, -28], [-24.6, -8], [16.6, -48], [16.6, -30], [-20, -60], [20, -58], [-30, -1]];
+for (const [x, z] of LAMPS) M.push(solid(x - 0.15, z - 0.15, x + 0.15, z + 0.15, 0, 4.6));
+
 export const PIER = {
   name: 'Glowtide Pier',
   blurb: 'Night-time amusement pier: arcade roofs, a coaster catwalk and a bumper-car pit',
@@ -345,7 +349,7 @@ function buildPierDecor(scene, def, env) {
   }
 
   // ---- lamp posts (solid) along the wharves
-  const lampSpots = [[-24.6, -48], [-24.6, -28], [-24.6, -8], [15.4, -48], [15.4, -30], [-20, -60], [20, -58], [-30, -1]];
+  const lampSpots = LAMPS;
   const lamps = [];
   for (const [x, z] of lampSpots) for (const s of [1, -1]) lamps.push([x * s, z * s]);
   instanced(group, new THREE.CylinderGeometry(0.1, 0.14, 4.6, 8), dark, lamps.map(([x, z]) => ({ p: [x, 2.3, z] })));

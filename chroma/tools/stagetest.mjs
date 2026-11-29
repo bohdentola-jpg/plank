@@ -95,13 +95,25 @@ window.sv = {
         if (pen > 0.12 && dx > 0.12 && dz > 0.12) { out.push({ tag, name: o.name || o.geometry?.type, pen: +pen.toFixed(2), at: bb.getCenter(new THREE.Vector3()).toArray().map((v) => +v.toFixed(1)), into: [s.min.x, s.min.y, s.min.z, s.max.x, s.max.y, s.max.z].map((v) => +v.toFixed(1)) }); break; }
       }
     };
+    // props standing on a floor that nothing collides with: fighters would walk through them
+    const ghost = (o, bb, tag) => {
+      if (bb.max.x < hb.minX || bb.min.x > hb.maxX || bb.max.z < hb.minZ || bb.min.z > hb.maxZ) return;
+      const size = bb.getSize(new THREE.Vector3());
+      if (size.x > 3 || size.z > 3 || size.y < 0.6 || o.name === 'decorHoop') return;
+      const cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2;
+      const fl = L.groundAt(cx, cz, bb.min.y + 0.3, 0.05, 0.7);
+      if (!fl.solid || Math.abs(bb.min.y - fl.y) > 0.35) return;
+      const sx = size.x * 0.3, sz = size.z * 0.3;
+      const hit = L.solids.some((s) => s.collide && s.max.y > bb.min.y + 0.3 && s.min.y < bb.min.y + 1.3 && s.max.x > bb.min.x + sx && s.min.x < bb.max.x - sx && s.max.z > bb.min.z + sz && s.min.z < bb.max.z - sz);
+      if (!hit) out.push({ tag: 'walk-through ' + tag, name: o.name || o.geometry?.type, at: [cx, bb.min.y, cz].map((v) => +v.toFixed(1)), size: size.toArray().map((v) => +v.toFixed(1)) });
+    };
     st.decor.group.updateMatrixWorld(true);
     st.decor.group.traverse((o) => {
-      if (!o.geometry || o.name === 'spawnRing' || o.name === 'spawnDisc' || o.userData.noAudit) return;
+      if (!o.geometry || o.name === 'spawnRing' || o.name === 'spawnDisc' || o.userData.noAudit || o.isLine || o.isPoints) return;
       if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
       if (o.isInstancedMesh) {
-        for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); inst.copy(o.geometry.boundingBox).applyMatrix4(m.premultiply(o.matrixWorld)); check(o, inst, 'inst#' + i); }
-      } else { box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); check(o, box, 'mesh'); }
+        for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); inst.copy(o.geometry.boundingBox).applyMatrix4(m.premultiply(o.matrixWorld)); check(o, inst, 'inst#' + i); ghost(o, inst, 'inst#' + i); }
+      } else { box.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); check(o, box, 'mesh'); ghost(o, box, 'mesh'); }
     });
     return out;
   },
