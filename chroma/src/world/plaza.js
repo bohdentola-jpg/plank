@@ -10,6 +10,8 @@ import { buildWeaponModel } from '../actors/character.js';
 import { WEAPON_IDS, WEAPONS } from '../actors/weapons.js';
 import { HATS, CLOTHES, SHOES } from '../actors/gear.js';
 import { rng } from '../util.js';
+import { buildIslandSurround } from './seaside.js';
+import { addSecretPassage, addDumpster, buildCoveDecor } from './cove.js';
 
 const UNDER = -60; // interiors live in rooms below the plaza
 const TOWER_TOP = 96; // Clash Tower roof (the spire goes higher)
@@ -73,7 +75,10 @@ export function buildPlaza(scene, renderer, env) {
   B([-48, 0, -26], [-30, 12, -4], { mat: 'facade', color: 0xd6e4ff });
   B([-48, 0, -4], [-30, 9, 16], { mat: 'brick', color: 0xe8c8ff });
   // the secret alley runs between this block and the next (z 16..22)
-  B([-48, 0, 22], [-28, 14, 50], { mat: 'facade2', color: 0xfff1c4 });
+  // (its south strip is hollow: see world/cove.js)
+  B([-48, 0, 22], [-28, 14, 48], { mat: 'facade2', color: 0xfff1c4 });
+  B([-48, 3.2, 48], [-28, 14, 50], { mat: 'facade2', color: 0xfff1c4 });
+  B([-48, 0, 49.4], [-28.35, 3.2, 50], { mat: 'facade2', color: 0xfff1c4 });
   B([28, 0, 22], [48, 13, 50], { mat: 'facade', color: 0xffd6ea });
   // alley clutter (hides the entrance a bit)
   B([-31.5, 0, 16.6], [-30.2, 1.6, 18.4], { mat: 'container', color: 0x4f7a5a });
@@ -100,10 +105,15 @@ export function buildPlaza(scene, renderer, env) {
   B([-28, 0, 46], [-16, 1.1, 48], { mat: 'concreteDark' });
   B([16, 0, 46], [28, 1.1, 48], { mat: 'concreteDark' });
   // world boundary
-  B([-49, 0, -49], [-48, 30, 51], { render: false, paintable: false });
+  B([-49, 0, -49], [-48, 30, 48.12], { render: false, paintable: false });
+  B([-49, 3.0, 48.12], [-48, 30, 49.28], { render: false, paintable: false });
+  B([-49, 0, 49.28], [-48, 30, 51], { render: false, paintable: false });
   B([48, 0, -49], [49, 30, 51], { render: false, paintable: false });
   B([-49, 0, 50], [49, 30, 51], { render: false, paintable: false });
   B([-49, 0, -49], [49, 30, -48], { render: false, paintable: false });
+
+  addSecretPassage(B, level);
+  addDumpster(B);
 
   // ---- shop interiors (underground rooms)
   for (const r of Object.values(ROOMS)) buildRoom(level, r);
@@ -120,7 +130,7 @@ export function buildPlaza(scene, renderer, env) {
   paint.bakeAO((p) => level.sdf(p));
   const mats = levelMaterials(paint);
   level.buildMeshes(mats, scene);
-  const decor = buildPlazaDecor(scene, trees);
+  const decor = buildPlazaDecor(scene, trees, env);
   const interiors = buildInteriorDecor(scene);
   return { level, paint, mats, decor, interiors, bounds: { minX: -46, maxX: 46, minZ: -46, maxZ: 48 } };
 }
@@ -299,7 +309,7 @@ function buildTowerExterior(g, updaters) {
   edge.position.set(0, 9.48, -26.4); g.add(edge);
 }
 
-function buildPlazaDecor(scene, trees) {
+function buildPlazaDecor(scene, trees, env) {
   const g = new THREE.Group();
   scene.add(g);
   const R = rng(7);
@@ -582,24 +592,13 @@ function buildPlazaDecor(scene, trees) {
     glass.position.set(x + (x > 0 ? -0.56 : 0.56), 1.4, z); glass.rotation.y = x > 0 ? -Math.PI / 2 : Math.PI / 2; g.add(glass);
   }
 
-  // ---- distant skyline
-  const sky = new THREE.Group();
-  const bGeo = new THREE.BoxGeometry(1, 1, 1); bGeo.translate(0, 0.5, 0);
-  const bMats = [0xbfc9d9, 0xe6c9c0, 0xc0b7d9, 0xd9cfc0].map((c) => std(c, 0.8, 0.05));
-  for (let i = 0; i < 60; i++) {
-    const a = (i / 60) * Math.PI * 2, d = 110 + R() * 70;
-    const b = new THREE.Mesh(bGeo, bMats[i % 4]);
-    b.scale.set(14 + R() * 18, 25 + Math.pow(R(), 2) * 80, 14 + R() * 18);
-    b.position.set(Math.cos(a) * d, -2, Math.sin(a) * d);
-    b.rotation.y = R() * 3;
-    sky.add(b);
-  }
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(400, 32), std(0x9aa6b8, 1, 0));
-  ground.rotation.x = -Math.PI / 2; ground.position.y = -2.05;
-  sky.add(ground);
-  g.add(sky);
+  // ---- Prism Island: the city out to the seawall, the harbour, Lighthouse Point and the sea
+  const island = buildIslandSurround(g, { env });
+  updaters.push((t, dt) => island.update(t, dt));
+  const cove = buildCoveDecor(g);
+  updaters.push((t, dt) => cove.update(t, dt));
 
-  return { group: g, screen, setTicker: (s) => { tickText = s; }, update(t, dt, fx) { for (const u of updaters) u(t, dt, fx); } };
+  return { group: g, screen, island, cove, setTicker: (s) => { tickText = s; }, update(t, dt, fx) { for (const u of updaters) u(t, dt, fx); } };
 }
 
 function awning(g, pos, width, rotY, cols) {
