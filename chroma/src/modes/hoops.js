@@ -2,9 +2,15 @@
 // Touch the ball to grab it; the carrier can't use their weapon, and FIRE
 // throws (hold to throw harder). Splat the carrier to make them drop it.
 // Shots through the enemy hoop score 2, dunks (jumping at the rim while
-// carrying) score 3. A hoop is shielded until the attackers have painted
-// half of the pad around it. First to the target score wins, otherwise the
-// higher score at time-up; a tie at time-up goes to sudden-death overtime.
+// carrying) score 3. A hoop is shielded until the attackers have painted a
+// fifth of the pad around it; once open it stays open for a few seconds.
+// Scoring is meant to be frequent: the Glowball drips the carrier's ink (it
+// helps paint the pad), a throw made facing an open hoop from shooting range
+// bends into the rim, the rim is big and draws in balls that drop close to it,
+// and after a score the team that conceded gets the ball straight back (an
+// inbound, like basketball) while the scorers' own hoop opens for a counter-attack,
+// so possession and scoring swing back and forth. First to the target score wins,
+// otherwise the higher score at time-up; a tie goes to sudden-death overtime.
 // The host runs the rules and ball physics; clients predict their own
 // grabs/throws and render the replicated ball smoothly.
 import * as THREE from 'three';
@@ -16,17 +22,26 @@ import { v3a } from '../actors/weapons.js';
 export const BALL_R = 0.3;
 export const BALL_G = 17;
 export const RIM_H = 3.0;
-export const RIM_R = 0.72;
+export const RIM_R = 0.84;     // a big, forgiving rim
 const TUBE = 0.05;
-const BOARD_OFF = 0.62, BOARD_W = 2.1, BOARD_H = 1.3, BOARD_T = 0.1, BOARD_Y0 = -0.35;
-const SHIELD_R = 1.75;
-export const HOOP_OPEN = 0.4;  // attackers' share of the pad that opens the hoop
-const HOOP_CLOSE = 0.2;        // ...and below this it closes again
-const RESET_T = 3.0;
-const HOLD_MAX = 15;
+const BOARD_OFF = 0.98, BOARD_W = 2.4, BOARD_H = 1.4, BOARD_T = 0.1, BOARD_Y0 = -0.35;
+const SHIELD_R = 1.9;
+export const HOOP_OPEN = 0.2;  // attackers' share of the pad that opens the hoop
+const HOOP_CLOSE = 0.1;        // ...it closes again below this
+const OPEN_MIN = 8;            // ...but never sooner than this many seconds after opening
+const LOCK_T = 2.0;            // after a score the pad is re-inked and stays shut this long
+const COUNTER_T = 12;          // ...and the scoring team's own hoop opens for this long (the counter-attack)
+const RESET_T = 2.0;           // tip-off delay
+const REST_RESET = 8;          // a ball nobody touches goes back to the middle
+const HOLD_MAX = 20;           // shot clock
+const FUNNEL_R = 1.8;          // an attacker's ball dropping this close above an open rim is drawn in
+const ASSIST_MIN = 2.2, ASSIST_MAX = 16, ASSIST_ANG = 0.5; // shot assist: range (m) + facing cone (rad)
+const DRIP_T = 0.3, DRIP_R = 0.55; // the Glowball drips the carrier's ink
 // a dunk needs the carrier airborne with their feet ~0.75 m up (any real jump, at any frame rate)
-const DUNK_REACH = 2.25;
-const CARRY_ARMOR = 0.55;      // the Glowball's glow soaks up ink: carriers take 45% less damage
+const DUNK_REACH = 2.25, DUNK_R = 1.8;
+const CARRY_ARMOR = 0.35;      // the Glowball's glow soaks up ink: carriers take 65% less damage
+const CATCH_SAFE = 2.0;        // ...and nothing at all for a moment after a catch
+const CARRY_RUN = 1.2;         // ...and run 20% faster
 const OT_MAX = 60;
 const ST = { reset: 0, free: 1, held: 2 };
 const ST_NAME = ['reset', 'free', 'held'];
@@ -35,6 +50,7 @@ const WHITE_C = new THREE.Color(0xffffff), _col = new THREE.Color();
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _d = new THREE.Vector3(), _n = new THREE.Vector3(), _q = new THREE.Vector3();
 const _down = new THREE.Vector3(0, -1, 0);
 const V = (a) => new THREE.Vector3(a[0], a[1], a[2]);
+const _assist = new THREE.Vector3();
 
 // ------------------------------------------------------------------ shaders
 const SHIELD_VS = `varying vec3 vN; varying vec3 vV; varying vec2 vUv;
@@ -81,7 +97,7 @@ export class HoopsRules {
   init() {
     const b = this.b, st = b.stage, def = st.def.modes || {};
     const time = b.timeLeft || 180;
-    this.target = Math.max(4, Math.round(12 * Math.min(1, time / 180)));
+    this.target = Math.max(6, Math.round(20 * Math.min(1, time / 180)));
     const hd = def.hoop || { x: 0, z: st.spawns[1][0].z * 0.62, y: 0, r: 3.8 };
     this.hoops = {};
     for (const team of [1, 2]) {
@@ -96,7 +112,7 @@ export class HoopsRules {
         rim: new THREE.Vector3(base.x, base.y + RIM_H, base.z),
         boardZ: base.z - dir * (BOARD_OFF + BOARD_T / 2),
         shieldC: new THREE.Vector3(base.x, base.y + RIM_H + 0.15, base.z - dir * 0.15),
-        prog: 0, open: false, lockT: 0, flashT: 0, swishT: 0, blockT: 0,
+        prog: 0, open: false, openAt: -99, counterUntil: -99, lockT: 0, flashT: 0, swishT: 0, blockT: 0,
       };
     }
     const tip = def.tip || [-3, st.level.heightAt(-3, -1).y, -1];
@@ -111,11 +127,12 @@ export class HoopsRules {
     this.measureT = 0;
     this.ot = false; this.otT = 0;
     this.finished = false; this.winner = 0; this.byTarget = false;
-    this.charge = 0; this.armed = false;
+    this.charge = 0; this.armed = false; this.assistK = 0; this.dripT = 0;
     this.pred = null;
     this.reqT = 0; this.dunkReqT = 0; this.bumpT = 0;
     this.render = new THREE.Vector3().copy(this.hover);
-    this.stats = { grabs: 0, throws: 0, scores: 0, dunks: 0, drops: 0, tips: 0, blocks: 0, opens: 0 };
+    this.stats = { grabs: 0, throws: 0, scores: 0, dunks: 0, drops: 0, tips: 0, blocks: 0, opens: 0, inbounds: 0 };
+    this.inbound = 0; // after a score: the team that gets the ball back when the reset ends
     this.cssColors = { 1: hexToCss(b.colors[1]), 2: hexToCss(b.colors[2]) };
     st.decor?.group?.traverse((o) => { if (o.name === 'decorHoop') o.visible = false; }); // no look-alike decor hoops
     this.buildVisuals();
@@ -210,6 +227,15 @@ export class HoopsRules {
     this.dots.frustumCulled = false;
     this.dots.renderOrder = 5;
     this.group.add(this.dots);
+    // ground arrow in front of the local carrier, pointing at the enemy hoop
+    const sh = new THREE.Shape();
+    sh.moveTo(0, 0.75); sh.lineTo(0.55, 0.05); sh.lineTo(0.2, 0.05); sh.lineTo(0.2, -0.6); sh.lineTo(-0.2, -0.6); sh.lineTo(-0.2, 0.05); sh.lineTo(-0.55, 0.05); sh.closePath();
+    const ag = new THREE.ShapeGeometry(sh);
+    ag.rotateX(-Math.PI / 2);
+    this.guide = new THREE.Mesh(ag, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -4 }));
+    this.guide.renderOrder = 5;
+    this.guide.visible = false;
+    this.group.add(this.guide);
   }
 
   boardTexture(team) {
@@ -248,13 +274,27 @@ export class HoopsRules {
 
   touching(f, p, slack) {
     const dx = p.x - f.pos.x, dz = p.z - f.pos.z;
-    const r = (f.form === 'goo' ? 0.85 : 0.95) + slack;
+    const r = (f.form === 'goo' ? 1.15 : 1.3) + slack; // generous: grabbing a loose ball should be easy
     if (dx * dx + dz * dz > r * r) return false;
     const dy = p.y - f.pos.y;
     return dy > -0.35 - slack && dy < (f.form === 'goo' ? 1.15 : 2.35) + slack;
   }
 
-  // throw velocity for a human carrier (aim with the camera; power 0..1)
+  // shot assist: 0..1 for a carrier at `origin` facing the open enemy hoop from shooting range
+  // (full within ~11 degrees of the rim, nothing past ~28); fills `vel` with the throw that scores
+  shotAssist(f, origin, vel = null) {
+    const h = this.hoops[3 - f.team];
+    if (!h.open) return 0;
+    const dx = h.rim.x - origin.x, dz = h.rim.z - origin.z, d = Math.hypot(dx, dz);
+    if (d < ASSIST_MIN || d > ASSIST_MAX) return 0;
+    const ang = Math.acos(clamp((Math.sin(f.aimYaw) * dx + Math.cos(f.aimYaw) * dz) / d, -1, 1));
+    const k = clamp((ASSIST_ANG - ang) / (ASSIST_ANG * 0.6), 0, 1);
+    if (k > 0 && vel) ballisticVel(origin, _w.copy(h.rim).setY(h.rim.y + 0.12), clamp(d / 11 + 0.45, 0.6, 1.45), BALL_G, vel);
+    return k;
+  }
+
+  // throw velocity for a human carrier (aim with the camera; power 0..1). Facing an open
+  // enemy hoop from range, the throw bends toward the one that drops through the rim.
   throwVel(f, power, origin, out) {
     const I = f.intent;
     if (I.aimPoint && I.aimPoint.distanceToSquared(origin) > 1.5) out.subVectors(I.aimPoint, origin).normalize();
@@ -262,6 +302,10 @@ export class HoopsRules {
     const speed = 8 + 11 * power;
     out.multiplyScalar(speed);
     out.y += 2.6 + 1.8 * power;
+    const ideal = _assist;
+    const k = this.shotAssist(f, origin, ideal);
+    if (k > 0) out.lerp(ideal, k);
+    this.assistK = k;
     return out;
   }
 
@@ -279,6 +323,7 @@ export class HoopsRules {
         if (this.ot) { this.otT += dt; if (this.otT > OT_MAX) this.finished = true; }
       } else if (ball.st === ST.free) this.stepBall(dt, true);
     } else this.clientStep(dt, playing);
+    this.carrySpeed();
     this.localCarrier(dt, playing);
     this.updateVisuals(dt);
     this.updateHUD();
@@ -291,13 +336,13 @@ export class HoopsRules {
       h.prog = h.sampler.of(att);
       if (h.lockT > 0) { if (h.open) this.setOpen(h, false); continue; }
       if (!h.open && h.prog >= HOOP_OPEN) this.setOpen(h, true);
-      else if (h.open && h.prog < HOOP_CLOSE) this.setOpen(h, false);
+      else if (h.open && h.prog < HOOP_CLOSE && this.time - h.openAt > OPEN_MIN && this.time > h.counterUntil) this.setOpen(h, false);
     }
   }
 
   setOpen(h, open) {
     h.open = open;
-    if (open) this.stats.opens++;
+    if (open) { this.stats.opens++; h.openAt = this.time; }
     this.b.net?.emit?.({ e: 'md', k: open ? 'open' : 'close', h: h.team });
     this.fxOpen(h, open);
   }
@@ -307,7 +352,7 @@ export class HoopsRules {
     if (ball.st === ST.reset) {
       ball.pos.copy(this.hover);
       ball.resetT -= dt;
-      if (ball.resetT <= 0) this.tipOff();
+      if (ball.resetT <= 0 && !(this.inbound && this.inboundTo(this.inbound))) this.tipOff();
       return;
     }
     if (ball.st === ST.held) {
@@ -318,6 +363,12 @@ export class HoopsRules {
       ball.vel.set(f.vel.x, f.vel.y, f.vel.z);
       if (f.pos.y < w.level.killY + 0.3) { this.resetBall(0); return; }
       this.checkDunk(f);
+      // the Glowball drips the carrier's ink: a trail to swim in, and paint for the enemy pad
+      this.dripT -= dt;
+      if (this.dripT <= 0 && ball.st === ST.held && f.onGround && f.form !== 'goo') {
+        this.dripT = DRIP_T;
+        b.combat.paint(f, _v.set(f.pos.x, f.pos.y + 0.05, f.pos.z), DRIP_R, { wobble: 0.25 });
+      }
       if (ball.st === ST.held && ball.holdT > HOLD_MAX) {
         this.b.net?.emit?.({ e: 'md', k: 'clock', f: f.netId });
         this.fxClock(f);
@@ -338,7 +389,7 @@ export class HoopsRules {
     if (best) { this.give(best); return; }
     const sp = ball.vel.lengthSq();
     ball.restT = sp < 0.2 ? ball.restT + dt : 0;
-    if (ball.restT > 12) this.resetBall(0);
+    if (ball.restT > REST_RESET) this.resetBall(0);
   }
 
   // ---------------------------------------------------------------- ball physics (host + client prediction)
@@ -373,7 +424,7 @@ export class HoopsRules {
         }
       }
       // hoops: rim, backboard, shield, scoring
-      for (const t of [1, 2]) this.hoopCollide(this.hoops[t], prevY, px, pz, host);
+      for (const t of [1, 2]) this.hoopCollide(this.hoops[t], prevY, px, pz, host, h);
       if (p.y < lvl.killY - 1) { if (host) this.resetBall(0); else { v.set(0, 0, 0); } return; }
     }
     ball.spin += ball.vel.length() * dt * 2.2;
@@ -394,11 +445,18 @@ export class HoopsRules {
     void host;
   }
 
-  hoopCollide(h, prevY, px, pz, host) {
+  hoopCollide(h, prevY, px, pz, host, dt = 1 / 60) {
     const ball = this.ball, p = ball.pos, v = ball.vel;
     const dxr = p.x - h.rim.x, dzr = p.z - h.rim.z;
     const hd2 = dxr * dxr + dzr * dzr;
     if (hd2 > 25 || Math.abs(p.y - h.rim.y) > 4) return;
+    // forgiving hoop: an attacker's ball dropping toward the open rim from close by is drawn in
+    if (h.open && v.y < 0 && hd2 < FUNNEL_R * FUNNEL_R && p.y > h.rim.y + 0.04 && p.y < h.rim.y + 2.4 && ball.thrower && ball.thrower.team !== h.team) {
+      const tr = Math.max(0.07, (p.y - h.rim.y) / Math.max(2, -v.y)); // time left until it reaches the rim
+      const k = Math.min(1, dt * 10 * (1 - Math.sqrt(hd2) / FUNNEL_R * 0.5));
+      v.x += (-dxr / tr - v.x) * k;
+      v.z += (-dzr / tr - v.z) * k;
+    }
     // shield bubble (only blocks from the outside)
     if (!h.open) {
       _v.subVectors(p, h.shieldC);
@@ -423,7 +481,7 @@ export class HoopsRules {
     if (prevY >= h.rim.y && p.y < h.rim.y && h.open) {
       const t = (prevY - h.rim.y) / Math.max(1e-6, prevY - p.y);
       const cx = px + (p.x - px) * t - h.rim.x, cz = pz + (p.z - pz) * t - h.rim.z;
-      if (cx * cx + cz * cz < (RIM_R - 0.06) ** 2) {
+      if (cx * cx + cz * cz < (RIM_R - 0.02) ** 2) {
         const att = 3 - h.team;
         const th = ball.thrower;
         if (host && th && th.team === att) { this.scored(att, 2, th, false); return; }
@@ -463,7 +521,7 @@ export class HoopsRules {
     ball.st = ST.held; ball.carrier = f; ball.holdT = 0; ball.restT = 0;
     f.canFight = false;
     this.armor(f, true);
-    f.invuln = Math.max(f.invuln || 0, 1.2); // a moment to get away after the catch
+    f.invuln = Math.max(f.invuln || 0, CATCH_SAFE); // a moment to get away after the catch
     f.cancelWeapon?.();
     if (f === this.b.player) { this.armed = false; this.charge = 0; }
     this.stats.grabs++;
@@ -472,6 +530,19 @@ export class HoopsRules {
   }
 
   release(f) { if (f) { f.canFight = true; this.armor(f, false); } if (f === this.b.player) this.charge = 0; }
+
+  // carriers run faster: applied by whichever machine simulates the fighter (the host for
+  // bots, every client for its own player), so it follows the ball state each frame
+  carrySpeed(off = false) {
+    const ball = this.ball;
+    for (const f of this.b.world.fighters) {
+      if (f.puppet) continue;
+      const on = !off && ball.st === ST.held && ball.carrier === f;
+      if (on === !!f._carryMods) continue;
+      if (on) { f._carryMods = f.mods; f.mods = { ...f.mods, run: f.mods.run * CARRY_RUN }; }
+      else { f.mods = f._carryMods; f._carryMods = null; }
+    }
+  }
 
   // host-side damage reduction while carrying (the host applies all damage)
   armor(f, on) {
@@ -528,13 +599,30 @@ export class HoopsRules {
     this.fxDrop(f);
   }
 
-  resetBall(side) {
+  resetBall(side, inbound = 0) {
     const ball = this.ball;
     if (ball.carrier) this.release(ball.carrier);
     ball.st = ST.reset; ball.carrier = null; ball.thrower = null;
     ball.resetT = RESET_T; ball.pos.copy(this.hover); ball.vel.set(0, 0, 0);
     if (side) this.tipSide = side;
-    this.b.net?.emit?.({ e: 'md', k: 'rst' });
+    this.inbound = inbound;
+    this.b.net?.emit?.({ e: 'md', k: 'rst', t: inbound });
+  }
+
+  // after a score: hand the ball to the conceding team's player nearest the middle
+  inboundTo(team) {
+    let best = null, bd = Infinity;
+    for (const f of this.b.world.fighters) {
+      if (f.team !== team || !f.alive || f.jetT > 0 || f.nova) continue;
+      const d = f.pos.distanceToSquared(this.hover);
+      if (d < bd) { bd = d; best = f; }
+    }
+    this.inbound = 0;
+    if (!best) return false;
+    this.ball.pos.copy(this.carryPos(best, _v));
+    this.stats.inbounds++;
+    this.give(best);
+    return true;
   }
 
   tipOff() {
@@ -555,7 +643,7 @@ export class HoopsRules {
     if (f.onGround || f.climbing) return;
     const h = this.hoops[3 - f.team];
     const dx = f.pos.x - h.rim.x, dz = f.pos.z - h.rim.z;
-    if (dx * dx + dz * dz > 1.5 * 1.5) return;
+    if (dx * dx + dz * dz > DUNK_R * DUNK_R) return;
     if (f.pos.y + DUNK_REACH < h.rim.y || f.pos.y > h.rim.y + 0.4) return;
     if (h.open) this.scored(f.team, 3, f, true);
     else this.bump(f, h);
@@ -593,13 +681,17 @@ export class HoopsRules {
       const a = i / 6 * Math.PI * 2 + 0.4;
       paint.splat(_v.set(h.base.x + Math.cos(a) * h.r * 0.62, h.base.y + 0.05, h.base.z + Math.sin(a) * h.r * 0.62), h.r * 0.34, def, { phase: 1.3 + i, wobble: 0.2 });
     }
-    h.lockT = 3.5;
+    h.lockT = LOCK_T;
     if (h.open) this.setOpen(h, false);
+    // counter-attack: the scorers' own hoop drops its shield for a while
+    const own = this.hoops[team];
+    own.lockT = 0; own.counterUntil = this.time + COUNTER_T;
+    if (!own.open) this.setOpen(own, true);
     this.release(this.ball.carrier);
     this.ball.carrier = null;
     this.b.net?.emit?.({ e: 'md', k: 'sc', t: team, n: pts, f: f ? f.netId : -1, d: dunk ? 1 : 0, a: this.score[1], b: this.score[2] });
     this.fxScore(team, pts, f, dunk);
-    this.resetBall(def); // the team that conceded gets the tip on its side
+    this.resetBall(def, def); // the team that conceded gets the ball back
     if (this.score[team] >= this.target) { this.finished = true; this.winner = team; this.byTarget = true; }
     else if (this.ot) { this.finished = true; this.winner = team; }
   }
@@ -647,14 +739,15 @@ export class HoopsRules {
     }
     this.dots.count = n;
     this.dots.instanceMatrix.needsUpdate = true;
-    this.dots.material.color.copy(this.b.colors[p.team]).multiplyScalar(1.6);
+    if (this.assistK > 0.5) this.dots.material.color.copy(GOLD).multiplyScalar(1.8); // lined up: this one goes in
+    else this.dots.material.color.copy(this.b.colors[p.team]).multiplyScalar(1.6);
   }
 
   checkDunkLocal(f) {
     if (f.onGround || f.climbing || this.time < this.dunkReqT) return;
     const h = this.hoops[3 - f.team];
     const dx = f.pos.x - h.rim.x, dz = f.pos.z - h.rim.z;
-    if (dx * dx + dz * dz > 1.5 * 1.5 || f.pos.y + DUNK_REACH < h.rim.y || f.pos.y > h.rim.y + 0.4) return;
+    if (dx * dx + dz * dz > DUNK_R * DUNK_R || f.pos.y + DUNK_REACH < h.rim.y || f.pos.y > h.rim.y + 0.4) return;
     this.dunkReqT = this.time + 0.6;
     if (h.open) this.b.net.action({ m: 'md', k: 'dunk', h: h.team, p: v3a(f.pos) }, f);
     else { this.applyBump(f, h); this.fxBlock(h); }
@@ -741,12 +834,12 @@ export class HoopsRules {
         this.render.copy(ball.pos);
         this.fxTip();
         break;
-      case 'rst': ball.st = ST.reset; ball.carrier = null; ball.resetT = RESET_T; break;
+      case 'rst': ball.st = ST.reset; ball.carrier = null; ball.resetT = RESET_T; this.inbound = e.t || 0; break;
       case 'sc':
         this.stats.scores++; if (e.d) this.stats.dunks++;
         if (e.a != null) { this.score[1] = e.a; this.score[2] = e.b; }
         if (ball.carrier === me) me.canFight = true;
-        ball.st = ST.reset; ball.carrier = null; this.pred = null;
+        ball.st = ST.reset; ball.carrier = null; this.pred = null; this.inbound = 3 - e.t;
         this.fxScore(e.t, e.n, f, !!e.d);
         break;
       case 'open': case 'close': { const h = this.hoops[e.h]; if (h) { h.open = e.k === 'open'; if (h.open) this.stats.opens++; this.fxOpen(h, h.open); } break; }
@@ -768,7 +861,7 @@ export class HoopsRules {
       if (ball.st !== ST.held || ball.carrier !== f || !Array.isArray(a.p) || !Array.isArray(a.v)) return;
       const p = V(a.p), v = V(a.v);
       if (![...a.p, ...a.v].every(Number.isFinite) || p.distanceTo(f.pos) > 4) p.copy(this.carryPos(f, _v));
-      if (v.length() > 24) v.setLength(24);
+      if (v.length() > 26) v.setLength(26);
       this.doThrow(f, p, v);
     } else if (a.k === 'dunk') {
       if (ball.st !== ST.held || ball.carrier !== f || !Array.isArray(a.p)) return;
@@ -776,7 +869,7 @@ export class HoopsRules {
       const p = V(a.p);
       if (!h.open || !p.toArray().every(Number.isFinite)) return;
       const dx = p.x - h.rim.x, dz = p.z - h.rim.z;
-      if (dx * dx + dz * dz < 2.0 * 2.0 && p.y + DUNK_REACH >= h.rim.y - 0.3 && p.distanceTo(f.pos) < 3.5) this.scored(f.team, 3, f, true);
+      if (dx * dx + dz * dz < (DUNK_R + 0.5) ** 2 && p.y + DUNK_REACH >= h.rim.y - 0.3 && p.distanceTo(f.pos) < 3.5) this.scored(f.team, 3, f, true);
     }
   }
 
@@ -879,25 +972,40 @@ export class HoopsRules {
     // markers: the ball (unless I carry it), the hoop to attack / defend
     const bp = _v.copy(this.render).setY(this.render.y + 0.7);
     const bcol = carrierTeam ? css[carrierTeam] : '#ffd21a';
-    const blabel = ball.st === ST.held && ball.carrier ? (ball.carrier.team === my ? ball.carrier.name : `${ball.carrier.name}!`) : ball.st === ST.reset ? 'TIP-OFF' : `BALL ${Math.round(this.render.distanceTo(me.pos))}m`;
+    const blabel = ball.st === ST.held && ball.carrier ? (ball.carrier.team === my ? ball.carrier.name : `${ball.carrier.name}!`) : ball.st === ST.reset ? (this.inbound ? 'INBOUND' : 'TIP-OFF') : `BALL ${Math.round(this.render.distanceTo(me.pos))}m`;
     this.hud.marker(0, bp, cam, { color: bcol, label: blabel, show: playing && !mine, edgeOnly: this.render.distanceToSquared(me.pos) < 49 });
     const attack = carrierTeam === my;
+    const hoopD = Math.round(Math.hypot(enemyHoop.rim.x - me.pos.x, enemyHoop.rim.z - me.pos.z));
+    const lined = mine && b.state === 'play' ? this.shotAssist(me, this.carryPos(me, _q)) : 0;
     this.hud.marker(1, _w.copy(enemyHoop.rim).setY(enemyHoop.rim.y + 1.2), cam, {
-      color: enemyHoop.open ? css[my] : css[3 - my], hoop: true, label: enemyHoop.open ? (mine ? 'DUNK / SHOOT!' : 'HOOP OPEN') : 'SHIELDED', show: playing && attack,
+      color: enemyHoop.open ? css[my] : css[3 - my], hoop: true,
+      label: enemyHoop.open ? (mine ? `HOOP ${hoopD}m` : 'HOOP OPEN') : (mine ? `PAINT THE PAD · ${hoopD}m` : 'SHIELDED'), show: playing && attack,
     });
     this.hud.marker(2, _d.copy(myHoop.rim).setY(myHoop.rim.y + 1.2), cam, {
       color: css[my], hoop: true, label: myHoop.open ? 'DEFEND! OPEN' : 'DEFEND', show: playing && carrierTeam && carrierTeam !== my,
     });
-    this.hud.power(mine && this.charge > 0 ? this.charge : null, this.charge >= 1 ? 'MAX!' : 'THROW');
+    this.hud.power(mine && this.charge > 0 ? this.charge : null, lined > 0.5 ? 'SHOOT!' : this.charge >= 1 ? 'MAX!' : 'THROW', lined > 0.5);
+    this.hud.shoot(mine && b.state === 'play' && !b.autoplay && !(this.charge > 0) ? (lined > 0.5 ? 'SHOOT!' : enemyHoop.open && hoopD <= ASSIST_MAX ? 'FACE THE HOOP' : null) : null, lined > 0.5);
+    // ground arrow toward the enemy hoop while I carry the ball
+    const g = this.guide;
+    g.visible = mine && playing && hoopD > 4;
+    if (g.visible) {
+      const ang = Math.atan2(enemyHoop.rim.x - me.pos.x, enemyHoop.rim.z - me.pos.z);
+      g.position.set(me.pos.x + Math.sin(ang) * 1.7, me.pos.y + 0.07, me.pos.z + Math.cos(ang) * 1.7);
+      g.rotation.y = ang + Math.PI;
+      g.material.color.copy(enemyHoop.open ? b.colors[my] : GOLD).multiplyScalar(1.4);
+      g.material.opacity = 0.55 + Math.sin(this.time * 7) * 0.25;
+    }
     if (b.state !== 'play') { this.hud.status(null); return; }
     let msg = null, col = null, alert = false;
-    if (ball.st === ST.reset) msg = `TIP-OFF IN <b>${Math.max(1, Math.ceil(ball.resetT))}</b>…`;
+    if (ball.st === ST.reset) msg = this.inbound ? `${this.inbound === my ? 'YOUR' : 'THEIR'} BALL IN <b>${Math.max(1, Math.ceil(ball.resetT))}</b>…` : `TIP-OFF IN <b>${Math.max(1, Math.ceil(ball.resetT))}</b>…`;
     else if (mine) {
       const left = HOLD_MAX - ball.holdT;
       if (left < 5) { msg = `SHOT CLOCK <b>${Math.max(0, Math.ceil(left))}</b> — throw it!`; alert = true; }
-      else msg = enemyHoop.open ? '<b>You have the ball!</b> Jump at the rim to DUNK (3) or hold FIRE to shoot (2)' : '<b>You have the ball!</b> Enemy hoop is shielded — pass (FIRE) while your team paints the pad';
+      else if (lined > 0.5) msg = '<b>SHOOT!</b> Release FIRE — it\'s lined up for 2 · or jump at the rim to DUNK for 3';
+      else msg = enemyHoop.open ? '<b>Hoop OPEN!</b> Face it within 16 m to line up a shot (2) · jump at the rim to DUNK (3)' : '<b>You have the ball!</b> Walk onto the enemy pad — the ball drips your ink — or pass (FIRE)';
       col = css[my];
-    } else if (carrierTeam === my) { msg = enemyHoop.open ? `<b>${ball.carrier.name}</b> has the ball — the hoop is OPEN, get open!` : `<b>${ball.carrier.name}</b> has the ball — paint the enemy pad to open the hoop!`; col = css[my]; }
+    } else if (carrierTeam === my) { msg = enemyHoop.open ? `<b>${ball.carrier.name}</b> has the ball — the hoop is OPEN, get open!` : `<b>${ball.carrier.name}</b> has the ball — paint a fifth of the enemy pad to open the hoop!`; col = css[my]; }
     else if (carrierTeam) { msg = `<b>${ball.carrier.name}</b> has the ball — splat them!`; col = css[carrierTeam]; alert = myHoop.open; }
     else msg = '<b>LOOSE BALL!</b> Grab the Glowball!';
     this.hud.status(msg, col, alert);
@@ -966,6 +1074,7 @@ export class HoopsRules {
     const who = f ? `<span style="color:${c}">${f.name}</span> +${pts}` : `+${pts}`;
     b.hud.showBanner(`<span style="color:${c}">${dunk ? 'DUNK!' : 'SCORE!'}</span>`, who, 'mbig', 2.4);
     b.hud.feedMsg(`<b style="color:${c}">${f ? f.name : 'Team'}</b> <span class="fx">${dunk ? 'DUNKED for 3' : 'scored 2'}</span>`);
+    if (!this.ot) b.hud.feedMsg(team === b.player.team ? '<span class="fx">Your hoop is open — stop the counter-attack!</span>' : '<span class="fx">Counter-attack! Their hoop is open — score back!</span>');
     this.hud.pop(team);
     if (b.player.pos.distanceTo(p) < 14) b.rig?.shake(dunk ? 0.6 : 0.3, 0.35);
   }
@@ -982,15 +1091,15 @@ export class HoopsRules {
     const enemyHoop = this.hoops[3 - team], myHoop = this.hoops[team];
     if (ball.st === ST.held && ball.carrier === f) { bot.hoopRole = null; return this.carrierPlan(bot, enemyHoop); }
     const c = ball.st === ST.held ? ball.carrier : null;
-    const target = c ? c.pos : ball.st === ST.reset ? this.tips[this.tipSide] : this.ballWorld(_w);
-    const threat = myHoop.open || myHoop.prog > 0.2;
+    const target = c ? c.pos : ball.st === ST.reset ? (this.inbound ? this.hover : this.tips[this.tipSide]) : this.ballWorld(_w);
+    const threat = myHoop.open || myHoop.prog > HOOP_OPEN * 0.6;
     const r = this.rank(f, target), d = f.pos.distanceTo(target);
     // the role this bot would take right now: the closest go for the ball / carrier,
     // one guards a threatened pad, everyone else paints the enemy pad open
     let want;
     if (c && c.team === team) want = enemyHoop.open ? 'escort' : 'attack';
     else if (c) want = r < 2 || (myHoop.open && r < 3) ? 'chase' : threat && r >= 2 ? 'defend' : 'attack';
-    else want = r === 0 || (r === 1 && d < 12) ? 'ball' : threat && r === 3 ? 'defend' : 'attack';
+    else want = r === 0 || (r === 1 && d < 20) ? 'ball' : threat && r === 3 ? 'defend' : 'attack';
     // roles stick for a while so deaths (which reshuffle the ranks) don't flip everyone around
     const valid = (role) => (role === 'chase' ? !!c && c.team !== team : role === 'ball' ? !c : role === 'escort' ? !!c && c.team === team : !!role);
     let role = bot.hoopRole;
@@ -1025,7 +1134,7 @@ export class HoopsRules {
   // paint a hoop pad: theirs to open it (attack), ours to wipe their ink off it (defend)
   padPlan(bot, h, attack) {
     const f = bot.f, team = f.team, foe = 3 - team;
-    if (attack ? h.sampler.of(team) > 0.8 : h.sampler.of(foe) < 0.08) return null;
+    if (attack ? h.sampler.of(team) > 0.6 : h.sampler.of(foe) < 0.05) return null;
     const pts = h.sampler.points;
     if (!pts.length) return null;
     const wanted = (pt) => { const o = h.sampler.ownerOf(pt); return attack ? o !== team : o === foe; };
@@ -1043,47 +1152,70 @@ export class HoopsRules {
   }
 
   carrierPlan(bot, h) {
-    const f = bot.f, ball = this.ball, team = f.team;
-    const dx = h.rim.x - f.pos.x, dz = h.rim.z - f.pos.z;
-    const d = Math.hypot(dx, dz);
+    const f = bot.f, ball = this.ball, team = f.team, fighters = this.b.world.fighters;
+    const d = Math.hypot(h.rim.x - f.pos.x, h.rim.z - f.pos.z);
     const front = new THREE.Vector3(h.base.x, h.base.y, h.base.z + h.dir * 0.9);
     const sk = bot.sk || { aimErr: 0.085 };
     const lvl = this.b.world.level;
     const o = this.carryPos(f, new THREE.Vector3());
     let enemyNear = false;
-    for (const e of this.b.world.fighters) if (e.alive && e.team !== team && e.pos.distanceToSquared(f.pos) < 25) enemyNear = true;
+    for (const e of fighters) if (e.alive && e.team !== team && e.pos.distanceToSquared(f.pos) < 25) enemyNear = true;
+    const late = ball.holdT > HOLD_MAX - 3;
+    // pass ahead: a teammate well ahead (closer to the hoop) with nobody on them gets the ball
+    if (!(h.open && d < ASSIST_MAX) && ball.holdT > 1.2 && chance(0.15)) {
+      let best = null, bd = d - 7;
+      for (const m of fighters) {
+        if (m === f || !m.alive || m.team !== team || m.form === 'goo' && m.submerged) continue;
+        const md = m.pos.distanceTo(f.pos), mh = Math.hypot(h.rim.x - m.pos.x, h.rim.z - m.pos.z);
+        if (md < 4 || md > 20 || mh > bd) continue;
+        let marked = false;
+        for (const e of fighters) if (e.alive && e.team !== team && e.pos.distanceToSquared(m.pos) < 16) marked = true;
+        if (marked || !lvl.visible(o, _v.set(m.pos.x, m.pos.y + 1.2, m.pos.z))) continue;
+        bd = mh; best = m;
+      }
+      if (best) { this.botPass(f, best, o); return { key: 'carry', carry: true, goal: null }; }
+    }
     if (h.open) {
-      const clear = lvl.visible(o, h.rim);
-      if (d > 3.4 && d < 10 && clear && (ball.holdT > 1.2 || enemyNear) && chance(enemyNear ? 0.5 : 0.22)) {
+      // shoot from range with a clear look at the rim (keener close in, under pressure or late)
+      if (d > 2.6 && d < ASSIST_MAX && (ball.holdT > 0.5 || enemyNear) && lvl.visible(o, h.rim) && chance(enemyNear || late ? 0.8 : d < 9 ? 0.55 : 0.35)) {
         this.botShoot(f, h, o, sk);
         return { key: 'carry', carry: true, goal: null };
       }
       return { key: 'carry', carry: true, goal: front, dunk: true };
     }
-    // shielded: wait outside the pad and pass when pressured or stuck
-    const side = (f.netId % 2 ? 1 : -1) * 3;
-    const stage = new THREE.Vector3(h.base.x + side, h.base.y, h.base.z + h.dir * (h.r + 4));
-    const mates = this.b.world.fighters.filter((m) => m !== f && m.alive && m.team === team);
-    const late = ball.holdT > HOLD_MAX - 3;
-    if ((enemyNear && ball.holdT > 0.8) || (ball.holdT > 4 && chance(0.3)) || late) {
+    // shielded: pass when pressured (or the shot clock runs low) ...
+    if ((enemyNear && ball.holdT > 0.8 && chance(0.45)) || late) {
       let best = null, bs = -Infinity;
-      for (const m of mates) {
+      for (const m of fighters) {
+        if (m === f || !m.alive || m.team !== team) continue;
         const md = m.pos.distanceTo(f.pos);
         if (md < 3 || md > 22) continue;
         if (!lvl.visible(o, _v.set(m.pos.x, m.pos.y + 1.2, m.pos.z))) continue;
-        const toHoop = m.pos.distanceTo(h.rim);
-        let s = -toHoop * 0.4 - Math.abs(md - 10) * 0.2;
-        for (const e of this.b.world.fighters) if (e.alive && e.team !== team && e.pos.distanceToSquared(m.pos) < 16) s -= 4;
+        let s = -m.pos.distanceTo(h.rim) * 0.4 - Math.abs(md - 10) * 0.2;
+        for (const e of fighters) if (e.alive && e.team !== team && e.pos.distanceToSquared(m.pos) < 16) s -= 4;
         if (s > bs) { bs = s; best = m; }
       }
       if (best) { this.botPass(f, best, o); return { key: 'carry', carry: true, goal: null }; }
-      if (late) { // lob it toward the enemy pad rather than lose it
-        const T = 1.1;
-        this.throwBall(f, o, ballisticVel(o, _v.copy(h.base).setY(h.base.y + 0.5).addScaledVector(_d.set(0, 0, h.dir), h.r + 2), T, BALL_G, new THREE.Vector3()));
+      if (late) { // lob it onto the enemy pad rather than lose it
+        this.throwBall(f, o, ballisticVel(o, _v.copy(h.base).setY(h.base.y + 0.5).addScaledVector(_d.set(0, 0, h.dir), h.r * 0.6), 1.1, BALL_G, new THREE.Vector3()));
         return { key: 'carry', carry: true, goal: null };
       }
     }
-    return { key: 'carry', carry: true, goal: stage };
+    // ... otherwise walk over the unpainted part of the enemy pad: the ball drips our ink on it
+    let goal = bot.padGoal && bot.padGoalT > this.time && h.sampler.ownerOf(bot.padGoal) !== team ? bot.padGoal : null;
+    if (!goal) {
+      const pts = h.sampler.points;
+      let bd = Infinity;
+      for (let i = 0; i < 14 && pts.length; i++) {
+        const pt = pick(pts);
+        if (h.sampler.ownerOf(pt) === team) continue;
+        const dd = pt.p.distanceToSquared(f.pos) + (pt.p.distanceToSquared(h.base) < 1.5 ? 20 : 0); // not right under the rim
+        if (dd < bd) { bd = dd; goal = pt; }
+      }
+      bot.padGoal = goal; bot.padGoalT = this.time + 2.5;
+    }
+    // (walk, don't swim, once on the pad, so the ball keeps dripping)
+    return { key: 'carry', carry: true, goal: goal ? goal.p : h.base, walk: f.pos.distanceToSquared(h.base) < (h.r + 1.5) ** 2 };
   }
 
   botShoot(f, h, o, sk) {
@@ -1124,6 +1256,7 @@ export class HoopsRules {
 
   dispose() {
     for (const f of this.b.world.fighters) { f.canFight = true; this.armor(f, false); }
+    this.carrySpeed(true);
     this.hud.dispose();
     this.group.parent?.remove(this.group);
     const mats = new Set();

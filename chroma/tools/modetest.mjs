@@ -1,7 +1,11 @@
 // Battle-mode test: runs short CPU matches (your Chromeleon on autoplay) in
 // Zone Clash and Hue Hoops on several stages and checks that the mode really
 // plays out: zones get captured and counts drop; the ball gets grabbed, thrown
-// and scored; every match ends with a result and the page throws no errors.
+// and scored often enough (Hue Hoops scoring should be frequent); every match
+// ends with a result and the page throws no errors. Hue Hoops also gets a
+// scripted check of the shot assist: the real controls throw from 9 m while
+// facing an open hoop slightly off-centre, the HUD says SHOOT! and it scores,
+// while a throw facing well away does not.
 //   node chroma/tools/modetest.mjs
 //   node chroma/tools/modetest.mjs --modes hoops --stages mesa --time 60 --retries 0
 // Headless software rendering is slow, so it uses &sim (several simulation
@@ -25,7 +29,7 @@ const modes = arg('modes', 'zones,hoops').split(',');
 // two stages per mode by default (override with --stages a,b)
 const STAGES = { zones: ['terminal', 'mesa'], hoops: ['terminal', 'skyline'] };
 const stagesFor = (mode) => (arg('stages', null) ? arg('stages').split(',') : STAGES[mode] || ['terminal']);
-const TIME = +arg('time', '0'); // 0 = per-mode default (zones 90 s, hoops 120 s)
+const TIME = +arg('time', '0'); // 0 = per-mode default (zones 90 s, hoops a full 180 s, to judge how often it scores)
 const sim = +arg('sim', '6');
 const skill = arg('skill', 'normal');
 const RETRIES = +arg('retries', '1');
@@ -43,8 +47,10 @@ const probe = () => {
   return o;
 };
 
+if (modes.includes('hoops') && !process.argv.includes('--no-assist')) await shotAssist();
+
 for (const mode of modes) {
-  const time = TIME || (mode === 'hoops' ? 120 : 90);
+  const time = TIME || (mode === 'hoops' ? 180 : 90);
   for (const stage of stagesFor(mode)) {
     // bot matches are random: if the mode never got going (no capture / no score),
     // play the stage once more; page errors and result checks are never retried
@@ -98,11 +104,61 @@ async function playMatch(mode, stage, time, attempt) {
     add('ball grabbed', st.grabs >= 1, `grabs=${st.grabs}`);
     add('ball thrown', st.throws >= 1, `throws=${st.throws}`);
     add('a team scored', st.scores >= 1 && maxScore > 0, `scores=${st.scores} dunks=${st.dunks} best=${maxScore}`, true);
+    const total = (res.result?.a || 0) + (res.result?.b || 0), need = Math.max(4, Math.round(10 * time / 180));
+    add('scoring is frequent', total >= need, `${res.result?.a}-${res.result?.b} = ${total} points in a ${time}s match (need ${need}); scores=${st.scores} inbounds=${st.inbounds} opens=${st.opens}`, true);
   }
   add(`match ended with a ${mode} result`, res.result?.mode === mode && (res.result.winner === 1 || res.result.winner === 2), JSON.stringify(res));
   add(`results screen shows the ${mode === 'zones' ? 'counts' : 'score'}`, !!res.pct && /\d/.test(res.pct), String(res.pct));
   add('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   return { checks };
 }
+// Hue Hoops shot assist with the real controls (bots off, enemy hoop held open)
+async function shotAssist() {
+  console.log('-- hoops shot assist (skyline)');
+  const page = await browser.newPage({ viewport: { width: 800, height: 450 } });
+  const errors = [];
+  page.on('pageerror', (e) => { errors.push(e.message); console.log('  [pageerror]', e.message); });
+  await page.goto(`${base}?quick&skipintro&qa&fast&nonews&mode=hoops&stage=skyline&time=600`);
+  await page.waitForFunction(() => window.__chroma?.mode?.state === 'play', null, { timeout: 240000 });
+  // stand 9 m in front of the enemy hoop with the ball, facing it `off` radians off-centre
+  const setup = (off) => page.evaluate((off) => {
+    const app = window.__chroma, m = app.mode, r = m.rules, p = m.player, h = r.hoops[3 - p.team];
+    m.bots.length = 0;
+    for (const f of m.world.fighters) { f.intent.fire = false; f.intent.mx = f.intent.mz = 0; f.invuln = 99; }
+    h.lockT = 0; h.counterUntil = r.time + 999; if (!h.open) r.setOpen(h, true);
+    const P = p.pos.clone().set(h.rim.x + 0.7, 0, h.rim.z + h.dir * 9);
+    P.y = m.world.level.heightAt(P.x, P.z).y;
+    const yaw = Math.atan2(h.rim.x - P.x, h.rim.z - P.z) + off;
+    p.place(P, yaw); m.rig.snap(p, yaw); m.rig.pitch = 0.05;
+    if (r.ball.carrier !== p) { if (r.ball.carrier) r.release(r.ball.carrier); r.ball.st = 1; r.give(p); }
+    r.ball.holdT = 0;
+    app.input.locked = true;
+    return { scores: r.stats.scores, me: r.score[p.team] };
+  }, off);
+  const throwIt = async () => { await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up(); };
+  await page.mouse.move(400, 225); // (before the mouse counts as captured: a move afterwards would turn the camera)
+  const s0 = await setup(0.12);
+  await page.waitForTimeout(600);
+  const prompt = await page.waitForFunction(() => document.querySelector('.mh-shoot.on.hot')?.textContent === 'SHOOT!', null, { timeout: 30000 }).then(() => true).catch(() => false);
+  check('shot assist: SHOOT! prompt when lined up', prompt);
+  await page.mouse.down();
+  await page.waitForTimeout(500);
+  const gold = await page.evaluate(() => window.__chroma.mode.rules.assistK);
+  await page.screenshot({ path: join(qa, 'hoops_shoot.png') });
+  await page.mouse.up();
+  const scored = await page.waitForFunction((n) => window.__chroma.mode.rules.stats.scores > n, s0.scores, { timeout: 60000 }).then(() => true).catch(() => false);
+  check('shot assist: a slightly-off throw from 9 m scores', scored && gold > 0.5, `assist=${(+gold).toFixed(2)}`);
+  // facing well away: no bending, no score
+  await page.waitForTimeout(1500);
+  const s1 = await setup(1.1);
+  await page.waitForTimeout(600);
+  await throwIt();
+  await page.waitForTimeout(4000);
+  const s2 = await page.evaluate(() => ({ scores: window.__chroma.mode.rules.stats.scores, k: window.__chroma.mode.rules.assistK }));
+  check('shot assist: a throw facing away does not bend in', s2.scores === s1.scores && s2.k === 0, JSON.stringify(s2));
+  check('shot assist: no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await page.close();
+}
+
 console.log(`${pass} passed, ${fail} failed`);
 await browser.close(); server.close(); process.exit(fail ? 1 : 0);

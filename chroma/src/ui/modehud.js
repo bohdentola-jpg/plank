@@ -60,6 +60,11 @@ const CSS = `
 .mh-power svg { position: absolute; left: -46px; top: -46px; overflow: visible; }
 .mh-power .bg { stroke: rgba(0,0,0,.45); } .mh-power .fg { stroke: var(--team); filter: drop-shadow(0 0 4px var(--team)); }
 .mh-power .tx { position: absolute; left: 0; top: 48px; transform: translateX(-50%); font-size: 14px; white-space: nowrap; -webkit-text-stroke: 3.5px var(--ink); paint-order: stroke fill; color: #fff; }
+.mh-power.hot .fg { stroke: #ffd21a; filter: drop-shadow(0 0 6px #ffd21a); } .mh-power.hot .tx { color: #ffd21a; }
+.mh-shoot { left: 50%; top: calc(50% + 62px); transform: translateX(-50%); font-size: 20px; white-space: nowrap; color: rgba(255,255,255,.85); -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; opacity: 0; transition: opacity .12s; letter-spacing: 1px; }
+.mh-shoot.on { opacity: 1; } .mh-shoot.hot { color: #ffd21a; font-size: 30px; animation: mhshoot .35s ease-in-out infinite alternate; }
+@keyframes mhshoot { to { transform: translateX(-50%) scale(1.12); } }
+#hud:not(.play) .mh-shoot, #hud.mapon .mh-shoot { opacity: 0 !important; }
 .hud-team .ico.ball::before { content: ''; position: absolute; right: -5px; top: -5px; width: 15px; height: 15px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, #ffd21a 65%); box-shadow: 0 0 0 2px var(--ink), 0 0 8px 2px #ffd21a; }
 .hud-banner.mbig .b-main { font-size: 112px; }
 .hud-banner.mmid .b-main { font-size: 70px; }
@@ -108,6 +113,7 @@ export class ModeHUD {
     this.sides = { 1: this.$('.mh-side.a'), 2: this.$('.mh-side.b') };
     this.statusEl = el('mh-status');
     this.marks = [];
+    this.shootEl = kind === 'hoops' ? el('mh-shoot') : null;
     this.powerEl = el('mh-power', `<svg width="92" height="92" viewBox="-46 -46 92 92"><circle class="bg" r="38" fill="none" stroke-width="6"/><circle class="fg" r="38" fill="none" stroke-width="6" pathLength="100" stroke-dasharray="0 100" transform="rotate(-90)"/></svg><div class="tx"></div>`);
     this.cache = {};
   }
@@ -168,8 +174,18 @@ export class ModeHUD {
     if (html) { this.put('st', e, html); e.style.setProperty('--c', color || 'var(--sun)'); }
   }
 
-  power(p, label = '') {
+  // centre prompt for the carrier ("SHOOT!" when a throw is lined up)
+  shoot(text, hot = false) {
+    const e = this.shootEl;
+    if (!e) return;
+    e.classList.toggle('on', !!text);
+    e.classList.toggle('hot', !!hot);
+    if (text) this.text('shoot', e, text);
+  }
+
+  power(p, label = '', hot = false) {
     this.powerEl.classList.toggle('on', p != null);
+    this.powerEl.classList.toggle('hot', !!hot);
     if (p == null) return;
     this.powerEl.querySelector('.fg').setAttribute('stroke-dasharray', `${clamp(p, 0, 1) * 100} 100`);
     this.text('pw', this.powerEl.querySelector('.tx'), label);
@@ -215,6 +231,6 @@ export class ModeHUD {
   }
 
   dispose() {
-    for (const e of [this.board, this.statusEl, this.powerEl, ...this.marks]) e?.remove();
+    for (const e of [this.board, this.statusEl, this.powerEl, this.shootEl, ...this.marks]) e?.remove();
   }
 }
