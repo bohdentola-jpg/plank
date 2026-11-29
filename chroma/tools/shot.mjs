@@ -32,9 +32,11 @@ const width = parseInt(opt('w', '1280'), 10), height = parseInt(opt('h', '720'),
 const evals = rest.reduce((a, v, i) => (v === '--eval' ? [...a, rest[i + 1]] : a), []);
 const series = opt('series', null);
 const keys = opt('keys', null);
+const seed = opt('seed', null); // --seed N: deterministic Math.random (same splats for before/after shots)
 
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 const page = await browser.newPage({ viewport: { width, height } });
+if (seed != null) await page.addInitScript((s) => { let x = (+s >>> 0) || 1; Math.random = () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; }; }, seed);
 page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) console.log(`[page ${m.type()}]`, m.text().slice(0, 400)); else if (m.text().startsWith('[qa]')) console.log(m.text()); });
 page.on('pageerror', (e) => console.log('[pageerror]', e.message, e.stack?.split('\n').slice(0, 3).join(' | ')));
 await page.goto(`http://127.0.0.1:${port}/chroma/${page0}`);

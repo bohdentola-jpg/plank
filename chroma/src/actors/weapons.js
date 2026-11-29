@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { buildBombModel, OUTLINE_MAT } from './character.js';
 import { rand, clamp, segCapsuleDistSq } from '../util.js';
+import { inkDropMaterial } from '../fx/particles.js';
 
 export const WEAPONS = {
   spritzer: {
@@ -121,8 +122,7 @@ export class Combat {
     }
     this.cursor = 0;
     const geo = new THREE.SphereGeometry(1, 12, 10);
-    const mat = new THREE.MeshPhysicalMaterial({ roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.08 });
-    this.mesh = new THREE.InstancedMesh(geo, mat, this.max);
+    this.mesh = new THREE.InstancedMesh(geo, inkDropMaterial(), this.max);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.setColorAt(0, new THREE.Color());
     this.mesh.frustumCulled = false;
