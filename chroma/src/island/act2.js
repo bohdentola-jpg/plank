@@ -93,7 +93,7 @@ export function buildI4(c) {
   c.enemy('barnacler', [-10, 9, 140], { group: 'gate', yaw: Math.PI / 2 });
   c.enemy('mistral', [6, 11.5, 128], { group: 'gate', radius: 2.5 });
   c.enemy('smudge', [-6, 9, 126], { group: 'gate' }); c.enemy('splotch', [8, 9, 146], { group: 'gate' });
-  c.swatchAt([-12, 10.4, 148]);
+  c.swatchAt([-12, 11.0, 148]);
   c.box([-14, 9, 146], [-10, 10, 150], P.wood);
   c.checkpoint([0, 9, 124], 0);
   c.tip([-14, 122], [14, 150], 'The prism is at the bottom of the fountain. Find the <b>valve</b> that drains it, and splash the guards.');

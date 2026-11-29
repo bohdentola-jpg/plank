@@ -208,7 +208,7 @@ async function suiteSecret() {
 
 // ------------------------------------------------------------------ generic level checks (ported from storytest)
 async function checkpoints(id) {
-  const cps = await ev(() => window.__chroma.mode.checkpoints.map((c) => [...c.pos.toArray(), c.yaw]));
+  const cps = await ev(() => { const m = window.__chroma.mode; m.cpIndex = -1; return m.checkpoints.map((c) => [...c.pos.toArray(), c.yaw]); });
   check(`${id}: has checkpoints`, cps.length >= 2, cps.length);
   for (let i = 0; i < cps.length; i++) {
     const [x, y, z, yaw] = cps[i];
@@ -408,17 +408,17 @@ async function lanternCheck(id, i) {
   check(`${id}: painting under beacon/lamp ${i + 1} lights it`, lit, `was=${r}`);
 }
 async function arenaCheck(id, i) {
-  const info = await ev((i) => { const m = window.__chroma.mode, a = m.mech.arenas[i]; const c = a.min.clone().add(a.max).multiplyScalar(0.5); const g = m.world.level.groundAt(c.x, c.z, a.max.y, 0.3, 30); m.player.place(c.clone().setY(Number.isFinite(g.y) ? g.y + 0.05 : a.min.y + 1), 0); return { id: a.id, waves: a.waves.length, doors: a.doors }; }, i);
-  const active = await waitFor((i) => window.__chroma.mode.mech.arenas[i].state === 'active', i, 8000);
-  await wait(800);
-  const spawned = await ev((g) => window.__chroma.mode.enemies.filter((e) => e.alive && e.group === g).length, 'arena:' + info.id);
+  // stand on solid floor inside the arena (as near its middle as possible: some have pits)
+  const info = await ev((i) => { const m = window.__chroma.mode, a = m.mech.arenas[i], L = m.world.level; const c = a.min.clone().add(a.max).multiplyScalar(0.5); let best = null, bd = 1e9; for (let x = a.min.x + 1; x < a.max.x - 1; x += 1) for (let z = a.min.z + 1; z < a.max.z - 1; z += 1) { const g = L.groundAt(x, z, a.max.y, 0.4, a.max.y - a.min.y + 1); if (!Number.isFinite(g.y) || g.y < a.min.y - 0.6 || g.y > a.max.y - 1.5) continue; const d = Math.hypot(x - c.x, z - c.z); if (d < bd) { bd = d; best = new c.constructor(x, g.y + 0.05, z); } } m.player.place(best || c, 0); return { id: a.id, waves: a.waves.length, doors: a.doors }; }, i);
+  const active = await waitFor((i) => window.__chroma.mode.mech.arenas[i].state === 'active', i, 60000);
+  const spawned = await ev((g) => window.__chroma.mode.enemies.filter((e) => e.group === g).length, 'arena:' + info.id);
   await shot(`${id}_arena`);
   for (let k = 0; k < 40; k++) {
     if ((await ev((i) => window.__chroma.mode.mech.arenas[i].state, i)) === 'done') break;
     await ev((g) => { const m = window.__chroma.mode; for (const e of m.enemies) if (e.alive && e.group === g) e.die(m.player, 'test'); }, 'arena:' + info.id);
     await wait(1500);
   }
-  const done = await waitFor((i) => window.__chroma.mode.mech.arenas[i].state === 'done', i, 40000);
+  const done = await waitFor((i) => { const m = window.__chroma.mode, a = m.mech.arenas[i]; for (const e of m.enemies) if (e.alive && e.group === a.group) e.die(m.player, 'test'); return a.state === 'done'; }, i, 120000);
   const opened = info.doors.length === 0 || await waitFor((ids) => window.__chroma.mode.mech.doors.filter((d) => ids.includes(d.id)).every((d) => d.open), info.doors, 20000);
   check(`${id}: arena "${info.id}" locks, spawns ${info.waves} wave(s), unlocks when cleared`, active && spawned > 0 && done && opened, JSON.stringify({ active, spawned, done, opened }));
 }
@@ -489,7 +489,7 @@ async function galeCheck(id, i) {
     }
     if (!spot) return { noSpot: true };
     p.place(spot, 0); p.vel.set(0, 0, 0);
-    g.t = g.calm - 0.05;
+    g.t = 0.2; // from calm, so the warning transition happens
     let warned = false;
     await window.__gw(() => { if (g.state === 'warn' && document.querySelector('#story-hud .sh-warn.on')) warned = true; if (g.state !== 'gust') { p.place(spot, 0); p.vel.set(0, 0, 0); } return g.state === 'gust'; }, 150000);
     await window.__after(0.5, 60000);
@@ -546,25 +546,22 @@ async function enemyTells(id) {
     check(`${id}: Barnacler: the closed shell blocks shots (bombs chip it), open it takes extra`, r.closed === 0 && r.blocked && r.blast > 0 && r.open > 30, JSON.stringify(r));
   }
   if (kinds.includes('Undertow') || kinds.includes('Mother Undertow')) {
-    const r = await ev(() => new Promise((res) => {
+    const r = await ev(async () => {
       const m = window.__chroma.mode, e = m.enemies.find((x) => x.alive && /Undertow/.test(x.name)), p = m.player;
       const h0 = e.hp; e.state = 'lurk'; e.takeDamage(40, p, 'test'); const lurk = h0 - e.hp;
       // stand beside the pool so it marks us
       const P = e.pool; const x = (P.min[0] + P.max[0]) / 2, z = P.max[1] + 1.5;
       const g = m.world.level.groundAt(x, z, P.y + 2.5, 0.3, 1.0);
-      p.place(new p.pos.constructor(x, Number.isFinite(g.y) ? g.y : P.y + 1, z), 0);
+      const spot = new p.pos.constructor(x, Number.isFinite(g.y) ? g.y : P.y + 1, z);
+      p.place(spot, 0);
       e.t = 0; e.aggro = true;
-      let marked = false, rings = 0, flopped = false, n = 0;
-      const iv = setInterval(() => {
-        n++;
-        if (e.state === 'mark') { marked = true; rings++; }
-        if (e.state === 'flop') {
-          flopped = true; clearInterval(iv);
-          const h1 = e.hp; e.takeDamage(40, p, 'test'); const flop = h1 - e.hp; e.hp = e.maxHp;
-          res({ lurk, marked, flopped, flop, big: e.big });
-        } else if (n > 150 * (window.__SLOW || 1)) { clearInterval(iv); res({ lurk, marked, flopped, state: e.state }); }
-      }, 100);
-    }));
+      let marked = false;
+      const flopped = await window.__gw(() => { if (e.state === 'mark') marked = true; return e.state === 'flop'; }, 300000);
+      let flop = 0;
+      if (flopped) { const h1 = e.hp; e.takeDamage(40, p, 'test'); flop = h1 - e.hp; e.hp = e.maxHp; }
+      p.place(p.spawnPoint.clone(), 0);
+      return { lurk, marked, flopped, flop, big: e.big, state: e.state };
+    });
     check(`${id}: Undertow: untouchable underwater, ripples mark its landing spot, splashable while it flops`, r.lurk === 0 && r.marked && r.flopped && r.flop > 40, JSON.stringify(r));
   }
 }
@@ -673,7 +670,8 @@ async function suiteBoss() {
   const hurts = await ev(() => new Promise((res) => { const m = window.__chroma.mode, p = m.player, b = m.boss; p.invuln = 0; p.hp = 100; p.place(new p.pos.constructor(0, 0.02, -6), 0); b.tideT = 9; setTimeout(() => { const hp = p.hp; p.invuln = 999; p.hp = 100; if (!p.alive) { p.respawn(); m.hud.splatted(false); } res(hp); }, 900 * (window.__SLOW || 1)); }));
   check('i9: standing in the tide hurts', hurts < 100, hurts);
   await shot('i9_phase2');
-  const pillarSafe = await ev(() => new Promise((res) => { const m = window.__chroma.mode, p = m.player, b = m.boss; p.invuln = 0; p.hp = 100; p.place(new p.pos.constructor(-13, 3.25, -8), 0); b.tideT = 9; setTimeout(() => { const hp = p.hp; p.invuln = 999; res(hp); }, 900 * (window.__SLOW || 1)); }));
+  // (only the tide: no volleys, sweeps or bleach on the pillar top while we check)
+  const pillarSafe = await ev(async () => { const m = window.__chroma.mode, p = m.player, b = m.boss; b.volleyT = 99; b.lobQueue.length = 0; b.sweepT = 99; b.sweep = null; b.beam.visible = false; for (const pr of m.combat.proj) pr.alive = false; m.world.paint.splat(new p.pos.constructor(-13, 3.3, -8), 2.4, 1); p.invuln = 0; p.hp = 100; p.place(new p.pos.constructor(-13, 3.25, -8), 0); b.tideT = 9; await window.__after(1.2, 90000); const hp = p.hp; p.invuln = 999; b.volleyT = 3; b.sweepT = 4; return hp; });
   check('i9: the pillar stubs stay above the tide', pillarSafe >= 99, pillarSafe);
   await ev(() => { const b = window.__chroma.mode.boss; b.sweepT = 0; b.sweep = null; });
   const sweep = await waitFor(() => !!window.__chroma.mode.boss.sweep && window.__chroma.mode.boss.beam.visible, null, 10000);

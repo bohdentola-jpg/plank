@@ -195,11 +195,13 @@ export class IslandMechanics extends Mechanics {
       if (inside && g.state === 'gust') {
         const swim = p.form === 'goo' && p.submerged;
         const shelter = !g.radial && this.sheltered(p, g);
-        if (!swim && !shelter && !this.S.flight) {
-          const f = g.force * (p.onGround ? 1 : 0.8);
-          p.vel.x += g.dir[0] * f * dt * 4; p.vel.z += g.dir[1] * f * dt * 4;
-          const sp = Math.hypot(p.vel.x, p.vel.z), cap = g.force * 1.1;
-          if (sp > cap) { p.vel.x *= cap / sp; p.vel.z *= cap / sp; }
+        if (!swim && !shelter && !this.S.flight && !this.ride) {
+          // the wind drags you along (a drift that footing can't cancel; walls still stop you),
+          // and gives you some momentum if you're in the air
+          const drift = g.force * 0.42 * dt;
+          p.pos.x += g.dir[0] * drift; p.pos.z += g.dir[1] * drift;
+          this.S.world.level.collide(p.pos, null, 0.36, 1.45, p.onGround ? 0.5 : 0.3);
+          if (!p.onGround) { p.vel.x += g.dir[0] * g.force * dt * 2; p.vel.z += g.dir[1] * g.force * dt * 2; }
           S.hud.tipOnce?.('gale', 'Gusts push you around! <b>Swim in your ink</b> or shelter behind a wall when the flags whip.', 4);
         }
       }
