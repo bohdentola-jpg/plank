@@ -162,7 +162,28 @@ await step('all modules parse + import', async () => {
   mods.push('net/transport', 'net/room', 'net/netbattle', 'ui/minigame', 'world/tower', 'modes/tower');
   mods.push('world/furniture', 'world/house', 'ui/house', 'modes/house');
   mods.push('modes/modeinfo', 'modes/modekit', 'modes/zones', 'modes/hoops', 'ui/modehud');
+  mods.push('world/seaside', 'world/cove', 'modes/cove', 'actors/rewards', 'island/info', 'island/progress', 'island/dialogue', 'island/build', 'island/mechanics', 'island/enemies', 'island/props', 'island/hub', 'island/act1', 'island/act2', 'island/act3', 'island/levels', 'island/boss', 'modes/island', 'modes/voyage');
   for (const m of mods) await import(`../src/${m}.js`);
+});
+
+await step('island story: data, save migration, level registry', async () => {
+  const I = await import('../src/island/info.js');
+  const P = await import('../src/island/progress.js');
+  const { ISLE_LEVELS } = await import('../src/island/levels.js');
+  if (I.ISLE_ORDER.length < 9) throw new Error('need at least 9 island levels');
+  for (const id of I.ISLE_ORDER) {
+    const inf = I.ISLE[id];
+    if (!ISLE_LEVELS[id] || typeof ISLE_LEVELS[id].build !== 'function') throw new Error('no builder for ' + id);
+    if (inf.cardIds.length !== (inf.boss ? 1 : 3)) throw new Error(`${id}: ${inf.cardIds.length} postcards`);
+  }
+  if (new Set(I.CARD_IDS).size !== I.CARD_IDS.length) throw new Error('duplicate postcard ids');
+  if (!ISLE_LEVELS[I.ISLE_ORDER[I.ISLE_ORDER.length - 1]].boss) throw new Error('the last island level is not the boss');
+  const m = P.migrateIsland({ cleared: ['i1', 'nope', 'i1'], cards: ['i1.c1', 'junk'], shards: -4, up: { armor: 99 }, flags: [1, 2] });
+  if (m.cleared.join() !== 'i1' || m.cards.join() !== 'i1.c1' || m.shards !== 0 || m.up.armor !== 3 || Array.isArray(m.flags)) throw new Error('migration ' + JSON.stringify(m));
+  if (P.migrateIsland(undefined).v !== P.ISLAND_V) throw new Error('missing island save -> default');
+  const prof = { story: { up: { armor: 2 } } };
+  const s = P.ensureIsland(prof);
+  if (s !== prof.island || s.up.armor !== 2 || !s.flags.seeded || P.ensureIsland(prof) !== s) throw new Error('ensureIsland');
 });
 
 console.log(failures ? `\n${failures} failure(s)` : '\nall smoke checks passed');
