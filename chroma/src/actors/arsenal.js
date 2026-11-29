@@ -65,7 +65,7 @@ export const ARSENAL = {
     sub: 'sticky', special: 'barrage', specialCost: 200,
   },
   airbrush: {
-    from: 'spritzer', type: 'shooter', cls: 'Shooter', name: 'Airbrush Ace', price: 6500, level: 14, ach: 'turf_50k',
+    from: 'spritzer', type: 'shooter', cls: 'Shooter', name: 'Airbrush Ace', price: 6500, level: 14, ach: 'turf_20k',
     desc: 'Fires tight three-shot bursts with a pause between them. A full burst splashes. Rhythm is everything.',
     stats: S(0.58, 0.7, 0.55, 0.55, 0.65),
     rate: 0.42, burst: 3, burstGap: 0.055, ink: 0.012, dmg: 35, speed: 38, range: 13, spread: 2, airSpread: 8, splat: 0.7, trail: 0.36, trailEvery: 2, moveMul: 0.7,

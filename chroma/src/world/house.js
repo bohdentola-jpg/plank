@@ -832,7 +832,7 @@ export function buildArmory(scene, kit, { owned = [], ink = '#ff2e88', pick = {}
   const card = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.2), new THREE.MeshStandardMaterial({ map: plaqueTexture('COLLECTION', `${pct.toFixed(1)}% complete`, true), roughness: 0.4, metalness: 0.3 }));
   card.position.copy(TW(TROPHY.u, TROPHY.y - 0.2, 0.035)); card.rotation.y = tf.yaw; wallGroups[3].add(card);
   const trophy = {
-    box: new THREE.Box3(TW(TROPHY.u - 0.8, TROPHY.y - 0.32, 0), TW(TROPHY.u + 0.8, TROPHY.y + 0.42, 0.3)),
+    box: new THREE.Box3(TW(TROPHY.u - 0.8, TROPHY.y - 0.32, 0), TW(TROPHY.u + 0.8, ROOM.h - 0.1, 0.3)),
     center: TW(TROPHY.u, TROPHY.y + 0.1, 0.12), front: TW(TROPHY.u, 0, 1.2),
   };
   { const b = trophy.box; const lo = b.min.clone().min(b.max), hi = b.min.clone().max(b.max); b.min.copy(lo); b.max.copy(hi); }

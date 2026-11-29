@@ -14,7 +14,7 @@ const st = (p) => p.stats || {};
 const pr = (p) => p.prog || {};
 const story = (p) => (p.story && typeof p.story === 'object' ? p.story : {});
 const cleared = (p, id) => (Array.isArray(story(p).cleared) && story(p).cleared.includes(id) ? 1 : 0);
-const furnitureCount = (p) => { const h = p.house || {}; return (h.items?.length || 0) + Object.values(h.owned || {}).reduce((a, b) => a + (+b || 0), 0); };
+const furnitureCount = (p) => Object.values(p.house?.owned || {}).reduce((a, b) => a + (+b || 0), 0); // placed + in storage
 
 // goal + a progress getter; done when progress >= goal
 export const ACHIEVEMENTS = [
@@ -26,9 +26,9 @@ export const ACHIEVEMENTS = [
   { id: 'matches_50', cat: 'Battle', name: 'Regular', desc: 'Play 50 matches.', goal: 50, get: (p) => st(p).matches || 0 },
   { id: 'splats_100', cat: 'Battle', name: 'Splash Artist', desc: 'Splat 100 opponents.', goal: 100, get: (p) => st(p).kills || 0 },
   { id: 'splats_500', cat: 'Battle', name: 'Ink Storm', desc: 'Splat 500 opponents.', goal: 500, get: (p) => st(p).kills || 0 },
-  { id: 'turf_50k', cat: 'Battle', name: 'House Painter', desc: 'Paint 50,000p of turf in total.', goal: 50000, get: (p) => Math.round(st(p).turf || 0) },
-  { id: 'turf_250k', cat: 'Battle', name: 'City Painter', desc: 'Paint 250,000p of turf in total.', goal: 250000, get: (p) => Math.round(st(p).turf || 0) },
-  { id: 'big_turf', cat: 'Battle', name: 'Coverage King', desc: 'Paint 1,400p in a single match.', goal: 1400, get: (p) => pr(p).bestTurf || 0 },
+  { id: 'turf_20k', cat: 'Battle', name: 'House Painter', desc: 'Paint 20,000p of turf in total.', goal: 20000, get: (p) => Math.round(st(p).turf || 0) },
+  { id: 'turf_100k', cat: 'Battle', name: 'City Painter', desc: 'Paint 100,000p of turf in total.', goal: 100000, get: (p) => Math.round(st(p).turf || 0) },
+  { id: 'big_turf', cat: 'Battle', name: 'Coverage King', desc: 'Paint 600p in a single match.', goal: 600, get: (p) => pr(p).bestTurf || 0 },
   { id: 'flawless', cat: 'Battle', name: 'Untouchable', desc: 'Win a match with 3+ splats without being splatted once.', goal: 1, get: (p) => pr(p).flawless || 0 },
   { id: 'specials_100', cat: 'Battle', name: 'Special Delivery', desc: 'Use 100 specials in matches.', goal: 100, get: (p) => st(p).specials || 0 },
   { id: 'hard_win', cat: 'Battle', name: 'Bot Buster', desc: 'Win a CPU match against hard opponents.', goal: 1, get: (p) => pr(p).hardWins || 0 },
@@ -58,7 +58,7 @@ export const ACHIEVEMENTS = [
   { id: 'level_25', cat: 'Misc', name: 'Seasoned', desc: 'Reach level 25.', goal: 25, get: (p) => p.level || 1 },
   { id: 'level_40', cat: 'Misc', name: 'Chroma Elite', desc: 'Reach level 40.', goal: 40, get: (p) => p.level || 1 },
   { id: 'closet_50', cat: 'Misc', name: 'Fashionista', desc: 'Own 50 pieces of gear.', goal: 50, get: (p) => gearOwnedCount(p) },
-  { id: 'nest_20', cat: 'Misc', name: 'Homemaker', desc: 'Own 20 pieces of furniture.', goal: 20, get: (p) => furnitureCount(p) },
+  { id: 'nest_25', cat: 'Misc', name: 'Homemaker', desc: 'Own 25 pieces of furniture.', goal: 25, get: (p) => furnitureCount(p) },
 ];
 export const ACH = Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, a]));
 
@@ -69,14 +69,18 @@ export function achDone(p, id) { const a = ACH[id]; return !!a && a.get(p) >= a.
 const fmt = (n) => Math.round(n).toLocaleString('en-US');
 export const STORY_HINT = { underside: 'Story reward · Beat the Underside', island: 'Story reward · ???' };
 
+// every unmet requirement (the first one names the kind of lock)
 function lockInfo(p, item) {
   if (item.story) return { kind: 'story', text: STORY_HINT[item.story] || 'Story reward' };
-  if (item.level && (p.level || 1) < item.level) return { kind: 'level', text: `Reach level ${item.level}` };
+  const out = [];
+  let kind = null;
+  if (item.level && (p.level || 1) < item.level) { kind = 'level'; out.push(`Reach level ${item.level}`); }
   if (item.ach && !achDone(p, item.ach)) {
     const a = ACH[item.ach];
-    return { kind: 'ach', text: `Achievement: ${a.name} — ${a.desc} (${fmt(achProgress(p, a.id))}/${fmt(a.goal)})`, ach: a.id };
+    kind ||= 'ach';
+    out.push(`Achievement: ${a.name} — ${a.desc} (${fmt(achProgress(p, a.id))}/${fmt(a.goal)})`);
   }
-  return null;
+  return kind ? { kind, text: out.join(' · '), ach: item.ach || null } : null;
 }
 
 // { owned, locked: {kind,text}|null, price, hint }

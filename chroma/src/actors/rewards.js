@@ -38,15 +38,15 @@ export function addStoryReward(profile, which) {
 
 const showing = new Map(); // which -> promise of the open screen
 
-export async function grantStoryReward(app, which) {
+// (a plain function returning a promise, so a call made while the screen is open gets the very same promise)
+export function grantStoryReward(app, which) {
   const R = STORY_REWARDS[which];
-  if (!R || !app?.profile) return false;
+  if (!R || !app?.profile) return Promise.resolve(false);
   if (showing.has(which)) return showing.get(which);
   const p = app.profile;
-  addStoryReward(p, which);
+  try { addStoryReward(p, which); app.save?.(); } catch (e) { return Promise.reject(e); }
   const rec = p.rewards[which];
-  app.save?.();
-  if (rec.seen) return false; // already celebrated once
+  if (rec.seen) return Promise.resolve(false); // already celebrated once
   const pr = showRewardScreen(app, which).then((equip) => {
     rec.seen = true;
     if (equip) {

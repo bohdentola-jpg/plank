@@ -82,9 +82,9 @@ export function openWeaponShop(menus, { onPreview, onEquip, onTry, onClose }) {
       <div class="wd-name">${w.name}</div>
       <div class="wc-desc">${w.desc}</div>
       ${req}
-      <div class="kit"><div><small>SUB</small><b>${SUBS[w.sub].name}</b><span>${SUBS[w.sub].desc}</span></div><div><small>SPECIAL</small><b>${SPECIALS[w.special].name}</b><span>${SPECIALS[w.special].desc}</span></div></div>
+      <div class="wd-actions">${action}${eq || w.story && !s.owned ? '' : '<button class="btn ghost small" data-try>TRY IT</button>'}</div>
       <div class="stats">${bars}</div>
-      <div class="wd-actions">${action}${eq || w.story && !s.owned ? '' : '<button class="btn ghost small" data-try>TRY IT</button>'}</div>`;
+      <div class="kit"><div><small>SUB</small><b>${SUBS[w.sub].name}</b><span>${SUBS[w.sub].desc}</span></div><div><small>SPECIAL</small><b>${SPECIALS[w.special].name}</b><span>${SPECIALS[w.special].desc}</span></div></div>`;
     list.querySelectorAll('[data-id]').forEach((b) => b.onclick = () => { sel = b.dataset.id; menus.sfx('ui_move'); onPreview(sel); render(); });
     det.querySelector('[data-eq]')?.addEventListener('click', () => { p.weapon = sel; app.save(); onEquip(sel); menus.sfx('ui_select'); render(); });
     det.querySelector('[data-try]')?.addEventListener('click', () => { onTry(sel); menus.sfx('ui_select'); menus.flash(`Trying the <b>${w.name}</b> — head to the Practice Yard!`); });

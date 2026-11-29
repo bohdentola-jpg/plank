@@ -5,7 +5,7 @@
 
 const params = new URLSearchParams(typeof location !== 'undefined' ? location.search : '');
 export const NET_PREFIX = 'chromaclash-v3';
-export const GAME_VERSION = 3;
+export const GAME_VERSION = 4; // 4: the 54-weapon arsenal (new weapon ids, projectiles and events)
 
 export async function loadPeerLib() {
   if (params.get('net') === 'local') return LocalPeer;

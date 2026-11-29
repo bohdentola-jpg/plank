@@ -600,12 +600,17 @@ export class Combat {
   // Spectrum Flare: a lobbed prism that bursts into a ring of waves where it lands
   flare(owner, target) {
     if (this.isClientLocal(owner)) { this.net.action({ m: 'flare', p: v3a(target) }, owner); this.world.audio?.sfx('special_go', posOf(owner.pos)); return; }
+    // both steps run from the update loop, so a remote player's own screen gets the 'proj' events too
+    this.pending.push({ t: 0, owner, target: target.clone(), flareBall: true });
+    this.pending.push({ t: 1.08, owner, target: target.clone(), flare: true });
+    this.world.audio?.sfx('special_go', posOf(owner.pos));
+  }
+
+  flareBall(owner, target) {
     const from = owner.pos.clone().setY(owner.pos.y + 2.2);
     const T = 1.0, g = 20;
     const vel = new THREE.Vector3((target.x - from.x) / T, (target.y - from.y + 0.5 * g * T * T) / T, (target.z - from.z) / T);
     this.fire(owner, 'big', from, vel, { dmg: 60, splat: 2.0, grav: 1, size: 0.36, blastR: 2.2, splashDmg: 60 });
-    this.pending.push({ t: T + 0.08, owner, target: target.clone(), flare: true });
-    this.world.audio?.sfx('special_go', posOf(owner.pos));
   }
 
   flareBurst(owner, at) {
@@ -793,7 +798,7 @@ export class Combat {
     for (let i = this.pending.length - 1; i >= 0; i--) {
       const q = this.pending[i];
       q.t -= dt;
-      if (q.t <= 0) { if (q.flare) this.flareBurst(q.owner, q.target); else this.launchBig(q.owner, q.target); this.pending.splice(i, 1); }
+      if (q.t <= 0) { if (q.flare) this.flareBurst(q.owner, q.target); else if (q.flareBall) this.flareBall(q.owner, q.target); else this.launchBig(q.owner, q.target); this.pending.splice(i, 1); }
     }
     let n = 0, nr = 0;
     for (const p of this.proj) {

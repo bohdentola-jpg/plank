@@ -34,7 +34,7 @@ function defaultProfile() {
     coins: 800, level: 1, xp: 0, lastSkill: 'normal', stats: { matches: 0, wins: 0, turf: 0, kills: 0, specials: 0, deaths: 0 },
     settings: { sens: 1, invertY: false, music: 0.6, sfx: 0.85, quality: 'auto' },
     house: defaultHouse(),
-    prog: defaultProg(), ach: [], rewards: {}, armory: {},
+    prog: defaultProg(), rewards: {}, armory: {}, // (no `ach`: an old save without one gets its earned achievements marked silently)
   };
 }
 function loadProfile() {

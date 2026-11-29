@@ -411,7 +411,7 @@ const BUILD = {
     inkTank([0, -0.045, 0.12], 0.18, 0.038);
     A(g, 'lstock', () => new THREE.BoxGeometry(0.05, 0.12, 0.15), s.a != null && s.a !== 0x9fe7ff ? body(s.a) : ACCENT(), { pos: [0, -0.01, bodyZ - bd / 2 - 0.04] });
     if (s.coil) for (let i = 0; i < 5; i++) A(g, 'lcoil', () => rx(new THREE.TorusGeometry(0.034, 0.008, 6, 14)), body(s.a), { pos: [0, 0.04, front + 0.08 + i * (bl - 0.2) / 4], outline: false });
-    if (s.bipod) for (const sx of [1, -1]) A(g, 'lbipod', () => new THREE.CylinderGeometry(0.008, 0.008, 0.18, 6), DARK(), { pos: [sx * 0.04, -0.04, bz + bl * 0.25], rot: [0.5, 0, sx * 0.35] });
+    if (s.bipod) for (const sx of [1, -1]) A(g, 'lbipod', () => new THREE.CylinderGeometry(0.008, 0.008, 0.2, 6), DARK(), { pos: [sx * 0.026, 0.0, bz + bl * 0.3], rot: [1.35, 0, sx * 0.12] });
     muzzle.position.set(0, 0.04, front + bl + 0.01);
   },
 
@@ -566,26 +566,28 @@ const BUILD = {
       muzzle.position.set(0, 0.15, L + 0.02);
     } else if (kind === 'anchor') {
       // Tidebreaker: a salt-worn anchor. Shank = handle, flukes = the head.
-      const iron = C.wm('tbIron', () => new THREE.MeshStandardMaterial({ color: 0x5d7d82, roughness: 0.62, metalness: 0.55 }));
+      const iron = C.wm('tbIron', () => new THREE.MeshStandardMaterial({ color: 0x86a3a0, roughness: 0.7, metalness: 0.45 }));
       const salt = C.wm('tbSalt', () => new THREE.MeshStandardMaterial({ color: 0xd8d0b8, roughness: 0.95 }));
       const sea = glowMat(0x5ff0e0, 2.4);
       A(g, 'tbRing', () => new THREE.TorusGeometry(0.05, 0.014, 8, 20).rotateY(HP), iron, { pos: [0, 0, -0.1] });
-      A(g, 'tbShank' + L, () => rx(new THREE.CylinderGeometry(0.024, 0.03, L, 10)), iron, { pos: [0, 0, L / 2 - 0.05] });
+      A(g, 'tbShank' + L, () => rx(new THREE.CylinderGeometry(0.03, 0.036, L, 10)), iron, { pos: [0, 0, L / 2 - 0.05] });
       A(g, 'tbStock', () => rz(new THREE.CylinderGeometry(0.016, 0.016, 0.26, 8)), C.wm('tbWood', () => new THREE.MeshStandardMaterial({ color: 0x8a6a48, roughness: 0.85 })), { pos: [0, 0, 0.12] });
       // rope wrapped around the shank
       A(g, 'tbRope', () => { const pts = []; for (let i = 0; i <= 80; i++) { const a = (i / 10) * PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * 0.034, Math.sin(a) * 0.034, 0.2 + i * 0.0022)); } return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 120, 0.007, 5, false); }, salt, { outline: false });
       // crown + curved flukes sweeping back toward the handle
       const hz = L - 0.02;
-      A(g, 'tbCrown', () => new THREE.SphereGeometry(0.05, 14, 10), iron, { pos: [0, 0, hz] });
-      A(g, 'tbArms', () => { const pts = []; for (let i = 0; i <= 24; i++) { const a = -1.25 + (i / 24) * 2.5; pts.push(new THREE.Vector3(0, Math.sin(a) * 0.2, -Math.cos(a) * 0.2 + 0.2)); } return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 30, 0.026, 8, false); }, iron, { pos: [0, 0, hz - 0.2] });
+      A(g, 'tbCrown', () => new THREE.SphereGeometry(0.06, 14, 10), iron, { pos: [0, 0, hz] });
+      A(g, 'tbArms', () => { const pts = []; for (let i = 0; i <= 24; i++) { const a = -1.25 + (i / 24) * 2.5; pts.push(new THREE.Vector3(0, Math.sin(a) * 0.2, -Math.cos(a) * 0.2 + 0.2)); } return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 30, 0.034, 8, false); }, iron, { pos: [0, 0, hz - 0.2] });
       for (const sy of [1, -1]) {
         const tip = new THREE.Vector3(0, Math.sin(1.25) * 0.2 * sy, hz - 0.2 - Math.cos(1.25) * 0.2 + 0.2);
-        A(g, 'tbFluke', () => { const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(0.05, -0.02); sh.lineTo(0.0, 0.08); sh.lineTo(-0.05, -0.02); sh.closePath(); const gg = new THREE.ExtrudeGeometry(sh, { depth: 0.018, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 1 }); gg.translate(0, 0, -0.009); gg.rotateY(HP); return gg; }, iron, { pos: [tip.x, tip.y, tip.z], rot: [sy > 0 ? -0.35 : PI + 0.35, 0, 0] });
-        A(g, 'tbGlint', () => new THREE.OctahedronGeometry(0.022, 0), sea, { pos: [tip.x, tip.y + sy * 0.03, tip.z - 0.02], outline: false });
+        A(g, 'tbFluke', () => { const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(0.075, -0.03); sh.lineTo(0.0, 0.115); sh.lineTo(-0.075, -0.03); sh.closePath(); const gg = new THREE.ExtrudeGeometry(sh, { depth: 0.018, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 1 }); gg.translate(0, 0, -0.009); gg.rotateY(HP); return gg; }, iron, { pos: [tip.x, tip.y, tip.z], rot: [sy > 0 ? -0.35 : PI + 0.35, 0, 0] });
+        A(g, 'tbGlint', () => new THREE.OctahedronGeometry(0.028, 0), sea, { pos: [tip.x, tip.y + sy * 0.04, tip.z - 0.02], outline: false });
+        // verdigris patches on the arms
+        A(g, 'tbVerd', () => { const s2 = new THREE.SphereGeometry(0.03, 8, 6); s2.scale(1, 0.5, 1.4); return s2; }, C.wm('tbVerdMat', () => new THREE.MeshStandardMaterial({ color: 0x9fd6c4, roughness: 0.9 })), { pos: [0, Math.sin(0.7) * 0.2 * sy, hz - 0.2 - Math.cos(0.7) * 0.2 + 0.2], outline: false, shadow: false });
       }
       // sea-glass band + compass emblem on the crown
       A(g, 'tbBand', () => rx(new THREE.TorusGeometry(0.034, 0.008, 6, 16)), sea, { pos: [0, 0, hz - 0.08], outline: false });
-      for (const sx of [1, -1]) A(g, 'tbCompass', () => new THREE.CircleGeometry(0.04, 20), C.wm('compassEmblem', () => new THREE.MeshStandardMaterial({ map: emblemTexture('compass'), roughness: 0.4, emissive: 0xffffff, emissiveMap: emblemTexture('compass'), emissiveIntensity: 0.3 })), { pos: [sx * 0.051, 0, hz], rot: [0, sx * HP, 0], outline: false, shadow: false });
+      for (const sx of [1, -1]) A(g, 'tbCompass', () => new THREE.CircleGeometry(0.05, 20), C.wm('compassEmblem', () => new THREE.MeshStandardMaterial({ map: emblemTexture('compass'), roughness: 0.4, emissive: 0xffffff, emissiveMap: emblemTexture('compass'), emissiveIntensity: 0.3 })), { pos: [sx * 0.061, 0, hz], rot: [0, sx * HP, 0], outline: false, shadow: false });
       // barnacles
       for (let i = 0; i < 5; i++) A(g, 'tbBarn', () => new THREE.ConeGeometry(0.012, 0.014, 6), salt, { pos: [Math.cos(i * 2.4) * 0.026, Math.sin(i * 2.4) * 0.026, 0.45 + i * 0.05], rot: [Math.cos(i * 2.4) * 1.2, 0, -Math.sin(i * 2.4) * 1.2], outline: false, shadow: false });
       muzzle.position.set(0, 0.2, hz - 0.08);

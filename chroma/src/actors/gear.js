@@ -103,7 +103,7 @@ export const SHOES = [
   { id: 'flipper_lime', name: 'Splash Flippers', brand: B.gloop, price: 2700, ability: 'swim_speed', style: 'flipper', c1: '#c8ff3a', c2: '#2b2f45' },
   { id: 'rainboot_yellow', name: 'Puddle Boots', brand: B.scale, price: 1200, ability: 'ink_resist', style: 'rainboot', c1: '#ffd23f', c2: '#2b2f45' },
   { id: 'sandal_beach', name: 'Beach Sandals', brand: B.hue, price: 450, ability: 'sub_saver', style: 'sandal', c1: '#ff7b6b', c2: '#f4e9d8' },
-  { id: 'hightop_gold', name: 'Golden High-Tops', brand: B.prism, price: 9000, ability: 'special_charge', style: 'hightop', c1: '#e8c06a', c2: '#1b1530', ach: 'turf_250k' },
+  { id: 'hightop_gold', name: 'Golden High-Tops', brand: B.prism, price: 9000, ability: 'special_charge', style: 'hightop', c1: '#e8c06a', c2: '#1b1530', ach: 'turf_100k' },
   { id: 'kicks_rainbow', name: 'Prism Dashers', brand: B.prism, price: 4500, ability: 'ink_saver', style: 'sneaker', c1: '#f4f1ea', c2: '#8e5cff', ach: 'all_modes' },
   // story rewards (never sold)
   { id: 'guard_boots', name: 'Chroma Guard Boots', brand: 'Chroma Guard', price: 0, ability: 'run_speed', style: 'guardboot', c1: '#5a5f6b', c2: '#e8c06a', story: 'underside' },

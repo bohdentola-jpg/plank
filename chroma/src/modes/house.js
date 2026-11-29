@@ -247,16 +247,16 @@ export class House {
     const p = this.player.pos;
     this.rig.forward(_w);
     _ray.set(this.camera.position, _w);
-    let best = null, bs = Infinity;
+    let best = null, bs = Infinity, bestRayT = null;
     const flat = (a) => Math.hypot(p.x - a.x, p.z - a.z);
     for (const s of this.armory.slots) {
       if (!s.owned) continue;
       const dc = flat(s.center), df = flat(s.front);
-      let score = Infinity;
-      if (_ray.intersectBox(s.box, _v) && dc < 2.6) score = dc * 0.1;
+      let score = Infinity, rayT = null;
+      if (_ray.intersectBox(s.box, _v) && dc < 2.6) { score = dc * 0.1; rayT = _v.distanceTo(this.camera.position); }
       else if (df < 1.15) score = 1 + df;
       if (score < bs) {
-        bs = score;
+        bs = score; bestRayT = rayT;
         const name = s.def.name;
         const more = s.mine.length > 1 ? ` <span class="key">Z</span><span class="key">C</span> ${s.mine.indexOf(s.id) + 1}/${s.mine.length} ${s.def.cls.toLowerCase()}s` : '';
         best = { kind: 'weapon', slot: s, label: (this.held === s.id ? `Put back the <b>${name}</b>` : this.held ? `Swap for the <b>${name}</b>` : `Grab the <b>${name}</b>`) + more };
@@ -267,9 +267,11 @@ export class House {
     if (tr) {
       const dc = flat(tr.center), df = flat(tr.front);
       let score = Infinity;
-      if (_ray.intersectBox(tr.box, _v) && dc < 3.2) score = 0.12 + dc * 0.05;
-      else if (df < 0.9) score = 1.3 + df;
-      if (score < bs) { bs = score; best = { kind: 'collection', label: 'Look at your <b>trophy shelf</b> — the collection' }; }
+      const hit = _ray.intersectBox(tr.box, _v) && dc < 3.2;
+      if (hit) score = 0.12 + dc * 0.05;
+      else if (df < 0.9) score = 1.24 + df;
+      // the shelf sits right over the pegboard: whichever the aim reaches first wins
+      if (score < bs || (hit && bestRayT != null && _v.distanceTo(this.camera.position) < bestRayT)) { bs = Math.min(bs, score); best = { kind: 'collection', label: 'Look at your <b>trophy shelf</b> — the collection' }; }
     }
     {
       const d = flat(DOOR_FRONT);
