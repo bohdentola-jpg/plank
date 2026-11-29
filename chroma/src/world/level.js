@@ -155,7 +155,8 @@ export class Level {
       addPlane(B0.clone().sub(L0).setY(0), B0, back);
       addPlane(L0.clone().sub(L1).setY(0), L0, side0);
       addPlane(L1.clone().sub(L0).setY(0), L1, side1);
-      addPlane(P(0, -1, 0), min, null);
+      const under = s.bottom ? addFace(P(min.x, min.y, min.z), P(max.x, min.y, min.z), P(min.x, min.y, max.z), 'rect', 'bottom') : null; // a ramp used as a bridge
+      addPlane(P(0, -1, 0), min, under);
       s.sideFace = { back, side0, side1, top: slope };
       s.slopeN = sn;
     }
