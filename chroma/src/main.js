@@ -18,6 +18,8 @@ import { defaultHouse, migrateHouse } from './world/furniture.js';
 // --- collection, achievements, story rewards ---
 import { migrateCollection, recordBattle, newAchievements, defaultProg } from './actors/collection.js';
 import { addStoryReward, grantStoryReward, pendingRewards } from './actors/rewards.js';
+// --- the island story (The Pale Tide): modes load on demand ---
+import { defaultIsland, migrateIsland } from './island/progress.js';
 
 let audio = null;
 try { audio = (await import('./audio.js')).audio; } catch (e) { console.warn('audio unavailable', e); }
@@ -35,6 +37,7 @@ function defaultProfile() {
     settings: { sens: 1, invertY: false, music: 0.6, sfx: 0.85, quality: 'auto' },
     house: defaultHouse(),
     prog: defaultProg(), rewards: {}, armory: {}, // (no `ach`: an old save without one gets its earned achievements marked silently)
+    island: defaultIsland(),
   };
 }
 function loadProfile() {
@@ -53,6 +56,7 @@ function loadProfile() {
     migrateCollection(out);
     // saves that already beat the Underside get its reward (celebrated once, on this load)
     if (Array.isArray(out.story?.cleared) && out.story.cleared.includes('l15')) addStoryReward(out, 'underside');
+    out.island = migrateIsland(p.island);
     return out;
   } catch (e) { console.warn('profile load failed', e); return d; }
 }
@@ -247,11 +251,11 @@ class App {
 
   async goPlaza() {
     this.input.unlock();
-    const from = this.mode instanceof Battle ? 'battle' : this.mode instanceof Story ? 'story' : this.mode instanceof Tower ? 'tower' : this.mode instanceof House ? 'house' : 'title';
-    const pl = await this.setMode(() => new Plaza(this, { from }), from === 'story' ? 'Climbing back up to the plaza…' : from === 'house' ? 'Heading out to Prism Plaza…' : 'Heading back to Prism Plaza…');
+    const from = this.mode?.isIsland ? 'island' : this.mode instanceof Battle ? 'battle' : this.mode instanceof Story ? 'story' : this.mode instanceof Tower ? 'tower' : this.mode instanceof House ? 'house' : 'title';
+    const pl = await this.setMode(() => new Plaza(this, { from }), from === 'story' ? 'Climbing back up to the plaza…' : from === 'house' ? 'Heading out to Prism Plaza…' : from === 'island' ? 'Tying up at the old dock…' : 'Heading back to Prism Plaza…');
     if (!pl) return;
     pl.setTitleMode(false);
-    if (!this.newsSeen && this.profile.created && !params.has('nonews')) pl.startNews();
+    if (!this.newsSeen && this.profile.created && !params.has('nonews') && from !== 'island') pl.startNews();
     else pl.toast('Click to look around · <b>E</b> to interact');
   }
 
@@ -282,6 +286,24 @@ class App {
   async goStory(level = 'hub') {
     this.input.unlock();
     return this.setMode(() => new Story(this, { level }), 'Descending into the Underside…');
+  }
+
+  // --- the island story (The Pale Tide): the boat ride across the strait, then Old Prism ---
+  async goIsland(level = 'ihub', opts = {}) {
+    if (this.loadingNow) return null;
+    this.input.unlock();
+    const { IslandStory } = await import('./modes/island.js');
+    if (opts.via === 'boat') {
+      const { Voyage } = await import('./modes/voyage.js');
+      return this.setMode(() => new Voyage(this, { dir: 'out' }), 'Casting off…');
+    }
+    return this.setMode(() => new IslandStory(this, { level, ...opts }), 'Rowing ashore at Old Prism…');
+  }
+  async sailHome() {
+    if (this.loadingNow) return null;
+    this.input.unlock();
+    const { Voyage } = await import('./modes/voyage.js');
+    return this.setMode(() => new Voyage(this, { dir: 'home' }), 'Casting off for Prism City…');
   }
 
   async startBattle(opts) {
@@ -450,6 +472,10 @@ if (params.has('quick')) {
 } else if (params.has('story')) { // --- story mode (The Underside) ---
   app.profile.created = true;
   app.goStory(params.get('story') || 'hub');
+} else if (params.has('island')) { // --- the island story (The Pale Tide) ---
+  app.profile.created = true;
+  const lv = params.get('island') || 'ihub';
+  if (lv === 'boat') app.goIsland('ihub', { via: 'boat' }); else app.goIsland(lv);
 } else {
   app.goTitle();
 }

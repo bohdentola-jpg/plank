@@ -14,6 +14,8 @@ import { randomLook, CLOTH } from '../actors/gear.js';
 import { CameraRig, PlayerControl } from '../actors/player.js';
 import { BOT_NAMES } from '../actors/bot.js';
 import { damp, dampAngle, rand, pick, clamp, COLOR_PAIRS, disposeScene } from '../util.js';
+import { SecretCove } from './cove.js';
+import { COVE } from '../world/cove.js';
 
 const NPC_LINES = [
   'Hold <b>SHIFT</b> to dive into your ink. You swim super fast and refill your tank!',
@@ -236,6 +238,7 @@ export class Plaza {
     if (this.opts.from === 'battle' || this.opts.from === 'tower') sp = PLAZA_SPOTS.tower.clone().add(new THREE.Vector3(0, 0, 3.4));
     else if (this.opts.from === 'story') { sp = PLAZA_SPOTS.manhole.clone().add(new THREE.Vector3(2.4, 0, 0)); yaw = Math.PI / 2; }
     else if (this.opts.from === 'house') { sp = PLAZA_SPOTS.home.clone().add(new THREE.Vector3(-2.6, 0, 0)); yaw = Math.PI; }
+    else if (this.opts.from === 'island') { sp = COVE.arrive.clone(); yaw = Math.PI; }
     else sp = PLAZA_SPOTS.spawn.clone();
     player.place(sp, yaw);
     player.spawnPoint.copy(sp); player.spawnYaw = yaw;
@@ -254,6 +257,7 @@ export class Plaza {
     }
     this.rotation = currentRotation();
     this.spawnCrowd();
+    this.cove = new SecretCove(this);
     // news studio + big screen
     this.studio = new NewsStudio();
     pz.decor.screen.material.map = this.studio.texture;
@@ -364,6 +368,8 @@ export class Plaza {
       if (near(S.gearDoor, 2.8)) return { kind: 'enter', room: 'gear', label: 'Enter <b>Scale &amp; Thread</b>' };
       if (near(S.manhole, 1.9)) return { kind: 'manhole', label: 'Lift the loose <b>manhole cover</b>…' };
       if (near(S.home, 2.4)) return { kind: 'home', label: 'Enter your <b>home</b>' };
+      const boat = this.cove?.nearest(p);
+      if (boat) return boat;
     } else if (this.location === 'weapons') {
       if (near(W.exit, 2)) return { kind: 'exit', label: 'Back outside' };
       if (near(new THREE.Vector3(W.cx, W.counter.y, W.counter.z + 1), 2.6)) return { kind: 'shop', label: 'Talk to <b>Vex</b> — browse weapons' };
@@ -396,6 +402,7 @@ export class Plaza {
       return;
     }
     if (it.kind === 'enter') { this.goRoom(it.room); return; }
+    if (it.kind === 'boat') { this.cove.interact(); return; }
     if (it.kind === 'exit') { this.goRoom(null); return; }
     if (it.kind === 'home') { // Prism Heights: back to your house
       app.input.unlock();
@@ -668,6 +675,7 @@ export class Plaza {
     else p.syncModel(dt, false, 0);
     for (const b of this.bots) b.update(dt);
     for (const n of this.npcs) n.update(dt, p);
+    this.cove?.update(dt);
     this.combat.update(dt);
     this.fx.update(dt);
     this.env.update(dt);
@@ -722,6 +730,7 @@ export class Plaza {
     this.app.tryWeapon = null;
     if (this.newsOn) { this.newsOn = false; removeEventListener('keydown', this.newsSkip); this.newsEl.classList.remove('on'); }
     this.fountainLoop?.stop(); this.crowdLoop?.stop(); this.shopLoop?.stop();
+    this.cove?.dispose();
     this.player.dispose();
     for (const n of this.npcs) n.model.dispose();
     this.combat.dispose();

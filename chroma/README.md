@@ -339,7 +339,54 @@ ending in a boss.
 - Each hub gets its color back as you return its cores. Clearing a boss opens the gate to
   the next sector's hub.
 
-Progress (name, look, gear, coins, level, weapons, house, story, achievements, settings) is
+### Prism Island
+
+Prism Plaza sits on the south shore of an island. Past the practice yard a stone parapet looks
+out over the harbour: piers, moored boats, cranes, a breakwater light, buoys, gulls and a
+ferry crossing far out. The city runs out to a seawall ring on every side, and Lighthouse
+Point carries the island's lighthouse on the rocky headland to the south-west. The Clash
+Tower's Sky Deck looks out over the same island and the open sea.
+
+### Story mode 2: The Pale Tide
+
+Finish The Underside and there may be more to find. Nobody in the game will tell you where.
+
+Across the strait, in the fog, lies **Old Prism**: the first Prism City, abandoned forty years
+ago. Prism City was rebuilt from memory to look just like it. Its color came from the Chroma
+Lantern in **Keeper Wick**'s lighthouse, until the harbourmaster, **Admiral Pallor**, opened the
+sea gates to the **Pale Tide**, a bleaching fog from the deep. He wanted a spotless city. He
+smashed the Lantern's lens into eight prisms and took its heart up the Clash Tower. His Wan
+(bleached creatures; the Drab are what's left when his bleach dries) guard the pieces. Wick
+kept a light on all these years, and when Prism City's sky lit up at the end of The Underside,
+he sent his boat.
+
+The hub is Old Prism's plaza, forty years on: the Clash Tower snapped in half, dead neon, a
+flooded yard, Wick's corner, **Bix**'s Salvage Shack (a hermit crab in a paint can, selling
+the story upgrades for Hue Shards), and the Postcard Album. It runs about 40 minutes on a
+first playthrough: three acts of three levels.
+
+| Act | Levels | Set piece |
+| --- | --- | --- |
+| 1. The Drowned Quarter | Low Tide Landing · Fogbound Alleys · The Rust Docks | the Big Barnacler in the dredger |
+| 2. The Old Heights | The Flooded Arcade · Rooftop Washlines · The Last Broadcast | Mother Undertow in the PRISM NEWS studio |
+| 3. The Pale Tide | Lighthouse Climb · Pallor's Wake | Admiral Pallor (3 phases) |
+
+- **Island mechanics.** *Tides*: a bell rings, then bleach floods the low ground; get above the
+  high-water mark. *Bleach fog* fades you out (ink, then health); paint the floor under a
+  beacon to light it, and its glow burns the fog back. *Gusts*: streamers whip, then the wind
+  shoves you; swim in your ink or shelter behind a windbreak. *Tide locks*: paint a valve wheel
+  and the water (and every barge on it) rises or drains. The Underside's mechanics come back
+  too: rails (laundry lines), crumbling roofs, updrafts, belts, sponges, membranes, arenas,
+  timed switches, a rising flood to outrun.
+- **New Wan**, each with a tell and a counter: *Mistral* (a fog wisp; shots slip through it
+  until it puffs up to blow, so hit it while it inhales), *Barnacler* (a shell turret; it only
+  takes hits while open and glowing, though bombs chip it), *Undertow* (an eel in the pools;
+  ripples mark where it will land, then it flops on dry ground and can be splashed).
+- **Collect** 25 Lost Postcards (old Old Prism, with captions) and Hue Shards.
+- The ending relights the Chroma Lantern, and Wick and Bix hand over the Tidebreaker and the
+  Wayfinder gear. The Wayfinder (the boat) takes you back and forth whenever you like.
+
+Progress (name, look, gear, coins, level, weapons, house, story, island story, achievements, settings) is
 saved in your browser.
 
 ## Under the hood
@@ -386,6 +433,7 @@ node chroma/tools/stagetest.mjs [stage ...] [--no-match] [--time 60] [--audit-on
                                           # and a short bot Turf Rush checking nav to key spots + coverage for both teams;
                                           # the audit lists decor clipping into the level and props you could walk through
 node chroma/tools/weapontest.mjs [sheet wall battle rewards collection net] [--only id,id]  # every weapon: in-hand sheet + clipping, house wall, fires/sub/special in a battle; story rewards; collection; remote players see rewards
+node chroma/tools/islandtest.mjs [secret hub i1..i9 a1 a2 a3 cycle migrate] [--shots]  # story 2 + the way there (ISLE_SLOW=<factor>)
 node chroma/tools/nettest.mjs --mode zones|hoops  # online private match in a new mode
 node chroma/tools/shot.mjs "index.html?quick&skipintro&qa&autoplay&fast&sim=5&mode=hoops&stage=mesa&time=60" hoops.png --wait 40000
 node chroma/tools/overlaptest.mjs [plaza tower house hub hub2 hub3 gear heads] [--shots] [--all] [--quick]  # model overlap audit
@@ -412,6 +460,7 @@ URL flags:
 | `?house` | Straight into your house |
 | `?story[=hub\|hub2\|hub3\|l1..l15]` | Straight into story mode (a hub or a level) |
 | `?tower[=0..5]` | Straight into the Clash Tower (optionally on a floor) |
+| `?island[=ihub\|i1..i9\|boat]` | Straight into story 2 at Old Prism (the hub, a level, or the boat ride over) |
 | `&mode=turf\|zones\|hoops` | Pick the mode for `?quick` (Turf Rush, Zone Clash, Hue Hoops) |
 | `&stage=terminal\|skyline\|fizzwater\|mesa\|frostbite\|pier\|ruins\|gale\|railyard` | Pick the stage |
 | `&weapon=<id>` | Pick the weapon |
@@ -425,6 +474,16 @@ URL flags:
 | `&sim=<n>` | QA: run n simulation steps per rendered frame (headless GPUs are slow) |
 
 Screenshots go to `chroma/qa/` (git-ignored).
+
+<details><summary>Spoiler for testers: the way to Old Prism</summary>
+
+Behind the practice yard, hop the waist-high wall onto the waterfront strip and head west
+along the parapet. Squeeze between the dumpster and the parapet into the corner. The bottom of
+the south-west block's wall there is a painted canvas: walk into it. The passage runs west
+through the block to an old door, then rough steps lead down a crevice in Lighthouse Point to
+a sea cave with a dock. The boat is only there once The Underside is finished (Baron Grisaille
+beaten and the ending seen). `world/cove.js` has the geometry; `islandtest.mjs secret` walks it.
+</details>
 
 ---
 

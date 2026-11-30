@@ -2571,6 +2571,32 @@ const STORY_CLEAR = {
 };
 STORY_CLEAR.sections.calm2 = { ...STORY_CLEAR.sections.calm, crash: false, lead: null, arp: true, arpRate: 2, pad: true };
 
+// ISLAND_HUB — E minor, 72 bpm: Old Prism, a music box left running in the fog
+const ISLE_A = [
+  'e5 - - - b4 - - - c5 - d5 - e5 - - -',
+  'g5 - - - f#5 - - - e5 - - - - - - -',
+  'c5 - - - e5 - - - a5 - g5 - e5 - - -',
+  'f#5 - - - - - - - d#5 - - - - - - -',
+];
+const ISLE_B = [
+  '. . . . e6 - - - d6 - - - b5 - - -',
+  'c6 - - - - - - - . . . . a5 - - -',
+  'b5 - - - g5 - - - e5 - - - g5 - - -',
+  'f#5 - - - - - - - - - - - . . . .',
+];
+const ISLAND_HUB = {
+  bpm: 72, key: 0, swing: 0.1, fadeIn: 2.5,
+  inst: { bass: 'sub', comp: 'ep', pad: 'soft', lead: 'bell', arp: 'bell', gtr: 'clean' },
+  mix: { k: 0.35, r: 0.25, sh: 0.1, h: 0.05, bass: 0.5, comp: 0.1, pad: 0.12, lead: 0.2, arp: 0.05, gtr: 0.12 },
+  intro: [],
+  loop: ['A', 'B', 'A', 'C'],
+  sections: {
+    A: { bars: 4, chords: ['Em9', 'Cmaj7', 'Am9', 'B7sus4 B7'], pad: true, drums: { sh: '....-.......-...' }, bass: '0 - - - - - - - . . . . . . . .', lead: ISLE_A },
+    B: { bars: 4, chords: ['Cmaj7', 'Am9', 'Em9', 'B7sus4 B7'], pad: true, drums: { r: '........x.......', sh: '..-...-...-...-.' }, bass: '0 - - - . . 7 - 0 - - - . . . .', lead: ISLE_B },
+    C: { bars: 4, chords: ['Am9', 'Em9', 'Cmaj7', 'B7sus4 B7'], pad: true, arp: true, arpRate: 2, drums: { sh: '....-.......-...' }, bass: '0 - - - - - - - - - - - . . . .' },
+  },
+};
+
 const TRACKS = {
   title: TITLE,
   plaza: PLAZA,
@@ -2590,6 +2616,9 @@ const TRACKS = {
   story_level: STORY_LEVEL,
   story_boss: STORY_BOSS,
   story_clear: STORY_CLEAR,
+  // the island story
+  island_hub: ISLAND_HUB,
+  island_level: { ...STORY_LEVEL, bpm: 124, key: -3 },
 };
 
 // ───────────────────────────── music: parsing ─────────────────────
