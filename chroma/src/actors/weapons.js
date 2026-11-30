@@ -143,7 +143,8 @@ export class Combat {
     }
     this.cursor = 0;
     const geo = new THREE.SphereGeometry(1, 12, 10);
-    this.mesh = new THREE.InstancedMesh(geo, inkDropMaterial(), this.max);
+    const mat = inkDropMaterial(); // glossy ink droplets (shared with the ring projectiles below)
+    this.mesh = new THREE.InstancedMesh(geo, mat, this.max);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.setColorAt(0, new THREE.Color());
     this.mesh.frustumCulled = false;
