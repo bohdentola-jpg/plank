@@ -361,7 +361,7 @@ async function railCheck(id, i) {
     p.place(st.clone().setY(st.y - 1.25), 0);
     const end = rl.pts[rl.pts.length - 1];
     let rode = false, n = 0;
-    const iv = setInterval(() => { n++; if (M.riding) rode = true; if ((rode && !M.riding && p.onGround) || n > 3000) { clearInterval(iv); res({ rode, d: Math.hypot(p.pos.x - end.x, p.pos.z - end.z), y: p.pos.y, alive: p.alive }); } }, 100);
+    const iv = setInterval(() => { n++; if (M.riding) rode = true; if ((rode && !M.riding && p.onGround) || n > 3000) { clearInterval(iv); res({ rode, d: Math.hypot(p.pos.x - end.x, p.pos.z - end.z), y: p.pos.y, alive: p.alive, why: rode ? undefined : { cool: M.rideCool, flight: !!m.flight, paused: !!m.paused, dlg: !!m.hud.dialogBlocking, state: m.state, ground: p.onGround, t: m.time, st: st.toArray() } }); } }, 100);
   }), i);
   check(`${id}: rail ${i + 1} grabs the player and drops them at the far end`, r.rode && r.d < 6 && r.alive, JSON.stringify(r));
 }
@@ -489,6 +489,13 @@ async function galeCheck(id, i) {
       const gr = L.groundAt(x, z, g.max.y, 0.4, g.max.y - g.min.y);
       if (!Number.isFinite(gr.y) || gr.y < g.min.y || gr.y > g.max.y - 1) continue;
       const P = new p.pos.constructor(x, gr.y + 0.02, z);
+      // room to be blown along: the same floor 1.6 m downwind (no wall, no drop)
+      let wx = g.dir[0], wz = g.dir[1];
+      if (g.radial) { const dl = Math.hypot(x - g.radial[0], z - g.radial[1]) || 1; wx = (x - g.radial[0]) / dl; wz = (z - g.radial[1]) / dl; }
+      let room = true;
+      for (const f of [0.6, 1.1, 1.6]) { const d2 = L.groundAt(x + wx * f, z + wz * f, gr.y + 1.6, 0.4, 2.2); if (!Number.isFinite(d2.y) || Math.abs(d2.y - gr.y) > 0.3) room = false; }
+      if (room && L.raycast(new p.pos.constructor(x, gr.y + 0.8, z), new p.pos.constructor(wx, 0, wz), 2.0)) room = false;
+      if (!room) continue;
       if (g.radial) { const d = Math.hypot(x - g.radial[0], z - g.radial[1]); if (d > best) { best = d; spot = P; } }
       else if (!M.sheltered({ pos: P }, g)) { spot = P; break; }
     }
