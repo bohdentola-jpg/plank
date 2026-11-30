@@ -64,6 +64,7 @@ const ALLOW = [
   { scene: 'plaza', kind: 'overlap', a: /Box\[0\.3x4\.6x3\.8\]|Box\[0\.32x4\.2x3\.2\]/, b: /solid#/, why: 'shop door frames are set into the shop walls' },
   { scene: 'plaza', kind: 'overlap', a: /Torus\[1\.84x0\.14x1\.84\]/, b: /\(tiles\)/, why: 'the manhole rim sits flush in the road' },
   { scene: 'plaza', kind: 'sunk', a: /Cylinder\[1\.7x0\.06x1\.7\]/, why: 'the manhole rim sits flush in the road' },
+  { scene: 'plaza', kind: 'floating', a: /Sphere\[1\.2x1\.5x1\.2\]/, at: [0, 3.4, 4], r: 0.5, why: 'the fountain\'s paint drop hovers and bobs above the top tier' },
   { scene: 'plaza', kind: 'overlap', a: /drum:|Cylinder\[0\.05x0\.27x0\.27\]#f4f1ea/, b: /\(concrete\)/, why: 'Gate\'s roller head sinks into the tower steps: the in-hand roller pose (arsenal work, reported)' },
   // ---- Clash Tower interior
   { scene: 'tower', kind: 'overlap', a: /Box\[(30\.6x0\.55x0\.5|0\.5x0\.55x30)\]/, why: 'slab-edge bands wrap the slab edges; mullions and wall-mounted doors cross them' },
