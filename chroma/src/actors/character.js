@@ -138,7 +138,7 @@ function patternTexture(skin, pattern, pc) {
   return t;
 }
 
-function torsoGeometry(style) {
+function torsoGeometry(style, seated = false) {
   const profiles = {
     tee: [[0.0, 0.0], [0.15, 0.0], [0.16, 0.08], [0.165, 0.2], [0.175, 0.28], [0.15, 0.34], [0.08, 0.37], [0.0, 0.37]],
     tank: [[0.0, 0.0], [0.15, 0.0], [0.16, 0.08], [0.165, 0.2], [0.17, 0.28], [0.13, 0.35], [0.07, 0.37], [0.0, 0.37]],
@@ -153,7 +153,14 @@ function torsoGeometry(style) {
     seacoat: [[0.0, -0.15], [0.2, -0.15], [0.19, -0.03], [0.18, 0.1], [0.184, 0.22], [0.192, 0.29], [0.165, 0.35], [0.09, 0.38], [0.0, 0.38]],
   };
   profiles.overalls = profiles.tee; profiles.apron = profiles.tee; profiles.cape = profiles.tee;
-  const prof = profiles[style] || profiles.tee;
+  let prof = profiles[style] || profiles.tee;
+  if (seated) {
+    // sitting: the hem rides up to the waist instead of cutting through the thighs and the seat
+    const i = prof.findIndex(([, y]) => y >= 0);
+    const [[x0, y0], [x1, y1]] = [prof[i - 1] || prof[i], prof[i]];
+    const r0 = y1 === y0 ? x1 : x0 + (x1 - x0) * (0 - y0) / (y1 - y0);
+    prof = [[0, 0], [r0, 0], ...prof.slice(i).filter(([, y]) => y > 0)];
+  } else if (prof[0][1] < -0.1) prof = prof.slice(1); // long coats hang open at the hem (legs inside, not through a lid)
   const g = new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(x, y)), 24);
   g.scale(1, 1, 0.78);
   g.computeVertexNormals();
@@ -257,6 +264,9 @@ export function buildBombModel(teamColor, kind = 'bomb') {
 const HAT_FIT = {
   cap: [-0.4, 0.012, 0, 1.04], capback: [-0.4, 0.012, 0, 1.04], beanie: [-0.44, 0.022, 0, 1.04], bucket: [-0.36, 0.03, 0, 1.0],
   beret: [-0.45, 0.035, 0, 1.0], visor: [-0.55, 0.05, 0, 0.88, 1, 1.12], bandana: [-0.55, 0.05, 0, 0.88, 1, 1.12],
+  crown: [-0.2, 0.04, -0.01, 1.0], helmet: [-0.42, 0.02, 0, 1.03], straw: [-0.36, 0.04, 0, 1.0], chef: [-0.3, 0.04, 0, 1.0],
+  tophat: [-0.25, 0.03, 0, 1.0], captain: [-0.46, 0.05, 0, 1.03], circlet: [-0.55, 0.05, 0, 0.88, 1, 1.12],
+  halo: [0, 0.08, 0, 1.0], // floats clear of every crest
 };
 // hats open on top (crests stand up through them); every other style covers the crown
 const BAND_HATS = new Set(['none', 'visor', 'bandana', 'headphones', 'goggles']);
@@ -264,7 +274,11 @@ const BAND_HATS = new Set(['none', 'visor', 'bandana', 'headphones', 'goggles'])
 const SOLE_Y = -0.043;
 const ROLL_PIVOT = 0.85; // height of the tucked body's middle (dodge roll)
 const LEG_LEN = 0.53; // hip joint to ankle
+const SEAT_Y = 0.02; // spine-space height a seated hem rides up to
 const TAIL_SIT = new THREE.Euler(0.4, 1.05, 0, 'YXZ'); // seated: lifted, then swung to the side
+// weapon classes whose long heads could reach the floor in the run/idle poses
+const GROUND_CLAMP = new Set(['roller', 'brush', 'splatana', 'mallet']);
+const _clampV = new THREE.Vector3(), _clampLow = new THREE.Vector3(), _clampS = new THREE.Vector3();
 function buildHat(head, hatId, mats) {
   const h = HAT[hatId];
   const grp = new THREE.Group();
@@ -334,7 +348,7 @@ function buildHat(head, hatId, mats) {
     }
     case 'helmet':
       addMesh(grp, geo('hmShell', () => new THREE.SphereGeometry(0.228, 26, 14, 0, Math.PI * 2, 0, Math.PI * 0.4)), m1, { pos: [0, top - 0.09, -0.02], scale: [1.02, 0.95, 1.1] });
-      addMesh(grp, geo('hmStripe', () => new THREE.BoxGeometry(0.06, 0.012, 0.42)), m2, { pos: [0, top + 0.115, -0.04], outline: false });
+      addMesh(grp, geo('hmStripe', () => new THREE.BoxGeometry(0.06, 0.012, 0.2)), m2, { pos: [0, top + 0.108, -0.04], outline: false }); // short enough to lie on the dome
       addMesh(grp, geo('hmPeak', () => new THREE.CylinderGeometry(0.16, 0.16, 0.02, 20, 1, false, -Math.PI / 2, Math.PI)), m2, { pos: [0, top - 0.04, 0.12], rot: [0.25, 0, 0] });
       break;
     case 'straw':
@@ -427,6 +441,7 @@ export class Chromeleon {
 
   build() {
     this.lod = { outlines: [], details: [], level: 0 };
+    this.backBadge = null; this.epaulet = null; this.flatFeet = false;
     LOD_SINK = this.lod;
     const L = this.look;
     const cloth = CLOTH[L.clothes] || CLOTH.tee_basic;
@@ -488,8 +503,23 @@ export class Chromeleon {
     const style = cloth.style;
     // overalls / apron: the shirt underneath is the accent colour, the bib/apron the main one
     const shirt = style === 'overalls' || style === 'apron' ? M.accent : M.top;
-    addMesh(spine, geo('torso-' + style, () => torsoGeometry(style)), shirt, {});
+    this.torso = addMesh(spine, geo('torso-' + style, () => torsoGeometry(style)), shirt, {});
     this.buildClothExtras(spine, cloth);
+    // a seated variant for anything that hangs below the waist (see setSeated)
+    this.seated = false;
+    this.torsoSeated = null; this.lowParts = [];
+    this.torso.geometry.computeBoundingBox();
+    if (this.torso.geometry.boundingBox.min.y < -0.005) {
+      this.torsoSeated = addMesh(spine, geo('torsoSit-' + style, () => torsoGeometry(style, true)), shirt, {});
+      this.torsoSeated.visible = false;
+    }
+    const bb = new THREE.Box3();
+    for (const o of spine.children) {
+      if (!o.isMesh || o === this.torso || o === this.torsoSeated) continue;
+      o.updateMatrix(); o.geometry.computeBoundingBox();
+      bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrix);
+      if (bb.min.y < SEAT_Y) this.lowParts.push({ o, y: o.position.y, sy: o.scale.y, lo: bb.min.y, hi: bb.max.y });
+    }
     if (style === 'hoodie' || style === 'raincoat') {
       addMesh(spine, geo('hood', () => new THREE.TorusGeometry(0.1, 0.045, 10, 20)), style === 'raincoat' ? M.top : M.accent, { pos: [0, 0.35, -0.07], rot: [Math.PI / 2 + 0.5, 0, 0], detail: true });
       if (style === 'hoodie') addMesh(spine, geo('pocket', () => new THREE.BoxGeometry(0.2, 0.08, 0.02)), M.top, { pos: [0, 0.1, 0.13], outline: false, shadow: false });
@@ -515,6 +545,10 @@ export class Chromeleon {
     addMesh(pack, geo('nozzle', () => new THREE.CylinderGeometry(0.018, 0.025, 0.06, 10)), M.dark, { pos: [0, 0.18, 0], outline: false, shadow: false });
     this.inkLevel = addMesh(pack, geo('canInk', () => new THREE.CylinderGeometry(0.075, 0.075, 1, 18).translate(0, 0.5, 0)), M.goo, { pos: [0, -0.125, 0.012], outline: false });
     this.inkLevel.scale.y = 0.25;
+    if (this.backBadge) {
+      const m = new THREE.MeshStandardMaterial({ map: this.backBadge, emissive: 0xffffff, emissiveMap: this.backBadge, emissiveIntensity: 0.45, roughness: 0.4, alphaTest: 0.5 }); M.gear.push(m);
+      addMesh(pack, geo('packBadge', () => new THREE.CylinderGeometry(0.087, 0.087, 0.15, 20, 1, true, Math.PI - 0.86, 1.72)), m, { outline: false, shadow: false });
+    }
     // jetpack (shown during the Jet Pack special)
     const jet = this.jet = new THREE.Group();
     jet.position.set(0, 0.2, -0.2);
@@ -594,6 +628,7 @@ export class Chromeleon {
       addMesh(hand, geo('hand', () => new THREE.SphereGeometry(0.052, 12, 10)), M.skin, { scale: [0.9, 1, 1] });
       addMesh(hand, geo('thumb', () => new THREE.SphereGeometry(0.03, 10, 8)), M.skin, { pos: [-0.04 * side, 0.0, 0.035], outline: false, detail: true });
       this.arms.push({ sh, elbow, hand, side });
+      if (this.epaulet) addMesh(sh, geo('gcEpaulet', () => new THREE.BoxGeometry(0.08, 0.016, 0.09)), this.epaulet, { pos: [0.012 * side, 0.068, 0], rot: [0, 0, -0.25 * side], outline: false });
     }
     this.buildDive();
     LOD_SINK = null;
@@ -601,6 +636,21 @@ export class Chromeleon {
   }
 
   // extra pieces for the newer clothing styles (and the story-reward coats)
+  // hems that hang below the waist ride up while sitting (the seated torso + clipped low parts)
+  setSeated(on) {
+    if (on === this.seated || !this.torso) return;
+    this.seated = on;
+    if (this.torsoSeated) { this.torso.visible = !on; this.torsoSeated.visible = on; }
+    for (const p of this.lowParts) {
+      if (!on) { p.o.visible = true; p.o.position.y = p.y; p.o.scale.y = p.sy; continue; }
+      const lo = Math.max(p.lo, SEAT_Y);
+      if (p.hi - lo < 0.012) { p.o.visible = false; continue; }
+      const k = (p.hi - lo) / (p.hi - p.lo);
+      p.o.scale.y = p.sy * k;
+      p.o.position.y = p.hi - (p.hi - p.y) * k; // keep the top edge where it was
+    }
+  }
+
   buildClothExtras(spine, cloth) {
     const M = this.mats, style = cloth.style;
     if (style === 'sweater') {
@@ -611,7 +661,7 @@ export class Chromeleon {
       addMesh(spine, geo('ovBib', () => new THREE.BoxGeometry(0.22, 0.17, 0.02)), M.top, { pos: [0, 0.1, 0.13] });
       addMesh(spine, geo('ovPants', () => new THREE.CylinderGeometry(0.172, 0.168, 0.1, 24, 1, true).scale(1, 1, 0.78)), M.top, { pos: [0, 0.02, 0], outline: false });
       for (const x of [-0.07, 0.07]) {
-        addMesh(spine, geo('ovStrap', () => new THREE.BoxGeometry(0.035, 0.012, 0.3)), M.top, { pos: [x, 0.335, 0.0], rot: [0.12, 0, 0], outline: false });
+        addMesh(spine, geo('ovStrap', () => new THREE.BoxGeometry(0.035, 0.012, 0.26)), M.top, { pos: [x, 0.335, 0.02], rot: [0.12, 0, 0], outline: false }); // ends in front of the ink can
         addMesh(spine, geo('ovBtn', () => new THREE.CylinderGeometry(0.014, 0.014, 0.01, 10).rotateX(Math.PI / 2)), M.metal, { pos: [x, 0.17, 0.142], outline: false, shadow: false, detail: true });
       }
       addMesh(spine, geo('ovPocket', () => new THREE.BoxGeometry(0.08, 0.06, 0.012)), M.accent, { pos: [0, 0.1, 0.142], outline: false, shadow: false, detail: true });
@@ -638,10 +688,10 @@ export class Chromeleon {
       addMesh(spine, geo('gcHem', () => new THREE.CylinderGeometry(0.2, 0.2, 0.03, 26, 1, true).scale(1, 1, 0.78)), gold, { pos: [0, -0.155, 0], outline: false });
       const em = new THREE.MeshStandardMaterial({ map: emblemTexture('guard'), emissive: 0xffffff, emissiveMap: emblemTexture('guard'), emissiveIntensity: 0.5, roughness: 0.35 }); M.gear.push(em);
       addMesh(spine, geo('gcCrest', () => new THREE.CircleGeometry(0.05, 22)), em, { pos: [-0.065, 0.25, 0.142], rot: [-0.1, -0.1, 0], outline: false, shadow: false });
-      addMesh(spine, geo('gcBack', () => new THREE.CircleGeometry(0.085, 26)), em, { pos: [0, 0.2, -0.152], rot: [0, Math.PI, 0], outline: false, shadow: false });
+      this.backBadge = emblemTexture('guard'); // on the ink can (see build)
       const btn = [];
       for (let i = 0; i < 4; i++) btn.push(addMesh(spine, geo('gcBtn', () => new THREE.SphereGeometry(0.012, 8, 6)), glowMat([0xff4d5e, 0xffd21a, 0x3cf03c, 0x29b6ff][i], 2.2), { pos: [0.035, 0.28 - i * 0.075, 0.146 - i * 0.002], outline: false, shadow: false }));
-      for (const s of [-1, 1]) addMesh(spine, geo('gcEpaulet', () => { const g = new THREE.BoxGeometry(0.07, 0.014, 0.08); return g; }), gold, { pos: [0.13 * s, 0.355, 0], rot: [0, 0, -0.35 * s], outline: false });
+      this.epaulet = gold; // laid on top of each shoulder once the arms exist
       void btn;
     } else if (style === 'seacoat') {
       // Wayfinder sea coat: salt-faded navy, sand cuffs, a lighthouse badge, a big compass on the back, sea-glass buttons
@@ -649,7 +699,7 @@ export class Chromeleon {
       addMesh(spine, geo('scHem', () => new THREE.CylinderGeometry(0.201, 0.201, 0.035, 26, 1, true).scale(1, 1, 0.78)), M.accent, { pos: [0, -0.135, 0], outline: false });
       addMesh(spine, geo('scRope', () => new THREE.TorusGeometry(0.183, 0.012, 6, 30).rotateX(Math.PI / 2).scale(1, 1, 0.8)), M.accent, { pos: [0, 0.05, 0], outline: false });
       const em = new THREE.MeshStandardMaterial({ map: emblemTexture('compass'), emissive: 0xffffff, emissiveMap: emblemTexture('compass'), emissiveIntensity: 0.45, roughness: 0.4 }); M.gear.push(em);
-      addMesh(spine, geo('scBack', () => new THREE.CircleGeometry(0.09, 26)), em, { pos: [0, 0.2, -0.153], rot: [0, Math.PI, 0], outline: false, shadow: false });
+      this.backBadge = emblemTexture('compass'); // on the ink can (see build)
       // lighthouse badge on the chest: banded tower with a glowing lamp
       const red = std(0xc8553d, 0.6); M.gear.push(red);
       addMesh(spine, geo('scTower', () => new THREE.CylinderGeometry(0.012, 0.018, 0.07, 10)), M.accent, { pos: [-0.07, 0.22, 0.146], outline: false, shadow: false });
@@ -673,18 +723,19 @@ export class Chromeleon {
       addMesh(foot, geo('skPlate', () => new THREE.BoxGeometry(0.11, 0.022, 0.24)), M.dark, { pos: [0, -0.07, 0.035], outline: false });
       for (const z of [-0.05, 0.12]) for (const x of [-0.045, 0.045]) addMesh(foot, geo('skWheel', () => new THREE.CylinderGeometry(0.024, 0.024, 0.026, 12).rotateZ(Math.PI / 2)), M.sole, { pos: [x, -0.088, z], outline: false, detail: true });
     } else if (style === 'flipper') {
+      this.flatFeet = true;
       addMesh(foot, geo('shoe', () => new THREE.SphereGeometry(0.08, 16, 12)), M.shoes, { pos: [0, -0.02, 0.035], scale: [0.95, 0.72, 1.45] });
       addMesh(foot, geo('flFin', () => { const sh = new THREE.Shape(); sh.moveTo(-0.06, 0); sh.lineTo(0.06, 0); sh.lineTo(0.1, 0.22); sh.quadraticCurveTo(0, 0.26, -0.1, 0.22); sh.closePath(); const g = new THREE.ExtrudeGeometry(sh, { depth: 0.012, bevelEnabled: false }); g.rotateX(Math.PI / 2); return g; }), M.shoes, { pos: [0, -0.06, 0.08] });
       addMesh(foot, geo('flStrap', () => new THREE.TorusGeometry(0.06, 0.012, 6, 16).rotateX(Math.PI / 2)), M.sole, { pos: [0, -0.01, -0.01], outline: false, detail: true });
     } else if (style === 'rainboot' || style === 'seaboot') {
       const sea = style === 'seaboot';
-      addMesh(foot, geo('rbShaft', () => new THREE.CylinderGeometry(0.074, 0.074, 0.22, 16)), M.shoes, { pos: [0, 0.08, 0] });
+      addMesh(foot, geo('rbShaft', () => new THREE.CylinderGeometry(0.074, 0.074, 0.14, 16)), M.shoes, { pos: [0, 0.04, 0] });
       addMesh(foot, geo('bootToe', () => new THREE.SphereGeometry(0.08, 16, 12)), M.shoes, { pos: [0, -0.03, 0.05], scale: [0.95, 0.7, 1.3] });
       addMesh(foot, geo('bootSole', () => new THREE.BoxGeometry(0.15, 0.05, 0.25)), M.sole, { pos: [0, -0.07, 0.035], outline: false, detail: true });
-      addMesh(foot, geo('rbCuff', () => new THREE.CylinderGeometry(0.084, 0.078, 0.05, 16)), M.sole, { pos: [0, 0.185, 0], outline: !sea });
+      addMesh(foot, geo('rbCuff', () => new THREE.CylinderGeometry(0.084, 0.078, 0.05, 16)), M.sole, { pos: [0, 0.11, 0], outline: !sea });
       if (sea) {
         // rope lacing + a glowing compass buckle
-        addMesh(foot, geo('sbRope', () => { const pts = []; for (let i = 0; i <= 40; i++) { const a = (i / 10) * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * 0.077, 0.02 + i * 0.0032, Math.sin(a) * 0.077)); } return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, 0.006, 4, false); }), M.sole, { outline: false, detail: true });
+        addMesh(foot, geo('sbRope', () => { const pts = []; for (let i = 0; i <= 40; i++) { const a = (i / 10) * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * 0.077, 0.015 + i * 0.0021, Math.sin(a) * 0.077)); } return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 60, 0.006, 4, false); }), M.sole, { outline: false, detail: true });
         addMesh(foot, geo('sbBuckle', () => new THREE.CircleGeometry(0.03, 16)), glowMat(0x5ff0e0, 2.2), { pos: [0, 0.06, 0.077], outline: false, shadow: false });
       }
     } else if (style === 'sandal') {
@@ -734,7 +785,8 @@ export class Chromeleon {
     this.head.add(c);
     const M = this.mats;
     const kind = this.look.crest;
-    const hs = HAT[this.look.hat]?.style || 'none';
+    const hs0 = HAT[this.look.hat]?.style || 'none';
+    const hs = hs0 === 'halo' ? 'none' : hs0; // a halo floats above: the crest stays as it is
     const hatOn = hs !== 'none';
     const crown = !BAND_HATS.has(hs); // the hat covers the top of the head: tuck the crest under it
     // glossy cap over the top/back of the head
@@ -959,6 +1011,7 @@ export class Chromeleon {
     const tgt = (o, x, k = 18) => { o.rotation.x += (x - o.rotation.x) * damp(k, dt); };
     // sitting and dancing pose the legs themselves (in applyEmote), with the feet planted
     const legPose = (this.emote === 'sit' || this.emote === 'dance') && !run && !st.aiming && st.grounded && !(st.dodge > 0);
+    this.setSeated((legPose && this.emote === 'sit') || st.dodge > 0); // tucked legs: the hem rides up too
     if (st.dodge > 0) {
       // dodge roll: tuck and spin about the middle of the body, so the roll doesn't dip into the floor
       const a = (1 - st.dodge) * Math.PI * 2;
@@ -978,7 +1031,7 @@ export class Chromeleon {
         tgt(legs[1].knee, run ? 0.15 + Math.max(0, -Math.cos(ph)) * A * 1.4 : 0.05, 30);
       }
     }
-    for (const l of legs) l.foot.rotation.x = -l.leg.rotation.x * 0.4 - l.knee.rotation.x * 0.5;
+    for (const l of legs) l.foot.rotation.x = this.flatFeet ? -l.leg.rotation.x - l.knee.rotation.x : -l.leg.rotation.x * 0.4 - l.knee.rotation.x * 0.5;
     const bob = run ? Math.abs(Math.cos(ph)) * 0.045 * sf : Math.sin(this.time * 2.2) * 0.006;
     // a little lower at a full run so the planted foot reaches the floor
     this.hips.position.y = 0.6 + bob - (run ? 0.02 + Math.min(0.018, 0.03 * Math.max(0, sf - 0.4)) : 0);
@@ -1153,10 +1206,50 @@ export class Chromeleon {
       tgt(aL.sh, -2.2, 10);
       aL.sh.rotation.z = -0.5;
     }
+    // long weapons (roller drums, brush heads, blades, mallets) never sink into the floor:
+    // the holding arm(s) tilt just enough that the weapon's lowest point rests on the ground
+    if (W && st.grounded && !emote && !st.goo && GROUND_CLAMP.has(wtype)) this.keepWeaponAboveFloor(W, wtype === 'roller' || wtype === 'brush' ? [aL, aR] : [W.parent === aL.hand ? aL : aR]);
     // per-weapon animation (pinwheels, story-weapon sparkles) + gear glows
     W?.userData.tick?.(this.time, st);
     W2?.userData.tick?.(this.time, st);
     for (const t of this.gearTicks) t(this.time);
+  }
+
+  // Swing the given arms (about their shoulders) until the weapon's bounding-box corners sit
+  // no lower than the feet.
+  keepWeaponAboveFloor(W, arms) {
+    if ((this.clampFrames = (this.clampFrames || 0) + 1) < 3) return; // matrices aren't meaningful yet
+    let pts = W.userData.lowPts;
+    if (!pts) {
+      W.updateMatrixWorld(true);
+      const inv = new THREE.Matrix4().copy(W.matrixWorld).invert(), m = new THREE.Matrix4();
+      const box = new THREE.Box3(), b = new THREE.Box3();
+      W.traverse((o) => { if (o.isMesh) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); b.copy(o.geometry.boundingBox).applyMatrix4(m.multiplyMatrices(inv, o.matrixWorld)); box.union(b); } });
+      pts = W.userData.lowPts = [];
+      if (box.isEmpty()) return;
+      for (let i = 0; i < 8; i++) pts.push(new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z));
+    }
+    if (!pts.length) return;
+    this.root.updateMatrixWorld(true); // this frame's body pose (hips bob, spine sway) before measuring
+    const ground = this.root.matrixWorld.elements[13] - 0.03; // drums may touch (box corners poke a little past round parts)
+    const measure = () => {
+      for (const a of arms) a.sh.updateMatrixWorld(true);
+      let minY = Infinity;
+      for (const p of pts) { _clampV.copy(p).applyMatrix4(W.matrixWorld); if (_clampV.y < minY) { minY = _clampV.y; _clampLow.copy(_clampV); } }
+      return minY;
+    };
+    let dir = W.userData.clampDir || 1;
+    for (let it = 0; it < 4; it++) {
+      const minY = measure();
+      const pen = ground - minY;
+      if (pen <= 0.002) break;
+      _clampS.setFromMatrixPosition(arms[arms.length - 1].sh.matrixWorld);
+      const d = Math.max(0.25, _clampS.distanceTo(_clampLow));
+      const ang = Math.min(0.5, Math.asin(Math.min(1, pen / d)) * 1.1);
+      for (const a of arms) a.sh.rotation.x -= ang * dir;
+      if (measure() < minY - 1e-4) { dir = -dir; for (const a of arms) a.sh.rotation.x -= 2 * ang * dir; } // went the wrong way: swing back past it
+    }
+    W.userData.clampDir = dir;
   }
 
   applyEmote(name, dt) {
