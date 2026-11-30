@@ -725,7 +725,7 @@ export function buildArmory(scene, kit, { owned = [], ink = '#ff2e88', pick = {}
       P(cyl(0.28, 0.28, 0.06, 28), kit.std(0x2f6b3a, 0.5, 0.3), W(D.u, ry, 0.05), WG, new THREE.Euler(Math.PI / 2, f.yaw, 0, 'YXZ'));
       for (let k = 0; k < 4; k++) P(torus(0.2 - k * 0.035, 0.024, 6, 26), kit.plas(0x4fb04a, 0.4), W(D.u, ry, 0.1), WG, new THREE.Euler(0, f.yaw, 0));
       P(cyl(0.05, 0.05, 0.08, 14), metal, W(D.u, ry, 0.14), WG, new THREE.Euler(Math.PI / 2, f.yaw, 0, 'YXZ'));
-      P(box(0.03, 0.12, 0.03), metal, W(D.u + 0.08, ry - 0.05, 0.18), WG, rotW);
+      P(box(0.03, 0.12, 0.03), metal, W(D.u + 0.06, ry - 0.05, 0.18), WG, rotW); // the crank handle sits on the hub's rim
       for (const s of [-0.22, 0.22]) P(box(0.04, 0.12, 0.16), dark, W(D.u + s, 1.55, 0.08), WG, rotW);
       place = (id) => {
         const { m, holder } = makeModel(id);

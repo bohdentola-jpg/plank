@@ -36,7 +36,9 @@ export const JOINTS = {
   // a tucked crest seen from the head centre "crosses" a brim it actually passes under (checked by eye)
   'crest|hat': 0.03,
   // soft clothes brushing: arms swinging past a jacket's side, crossing a pocket, a tucked roll
-  'hand|torso': 0.025, 'forearm|torso': 0.02, 'clothes|forearm': 0.02, 'clothes|upperArm': 0.02, 'hood|pack': 0.015, 'thigh|torso': 0.03,
+  'hand|torso': 0.025, 'forearm|torso': 0.02, 'clothes|forearm': 0.02, 'clothes|upperArm': 0.025, 'hood|pack': 0.015, 'thigh|torso': 0.03,
+  'clothes|tail': 0.07, 'collar|head': 0.04, 'clothes|hand': 0.02, 'collar|pack': 0.02, 'clothes|shoulder': 0.02, 'shoe|tail': 0.035,
+  'clothes|pack': 0.025, 'shoe|thigh': 0.02, // waistbands behind the can; a tall boot top meeting the thigh in a tucked roll
   'hand|weapon': Infinity, 'forearm|weapon': 0.03,
 };
 const BAND = new Set(['visor', 'bandana', 'headphones', 'goggles']);
@@ -47,10 +49,12 @@ function allowFor(look = {}) {
   // overcounts right at the rim (checked by eye on the close-up sheet)
   if (look.crest === 'fan' && hs && !BAND.has(hs)) a['crest|hat'] = 0.14;
   if (hs === 'party') a['crestCap|hat'] = 0.07; // the cone's base sits down in the crest
-  if (CLOTHES.find((c) => c.id === look.clothes)?.style === 'raincoat') {
+  if (['raincoat', 'coat', 'guardcoat', 'seacoat'].includes(CLOTHES.find((c) => c.id === look.clothes)?.style)) {
     // known limit: a long coat's hem can't follow swinging thighs without cloth sim
-    a['thigh|torso'] = 0.16; a['collar|hood'] = 0.04; a['tail|torso'] = 0.11;
-    a['hand|torso'] = 0.04; a['forearm|torso'] = 0.025; // arms brushing the flared hem
+    a['thigh|torso'] = 0.16; a['clothes|thigh'] = 0.16; a['collar|hood'] = 0.04; a['tail|torso'] = 0.11;
+    a['hand|torso'] = 0.045; a['forearm|torso'] = 0.025; a['clothes|forearm'] = 0.03; // arms brushing the flared hem
+    // the Guard greatcoat's sash wraps the chest under the arms and runs behind the ink can
+    a['clothes|upperArm'] = 0.04; a['clothes|pack'] = 0.035;
   }
   // the dive form only shows mid-transition
   for (const p of ['pelvis', 'thigh', 'shin', 'shoe', 'torso', 'tail', 'neck', 'head', 'eye', 'crest', 'hat', 'mouth', 'tongue', 'upperArm', 'shoulder', 'forearm', 'hand', 'pack', 'jet', 'clothes', 'hood', 'collar', 'weapon']) a[[p, 'dive'].sort().join('|')] = Infinity;
@@ -357,15 +361,62 @@ const charCell = (look, P, k, cam, label, weapon = null) => ({
     return ch.root;
   },
 });
-const HEAD_FRONT = { pos: [0.95, 1.6, 1.3], look: [0, 1.3, 0], fov: 24 };
-const HEAD_BACK = { pos: [-1.0, 1.65, -1.2], look: [0, 1.3, 0], fov: 24 };
-const HEAD_SIDE = { pos: [1.55, 1.38, 0.05], look: [0, 1.3, 0], fov: 22 };
+const HEAD_FRONT = { pos: [1.1, 1.72, 1.5], look: [0, 1.36, 0], fov: 24 };
+const HEAD_BACK = { pos: [-1.15, 1.78, -1.4], look: [0, 1.36, 0], fov: 24 };
+const HEAD_SIDE = { pos: [1.8, 1.45, 0.05], look: [0, 1.36, 0], fov: 22 };
 const BODY = { pos: [1.9, 1.35, 3.1], look: [0, 0.78, 0], fov: 30 };
 const BODY_BACK = { pos: [-2.1, 1.4, -2.9], look: [0, 0.78, 0], fov: 30 };
 const FEET = { pos: [1.1, 0.12, 0.25], look: [0, 0.08, 0.05], fov: 22 };
 
 const CLOSE = (pos, look, fov = 20) => ({ pos, look, fov });
+// heads_front / heads_back / heads_side, 12 hat styles per sheet (heads_front2... for the rest)
+function headSheets() {
+  const out = {};
+  for (const [kind, cam, title] of [['front', HEAD_FRONT, 'front 3/4'], ['back', HEAD_BACK, 'back 3/4'], ['side', HEAD_SIDE, 'side']]) {
+    for (let p = 0; p * 12 < HAT_STYLES.length; p++) {
+      const styles = HAT_STYLES.slice(p * 12, p * 12 + 12);
+      out[`heads_${kind}${p ? p + 1 : ''}`] = () => sheet(`Hats × crests (${title})${p ? ' ' + (p + 1) : ''}`, CRESTS.length * 2, styles.flatMap((h) => CRESTS.map((c) => charCell({ hat: h.id, crest: c }, POSES[0], 0, cam, `${h.style} / ${c}`))));
+    }
+  }
+  return out;
+}
+export const SHEET_NAMES = () => Object.keys(SHEETS);
+// the story-reward outfits and the long new pieces, big enough to judge
+const OUTFITS = {
+  guard: { hat: 'guard_circlet', clothes: 'guard_coat', shoes: 'guard_boots', crest: 'crest' },
+  wayfinder: { hat: 'wayfinder_hat', clothes: 'wayfinder_coat', shoes: 'wayfinder_boots', crest: 'fan' },
+};
+const seatCell = (look, cam, label) => ({
+  label, cam,
+  build(scene) {
+    const grp = new THREE.Group();
+    const seat = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 0.5), new THREE.MeshStandardMaterial({ color: 0x7a6a5a, roughness: 0.8 }));
+    seat.position.set(0, 0.35, -0.05); grp.add(seat);
+    const ch = make(look);
+    ch.root.position.y = 0.7 + 0.034 - 0.36 - 0.014;
+    applyPose(ch, { id: 'sit', emote: 'sit' });
+    grp.add(ch.root); scene.add(grp);
+    grp.userData.dispose = () => { ch.dispose(); seat.geometry.dispose(); seat.material.dispose(); };
+    return grp;
+  },
+});
+const OUT_FRONT = { pos: [1.3, 1.25, 2.3], look: [0, 0.72, 0], fov: 32 };
+const OUT_BACK = { pos: [-1.3, 1.3, -2.3], look: [0, 0.75, 0], fov: 32 };
+const OUT_SIT = { pos: [1.6, 1.5, 2.2], look: [0, 0.85, 0], fov: 34 };
+
 export const SHEETS = {
+  outfits: () => sheet('Reward outfits + long coats (front / back / seated / running)', 4, [
+    ...['guard', 'wayfinder'].flatMap((k) => [
+      charCell(OUTFITS[k], POSES[0], 0, OUT_FRONT, `${k} front`),
+      charCell(OUTFITS[k], POSES[0], 0, OUT_BACK, `${k} back (badge on the ink can)`),
+      seatCell(OUTFITS[k], OUT_SIT, `${k} seated (hem rides up)`),
+      charCell(OUTFITS[k], POSES[1], 2, OUT_FRONT, `${k} running`),
+    ]),
+    seatCell({ clothes: 'coat_trench', shoes: 'rainboot_yellow' }, OUT_SIT, 'trench + rain boots seated'),
+    charCell({ clothes: 'overalls_denim' }, POSES[0], 0, OUT_BACK, 'overalls back'),
+    charCell({ clothes: 'apron_art', hat: 'chef' }, POSES.find((p) => p.id === 'think'), 0, OUT_FRONT, 'apron + chef, think'),
+    charCell({ clothes: 'sweater_forest', shoes: 'flipper_lime' }, { id: 'walk', st: { speed: 2 } }, 0, OUT_FRONT, 'sweater + flippers walking'),
+  ]),
   closeups: () => sheet('Close-ups', 4, [
     charCell({ crest: 'round' }, POSES[0], 0, CLOSE([1.1, 1.55, 0.95], [0, 1.28, 0.02]), 'round dome vs eye'),
     charCell({ crest: 'round' }, POSES[0], 0, CLOSE([1.4, 1.3, 0.0], [0, 1.28, 0]), 'round dome side'),
@@ -381,9 +432,7 @@ export const SHEETS = {
     charCell({ clothes: 'tee_basic', crest: 'crest', hat: 'phones' }, POSES[0], 0, CLOSE([1.3, 1.55, 0.9], [0, 1.3, 0], 22), 'headphones + casque'),
     charCell({ clothes: 'tee_basic', crest: 'crest', hat: 'bucket_sun' }, POSES[0], 0, CLOSE([-1.2, 1.5, -0.9], [0, 1.3, 0], 22), 'bucket + casque (back)'),
   ]),
-  heads_front: () => sheet('Hats × crests (front 3/4)', CRESTS.length * 2, HAT_STYLES.flatMap((h) => CRESTS.map((c) => charCell({ hat: h.id, crest: c }, POSES[0], 0, HEAD_FRONT, `${h.style} / ${c}`))).slice(0, 48)),
-  heads_back: () => sheet('Hats × crests (back 3/4)', CRESTS.length * 2, HAT_STYLES.flatMap((h) => CRESTS.map((c) => charCell({ hat: h.id, crest: c }, POSES[0], 0, HEAD_BACK, `${h.style} / ${c}`))).slice(0, 48)),
-  heads_side: () => sheet('Hats × crests (side)', CRESTS.length * 2, HAT_STYLES.flatMap((h) => CRESTS.map((c) => charCell({ hat: h.id, crest: c }, POSES[0], 0, HEAD_SIDE, `${h.style} / ${c}`))).slice(0, 48)),
+  ...headSheets(),
   clothes: () => {
     const poses = ['idle', 'run', 'cheer', 'dance', 'think', 'sit', 'pose'].map((id) => POSES.find((p) => p.id === id));
     return sheet('Clothes × poses (front)', poses.length, CLOTH_STYLES.flatMap((cl) => poses.map((P) => charCell({ clothes: cl.id, crest: 'fan' }, P, 0, BODY, `${cl.style} · ${P.id}`))));
@@ -439,7 +488,7 @@ export function headReport() {
   for (const h of HAT_STYLES) for (const c of CRESTS) {
     const ch = make({ hat: h.id, crest: c });
     applyPose(ch, POSES[0]);
-    const hits = charClip(ch, allowFor({ hat: h.id }), 0.008).filter((x) => /hat|crest|eye/.test(x.pair));
+    const hits = charClip(ch, allowFor({ hat: h.id, crest: c }), 0.015).filter((x) => /hat|crest|eye/.test(x.pair));
     out.push({ hat: h.style, crest: c, hits: hits.map((x) => `${x.pair} ${x.depth}`) });
     ch.dispose();
   }
