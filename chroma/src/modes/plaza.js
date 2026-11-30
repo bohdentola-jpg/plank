@@ -559,7 +559,7 @@ export class Plaza {
       [1, 'Heyyy, Prism Plaza! You\'re tuned in to <b>PRISM NEWS</b>!'],
       [2, 'I\'m Dex, she\'s Nova, and the turf is looking extra colorful today.'],
       [1, `Turf Rush is live on <b>${rot.names[0]}</b> and <b>${rot.names[1] || rot.names[0]}</b>!`],
-      [2, quips[rot.ids[0]] || `${rot.names[0]}? Bring something with range. Trust me.`],
+      [2, quips[rot.ids[0]] || rot.quips?.[0] || `${rot.names[0]}? Bring something with range. Trust me.`],
       [1, 'Blastworks just restocked — word is the <b>Arc Bow</b> is flying off the walls!'],
       [2, 'And Scale &amp; Thread has fresh gear. Every piece has an ability.'],
       [1, 'Oh! And folks keep reporting creepy <b>gray goo</b> near the back alleys…'],

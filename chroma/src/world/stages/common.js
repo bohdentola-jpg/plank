@@ -106,8 +106,12 @@ export function allEntries(def) {
 // Points along the outline of the ground slabs (entries whose bottom is at or
 // below floorBottom) that face open water / void: [{ x, z, nx, nz }].
 export function edgePoints(def, { spacing = 3, floorBottom = -2.5, offset = 0 } = {}) {
-  const slabs = allEntries(def).filter((e) => e.kind === 'box' && e.min[1] <= floorBottom);
-  const inside = (x, z) => slabs.some((s) => x > s.min[0] - 1e-3 && x < s.max[0] + 1e-3 && z > s.min[2] - 1e-3 && z < s.max[2] + 1e-3);
+  const all = allEntries(def);
+  const slabs = all.filter((e) => e.kind === 'box' && e.min[1] <= floorBottom);
+  // anything standing on or attached to the edge (bridges, rails, walls) counts as covered too,
+  // so edge decor never clips into it
+  const solids = all.filter((e) => e.opts.render !== false || e.opts.collide !== false);
+  const inside = (x, z, top) => solids.some((s) => x > s.min[0] - 1e-3 && x < s.max[0] + 1e-3 && z > s.min[2] - 1e-3 && z < s.max[2] + 1e-3 && (s.min[1] <= floorBottom || s.max[1] > top - 1.2));
   const pts = [];
   for (const s of slabs) {
     const [x0, , z0] = s.min, [x1, , z1] = s.max;
@@ -118,12 +122,31 @@ export function edgePoints(def, { spacing = 3, floorBottom = -2.5, offset = 0 } 
       for (let i = 0; i < n; i++) {
         const t = (i + 0.5) / n;
         const x = ax + (bx - ax) * t, z = az + (bz - az) * t;
-        if (inside(x + nx * 0.4, z + nz * 0.4)) continue;
+        if (inside(x + nx * 0.4, z + nz * 0.4, s.max[1])) continue;
         pts.push({ x: x + nx * offset, z: z + nz * offset, nx, nz });
       }
     }
   }
   return pts;
+}
+
+// Railings for the rail colliders from kit.rail(): posts every ~1.2 m, a top
+// bar and a mid bar, in each rail's colour.
+export function railings(group, entries) {
+  const posts = [], bars = [];
+  for (const e of entries) {
+    if (!e.opts.rail) continue;
+    const [x0, y0, z0] = e.min, [x1, y1, z1] = e.max;
+    const alongX = x1 - x0 >= z1 - z0, len = alongX ? x1 - x0 : z1 - z0;
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, h = y1 - y0, c = e.opts.color ?? 0x3a3f4c;
+    const n = Math.max(1, Math.round(len / 1.2));
+    for (let i = 0; i <= n; i++) { const t = i / n; posts.push({ p: alongX ? [x0 + len * t, y0 + h / 2, cz] : [cx, y0 + h / 2, z0 + len * t], s: [0.07, h, 0.07], c }); }
+    bars.push({ p: [cx, y1 - 0.04, cz], s: alongX ? [len, 0.08, 0.08] : [0.08, 0.08, len], c });
+    bars.push({ p: [cx, y0 + h * 0.5, cz], s: alongX ? [len, 0.05, 0.05] : [0.05, 0.05, len], c });
+  }
+  const geo = new THREE.BoxGeometry(1, 1, 1), mat = std(0xffffff, 0.5, 0.5);
+  instanced(group, geo, mat, posts);
+  instanced(group, geo, mat, bars);
 }
 
 // Canvas texture helper (sRGB, repeat)

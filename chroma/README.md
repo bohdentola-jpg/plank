@@ -137,16 +137,28 @@ color.
 
 ### Stages
 
-| Stage | Setting | Size |
-| --- | --- | --- |
-| Tangerine Terminal | Shipping docks surrounded by water | 42 × 80 m |
-| Skyline Courts | Sunset rooftop court with open light-wells | 40 × 72 m |
-| Fizzwater Works | Soda bottling plant on a harbour pier, with climbable silos | 58 × 114 m |
-| Mesa Bazaar | Desert market terraces climbing to a central plaza, canyon all around | 60 × 116 m |
-| Frostbite Park | Winter skate park with a bowl, quarter-pipes and icy water | 56 × 112 m |
+Nine stages, each with its own setting, time of day and sky. Every map has several lanes
+and flanks, high ground you reach by ramps and stairs (or by swimming up walls you've
+inked), and landmarks to find your way.
+
+| Stage | Setting | Size | Places |
+| --- | --- | --- | --- |
+| Tangerine Terminal | Sunny container docks surrounded by water | 52 × 96 m | Two-tier container canyon with a catwalk on top, a warehouse with a roof walk, fuel tanks, water slips, a zig-zag loading deck under a gantry crane |
+| Skyline Courts | Sunset rooftops above the city | 52 × 96 m | Separate roofs at different heights with alleys and bridges, a water-tower lookout, stair housing, greenhouse, bleachers, the basketball court in the middle |
+| Fizzwater Works | Soda bottling plant on a harbour pier, noon | 58 × 114 m | Climbable silos, conveyor lines, the Carbonator deck |
+| Mesa Bazaar | Desert market terraces at dusk, canyon all around | 60 × 116 m | Market stalls, gate towers, terraces climbing to a central plaza |
+| Frostbite Park | Winter skate park on a frozen lake | 56 × 112 m | A bowl, quarter-pipes, a lift-station perch, icy water |
+| Glowtide Pier | Night-time amusement pier | 76 × 144 m | Boardwalk fingers split by channels, an arcade hall with a walkable roof, a coaster catwalk and high bridge, a sunken bumper-car pit, bandstands, the carousel, Ferris wheels |
+| Canopy Ruins | Jungle temple ruins on a river, misty dawn | 84 × 136 m | A low river middle with a causeway, rope bridges and logs, a step pyramid with a tunnel through it, an aqueduct, a sunken courtyard, a pillared hall |
+| Gale Point | Stormy cliff-top wind farm | 64 × 124 m | A bunker through a rock spine, a turbine catwalk over a chasm, the radar ridge, a lighthouse, a blowhole crossed by a grated bridge |
+| Rivet Railyard | Freight yard between canals at sunset | 68 × 128 m | Parked trains to weave between, swim under or climb, a walk-through boxcar, a footbridge onto the covered platform, a signal box on stilts, the turntable pit |
+
+Tips: in squid form you can swim through low gaps, such as under the Railyard's wagons and
+the turntable bridge. Bots know every floor, including the ones under bridges and roofs.
 
 The Clash Tower runs a **live rotation** of two stages that changes every 20 minutes. The
-news and the big screen tell you which.
+news and the big screen tell you which, and the lobby and private rooms show a map preview
+of the stage you pick.
 
 ### Prism Plaza
 
@@ -324,6 +336,11 @@ node chroma/tools/housetest.mjs           # house: grab a weapon, door, plaza + 
 node chroma/tools/storytest.mjs [s1 s2 s3 hub shop migrate cycle ending l1..l15] [--shots]  # story (STORY_SLOW=<factor> on slow machines)
 node chroma/tools/modetest.mjs            # Zone Clash + Hue Hoops CPU matches on 2 stages: captures / frequent scoring / results, plus a scripted Hue Hoops shot-assist check
 node chroma/tools/scopetest.mjs           # charger scope: mouse / F / gamepad charge, zoom, lens + reticle, slower look, release fires, scope: false
+node chroma/tools/stagecheck.mjs [stage]  # layout checks: z-fighting faces, overlapping solids, nav islands, spawns, mode spots
+node chroma/tools/stagetest.mjs [stage ...] [--no-match] [--time 60] [--audit-only] [--bench-only]  # per stage: layout checks, screenshots
+                                          # (map, obliques, spawn, mid, lobby preview), decor-vs-geometry audit, render cost,
+                                          # and a short bot Turf Rush checking nav to key spots + coverage for both teams;
+                                          # the audit lists decor clipping into the level and props you could walk through
 node chroma/tools/nettest.mjs --mode zones|hoops  # online private match in a new mode
 node chroma/tools/shot.mjs "index.html?quick&skipintro&qa&autoplay&fast&sim=5&mode=hoops&stage=mesa&time=60" hoops.png --wait 40000
 node chroma/tools/overlaptest.mjs [plaza tower house hub hub2 hub3 gear heads] [--shots] [--all] [--quick]  # model overlap audit
@@ -351,7 +368,7 @@ URL flags:
 | `?story[=hub\|hub2\|hub3\|l1..l15]` | Straight into story mode (a hub or a level) |
 | `?tower[=0..5]` | Straight into the Clash Tower (optionally on a floor) |
 | `&mode=turf\|zones\|hoops` | Pick the mode for `?quick` (Turf Rush, Zone Clash, Hue Hoops) |
-| `&stage=terminal\|skyline\|fizzwater\|mesa\|frostbite` | Pick the stage |
+| `&stage=terminal\|skyline\|fizzwater\|mesa\|frostbite\|pier\|ruins\|gale\|railyard` | Pick the stage |
 | `&weapon=<id>` | Pick the weapon |
 | `&skill=easy\|normal\|hard` | Bot difficulty |
 | `&time=<seconds>` | Match length |

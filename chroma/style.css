@@ -459,3 +459,8 @@ button { font: inherit; cursor: pointer; }
 .hd-sw:hover { transform: scale(1.12); } .hd-sw.sel { box-shadow: 0 0 0 3px var(--ink), 0 0 0 5px var(--sun); }
 #house-cursor { position: fixed; left: -9px; top: -9px; width: 18px; height: 18px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 2px var(--ink); z-index: 45; pointer-events: none; display: none; }
 @media (max-width: 900px) { .hc-cols { grid-template-columns: 1fr; } .hcat .panel.shopwide { width: 94vw; } .hd-styles { display: none; } }
+
+/* stage preview (lobby + private room): top-down map from the layout */
+.stage-prev { margin-top: 10px; }
+.stage-prev canvas { display: block; width: 100%; max-width: 320px; aspect-ratio: 32 / 15; border-radius: 10px; background: #1b1e2b; box-shadow: 0 2px 10px rgba(0,0,0,.35); }
+.stage-prev small { display: block; margin-top: 6px; color: #cfc8ff; line-height: 1.35; max-width: 320px; }

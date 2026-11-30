@@ -27,7 +27,7 @@ const base = `http://127.0.0.1:${server.address().port}/chroma/index.html`;
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i >= 0 ? process.argv[i + 1] : d; };
 const modes = arg('modes', 'zones,hoops').split(',');
 // two stages per mode by default (override with --stages a,b)
-const STAGES = { zones: ['terminal', 'mesa'], hoops: ['terminal', 'skyline'] };
+const STAGES = { zones: ['terminal', 'railyard'], hoops: ['skyline', 'gale'] };
 const stagesFor = (mode) => (arg('stages', null) ? arg('stages').split(',') : STAGES[mode] || ['terminal']);
 const TIME = +arg('time', '0'); // 0 = per-mode default (zones 90 s, hoops a full 180 s, to judge how often it scores)
 const sim = +arg('sim', '6');

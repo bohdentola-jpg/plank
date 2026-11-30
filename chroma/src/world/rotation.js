@@ -13,5 +13,5 @@ export function currentRotation(now = Date.now()) {
   for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
   const pair = ids.slice(0, Math.min(2, ids.length));
   const msLeft = SLOT_MS - (now % SLOT_MS);
-  return { ids: pair, names: pair.map((id) => stageInfo(id).name), minutesLeft: Math.ceil(msLeft / 60000) };
+  return { ids: pair, names: pair.map((id) => stageInfo(id).name), quips: pair.map((id) => stageInfo(id).quip || null), minutesLeft: Math.ceil(msLeft / 60000) };
 }

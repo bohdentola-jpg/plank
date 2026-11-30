@@ -5,6 +5,7 @@ import { MODES } from '../net/room.js';
 import { SKIN_TONES, EYE_COLORS, CRESTS, PATTERNS, PATTERN_COLORS, BOTTOMS, CREST_LABEL, PATTERN_LABEL, HATS, CLOTHES, SHOES, ABILITIES } from '../actors/gear.js';
 import { COLOR_PAIRS, hexToCss } from '../util.js';
 import { STAGE_IDS, stageInfo } from '../world/stage.js';
+import { drawStageMap } from '../world/stagemap.js';
 import { TongueSnack } from './minigame.js';
 
 const SPLAT = 'M50 4c8 0 9 13 17 14s15-9 21-2-5 15 0 22 16 6 12 16-16 3-20 9 1 19-8 21-11-10-19-8-10 15-19 11 1-15-6-20-19 2-20-8 11-11 10-19-13-8-11-17 14-5 20-11-2-22 6-25 8 8 15 6 3-7 9-7z';
@@ -286,7 +287,7 @@ export class Menus {
       <div class="room-teams"><div class="rteam" data-team="1"><h3>ALPHA</h3><div class="rlist"></div></div><div class="rteam" data-team="2"><h3>BRAVO</h3><div class="rlist"></div></div></div>
       <div class="room-cols">
         <div><h3>Your weapon</h3><div class="wpick"></div></div>
-        <div class="room-settings"></div>
+        <div><div class="room-settings"></div><div class="stage-prev room-prev"><canvas width="320" height="150"></canvas><small></small></div></div>
       </div>
       <div class="room-snack ${priv ? '' : 'open'}"><button class="mini snack-toggle">🎮 TONGUE SNACK — play while you wait</button><div class="mg-slot"></div></div>
       <div class="lobby-actions"><button class="btn ghost" data-back>LEAVE ROOM</button><div class="room-start"></div></div>
@@ -351,6 +352,7 @@ export class Menus {
         const stName = s.stage === 'random' ? 'Random' : s.stage === 'rotation' ? 'Rotation pick' : stageInfo(s.stage)?.name;
         put(set, `<h3>Match</h3><div class="set-ro">${MODES[s.mode]?.name || 'Turf Rush'} · ${stName} · ${s.time / 60} min · CPUs ${s.bots ? 'on' : 'off'} (${s.skill})</div>`);
       }
+      this.stagePreview(node.querySelector('.room-prev'), s.stage === 'rotation' ? currentRotation().ids : s.stage);
       // start button
       const startEl = node.querySelector('.room-start');
       if (host && room.phase === 'lobby') {
@@ -383,6 +385,28 @@ export class Menus {
 
   closeNetRoom() { this._netRoomClose?.(); }
 
+  // Stage preview: top-down map(s) + one-line description. ids: a stage id, a
+  // list of ids (the rotation pair) or 'random'.
+  stagePreview(box, ids) {
+    if (!box) return;
+    const list = ids === 'random' ? [] : [].concat(ids).filter((id) => stageInfo(id));
+    const key = list.join(',');
+    if (box._key === key) return;
+    box._key = key;
+    const cv = box.querySelector('canvas'), txt = box.querySelector('small');
+    box.style.display = list.length ? '' : 'none';
+    if (!list.length) return;
+    const ctx = cv.getContext('2d');
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    const w = cv.width / list.length;
+    list.forEach((id, i) => {
+      const tmp = document.createElement('canvas'); tmp.width = Math.floor(w) - (list.length > 1 ? 4 : 0); tmp.height = cv.height;
+      drawStageMap(tmp, stageInfo(id), { pad: 6 });
+      ctx.drawImage(tmp, Math.round(i * w), 0);
+    });
+    txt.innerHTML = list.map((id) => `<b>${stageInfo(id).name}</b>${list.length === 1 && stageInfo(id).blurb ? ` · ${stageInfo(id).blurb}` : ''}`).join(' &nbsp;/&nbsp; ');
+  }
+
   // ------------------------------------------------------------ lobby
   // mode: optional preset ('turf' | 'zones' | 'hoops'), e.g. from a tower floor
   lobby({ onStart, onClose, mode: preset }) {
@@ -406,6 +430,7 @@ export class Menus {
           <h3>Stage</h3>
           <div class="stages">${['rotation', ...rot.ids, 'random'].map((id) => `<button class="chip ${id === stage ? 'sel' : ''}" data-st="${id}">${id === 'random' ? 'Any stage' : id === 'rotation' ? 'Rotation pick' : stageInfo(id).name}</button>`).join('')}</div>
           <p class="hint">Live rotation changes in <b>${rot.minutesLeft} min</b>.</p>
+          <div class="stage-prev lobby-prev"><canvas width="320" height="150"></canvas><small></small></div>
         </div>
       </div>
       <div class="lobby-slots"></div>
@@ -416,7 +441,9 @@ export class Menus {
     </div></div>`);
     const close = this.open(node);
     const sel = (attr, v) => node.querySelectorAll(`[data-${attr}]`).forEach((b) => b.classList.toggle('sel', b.dataset[attr] === v));
-    node.querySelectorAll('[data-st]').forEach((b) => b.onclick = () => { stage = b.dataset.st; sel('st', stage); this.sfx('ui_select'); });
+    const prev = () => this.stagePreview(node.querySelector('.lobby-prev'), stage === 'rotation' ? rot.ids : stage);
+    node.querySelectorAll('[data-st]').forEach((b) => b.onclick = () => { stage = b.dataset.st; sel('st', stage); prev(); this.sfx('ui_select'); });
+    prev();
     node.querySelectorAll('[data-w]').forEach((b) => b.onclick = () => { weapon = b.dataset.w; sel('w', weapon); this.sfx('ui_select'); });
     node.querySelectorAll('[data-k]').forEach((b) => b.onclick = () => { skill = b.dataset.k; sel('k', skill); this.sfx('ui_select'); });
     node.querySelectorAll('[data-md]').forEach((b) => b.onclick = () => {

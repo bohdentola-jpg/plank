@@ -82,6 +82,23 @@ await step('nav: path over ramp + around wall', () => {
   if (!p2) throw new Error('no path around wall');
 });
 
+await step('nav: floors under a bridge and the deck on top are both walkable', () => {
+  const paint = new PaintSystem({ size: 1024, tpm: 4 });
+  const lvl = new Level(paint);
+  lvl.box([-10, -2, -10], [10, 0, 10], { mat: 'floor' });
+  lvl.box([-10, 3.0, -1.5], [6, 3.4, 1.5], { mat: 'grate', bottom: true }); // bridge across the floor
+  lvl.ramp([6, 0, -1.5], [10, 3.4, 1.5], '-x', { mat: 'grate' });          // ramp up to it
+  lvl.build();
+  const nav = new NavGrid(lvl, { minX: -10, maxX: 10, minZ: -10, maxZ: 10 }, 1);
+  if (nav.L < 2) throw new Error('no second nav layer under the bridge');
+  const under = nav.path(new THREE.Vector3(-4, 0, -8), new THREE.Vector3(-4, 0, 8));
+  if (!under || under.some((p) => p.y > 0.1)) throw new Error('no path along the floor under the bridge');
+  const over = nav.path(new THREE.Vector3(8, 0, -6), new THREE.Vector3(-8, 3.4, 0));
+  if (!over || Math.abs(over[over.length - 1].y - 3.4) > 0.01) throw new Error('no path up the ramp onto the bridge');
+  // a fighter jumping under the bridge bumps its head instead of popping out sideways
+  if (lvl.ceilingAt(-4, 0, 1.4, 0.3) !== 3.0) throw new Error('ceilingAt ' + lvl.ceilingAt(-4, 0, 1.4, 0.3));
+});
+
 await step('stage layouts are point-symmetric', async () => {
   const { stageInfo, STAGE_IDS } = await import('../src/world/stage.js');
   for (const id of STAGE_IDS) {
@@ -155,8 +172,21 @@ await step('mode layouts: zones + hoop pads on walkable floor, symmetric, reacha
   }
 });
 
+await step('stage geometry: no z-fighting faces, spawns flat and clear, mode spots reachable by bots', async () => {
+  const { checkStage } = await import('./stagecheck.mjs');
+  const { STAGE_IDS } = await import('../src/world/stage.js');
+  const bad = [];
+  for (const id of STAGE_IDS) {
+    const { errors, info } = checkStage(id);
+    for (const e of errors) bad.push(`${id}: ${e}`);
+    const big = (info.islands || []).filter((i) => i.size >= 12);
+    if (big.length) bad.push(`${id}: bots can't reach ${big.map((i) => `${i.size} m2 at (${i.at})`).join(', ')}`);
+  }
+  if (bad.length) throw new Error(bad.slice(0, 5).join(' | '));
+});
+
 await step('all modules parse + import', async () => {
-  const mods = ['util', 'engine/post', 'engine/input', 'world/env', 'world/textures', 'world/materials', 'world/plaza', 'world/stage',
+  const mods = ['util', 'engine/post', 'engine/input', 'world/env', 'world/textures', 'world/materials', 'world/plaza', 'world/stage', 'world/stagemap', 'world/stages/kit',
     'actors/character', 'actors/gear', 'world/news', 'world/rotation', 'actors/fighter', 'actors/weapons', 'actors/player', 'fx/particles', 'ui/hud', 'ui/menus', 'modes/battle', 'modes/plaza', 'audio'];
   mods.push('story/kit', 'story/info', 'story/progress', 'story/course', 'story/build', 'story/props', 'story/enemies', 'story/enemies2', 'story/mechanics', 'story/npcs', 'story/boss', 'story/boss2', 'story/boss3', 'story/hubs', 'story/sector1', 'story/sector2', 'story/sector3', 'story/levels', 'story/dialogue', 'story/hud', 'modes/story');
   mods.push('net/transport', 'net/room', 'net/netbattle', 'ui/minigame', 'world/tower', 'modes/tower');
