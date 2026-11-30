@@ -2,7 +2,7 @@
 // its Chromeleon model. Driven by an "intent" written by PlayerControl or a Bot.
 import * as THREE from 'three';
 import { Dripkin } from './character.js';
-import { WEAPONS, SUBS, posOf } from './weapons.js';
+import { WEAPONS, SUBS, PAINT_TUNE, posOf } from './weapons.js';
 import { gearMods, migrateLook } from './gear.js';
 import { NONE } from '../world/paint.js';
 import { clamp, damp, dampAngle, angleDiff, rand } from '../util.js';
@@ -428,7 +428,7 @@ export class Fighter {
     if (this.world.listener) m.lodFor(this.world.listener);
     m.root.position.copy(this.pos);
     m.root.rotation.y = this.yaw;
-    m.root.visible = this.alive;
+    m.root.visible = this.alive && !this.scopeHide;
     const back = hs > 0.5 && Math.cos(angleDiff(this.yaw, Math.atan2(this.vel.x, this.vel.z))) < -0.3;
     m.setInk(this.ink);
     if (this.form === 'goo' && this.climbing && this.wall) m.root.rotation.y = Math.atan2(-this.wall.nx, -this.wall.nz);
@@ -606,7 +606,7 @@ export class Fighter {
             const reach = brush ? 0.75 : 1.05;
             _v.set(this.pos.x + fx * reach, this.pos.y + 0.4, this.pos.z + fz * reach);
             const down = w.level.raycast(_v, _w.set(0, -1, 0), 1.2);
-            if (down) w.combat.paint(this, down.point, d.rollWidth, { wobble: 0.08 });
+            if (down) w.combat.paint(this, down.point, d.rollWidth * PAINT_TUNE.roll, { wobble: 0.08 });
             for (const f of w.fighters) {
               if (!f.alive || f.team === this.team || f.invuln > 0) continue;
               const dx = f.pos.x - this.pos.x, dz = f.pos.z - this.pos.z;
@@ -693,7 +693,7 @@ export class Fighter {
 
   // charger laser sight: visible to everyone, gives away the sniper
   updateLaser() {
-    const on = this.charging && this.weapon.type === 'charger' && this.alive;
+    const on = this.charging && this.weapon.type === 'charger' && this.alive && !this.scopeHide; // (a scoped player's own laser hides; everyone else still sees it)
     if (!on) { if (this.laser) this.laser.visible = false; return; }
     if (!this.laser) {
       const g = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true);

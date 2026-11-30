@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { buildBombModel, OUTLINE_MAT } from './character.js';
 import { rand, clamp, segCapsuleDistSq } from '../util.js';
+import { inkDropMaterial } from '../fx/particles.js';
 
 export const WEAPONS = {
   spritzer: {
@@ -91,6 +92,13 @@ export const WEAPONS = {
 };
 export const WEAPON_IDS = Object.keys(WEAPONS);
 
+// Global inking tune, applied by Combat to every weapon (so the table above stays as is):
+// splats are 12% wider (~+25% area per hit), trail drops land every 0.82x the distance,
+// and rollers/brushes roll a further 6% wider.
+export const PAINT_TUNE = { radius: 1.12, trailGap: 0.82, roll: 1.06 };
+// Every charger gets a real scope (zoom + lens overlay while charging) unless its def says `scope: false`.
+export const hasScope = (def) => def?.type === 'charger' && def.scope !== false;
+
 export const SUBS = {
   bomb: { name: 'Splash Bomb', ink: 0.65, desc: 'A classic bomb. Bounces, beeps, bursts.' },
   sticky: { name: 'Sticky Bomb', ink: 0.7, desc: 'Sticks to any surface and lets out a huge blast.' },
@@ -121,8 +129,7 @@ export class Combat {
     }
     this.cursor = 0;
     const geo = new THREE.SphereGeometry(1, 12, 10);
-    const mat = new THREE.MeshPhysicalMaterial({ roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.08 });
-    this.mesh = new THREE.InstancedMesh(geo, mat, this.max);
+    this.mesh = new THREE.InstancedMesh(geo, inkDropMaterial(), this.max);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.setColorAt(0, new THREE.Color());
     this.mesh.frustumCulled = false;
@@ -316,7 +323,7 @@ export class Combat {
     }
     if (victim) { end = vt; this.damage(victim, dmg, owner, 'beam'); }
     const col = this.color(owner.team);
-    for (let d = 1.2; d < end; d += 1.0) {
+    for (let d = 1.2; d < end; d += PAINT_TUNE.trailGap) {
       _a.copy(origin).addScaledVector(dir, d);
       const down = w.level.raycast(_a, _dn, 2.5 + d * 0.05);
       if (down) this.paint(owner, down.point, 0.42 + charge * 0.2);
@@ -458,7 +465,7 @@ export class Combat {
       if (owner === this.net.local) this.net.action({ m: 'paint', p: v3a(p), r: Math.round(r * 100) / 100, o: opts ? { drips: opts.drips || 0, wobble: opts.wobble } : null }, owner);
       return 0;
     }
-    const gained = this.world.paint.splat(p, r, owner.team, opts);
+    const gained = this.world.paint.splat(p, owner?.weapon ? r * PAINT_TUNE.radius : r, owner.team, opts); // story enemies have no weapon
     if (gained > 0) owner.addTurf?.(gained);
     return gained;
   }
@@ -623,7 +630,7 @@ export class Combat {
     p.travelled += step;
     if (p.trailEvery > 0) {
       p.trailAcc += step;
-      if (p.trailAcc >= p.trailEvery) {
+      if (p.trailAcc >= p.trailEvery * PAINT_TUNE.trailGap) {
         p.trailAcc = 0;
         const down = w.level.raycast(p.pos, _dn, p.kind === 'wave' ? 1.6 : 4);
         if (down) this.paint(p.owner, down.point, p.trail * rand(0.8, 1.15));

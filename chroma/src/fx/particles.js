@@ -3,6 +3,22 @@
 import * as THREE from 'three';
 import { rand } from '../util.js';
 
+// Glossy wet-ink material for droplets and ink projectiles (the instance colour is the
+// ink colour): a clear, fresnel-weighted top coat over a slightly self-lit body, so even
+// tiny drops stay saturated in shade and read like the painted ink on surfaces.
+export function inkDropMaterial() {
+  const mat = new THREE.MeshPhysicalMaterial({ roughness: 0.16, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.03, envMapIntensity: 1.1 });
+  mat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+{
+  float inkFr = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 2.0);
+  totalEmissiveRadiance += diffuseColor.rgb * (0.12 + 0.2 * (1.0 - inkFr));
+}`);
+  };
+  mat.customProgramCacheKey = () => 'inkdrop';
+  return mat;
+}
+
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0), _dir = new THREE.Vector3();
 
@@ -11,8 +27,7 @@ export class Particles {
     this.scene = scene;
     this.max = max;
     const geo = new THREE.SphereGeometry(1, 10, 8);
-    const mat = new THREE.MeshPhysicalMaterial({ roughness: 0.18, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08 });
-    this.drops = new THREE.InstancedMesh(geo, mat, max);
+    this.drops = new THREE.InstancedMesh(geo, inkDropMaterial(), max);
     this.drops.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.drops.setColorAt(0, new THREE.Color());
     this.drops.instanceColor.setUsage(THREE.DynamicDrawUsage);

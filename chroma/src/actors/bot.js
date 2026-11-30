@@ -290,7 +290,7 @@ export class Bot {
       // battle-mode objective (Zone Clash / Hue Hoops); null in Turf Rush
       const plan = this.plan = w.rules?.botPlan ? w.rules.botPlan(this) : null;
       if (plan?.carry) this.mode = 'carry';
-      else if (plan?.key === 'ball' && !(this.target && this.target.pos.distanceTo(f.pos) < 6)) this.mode = 'objective'; // loose ball beats a refill
+      else if (plan?.key === 'ball' && !(this.target && this.target.pos.distanceTo(f.pos) < 4)) this.mode = 'objective'; // loose ball beats a refill (and most fights)
       else if (f.ink < Math.max(0.14, f.weapon.type === 'charger' || f.weapon.type === 'stringer' ? f.weapon.ink : 0) && !(this.target && f.weapon.type === 'roller' && f.ink > 0.05)) this.mode = 'refill';
       else if (this.mode === 'refill' && f.ink < 0.85 && !(this.target && this.target.pos.distanceTo(f.pos) < 5)) this.mode = 'refill';
       else if (this.target && !(plan?.urgent && this.target !== plan.prefer && this.target.pos.distanceTo(f.pos) > 6)) this.mode = f.hp < 35 && f.ink < 0.3 ? 'retreat' : 'fight';
@@ -385,7 +385,7 @@ export class Bot {
       const aheadOwn = this.ownerAround(this.aim) === f.team;
       const hereOwn = f.surface === f.team;
       if (this.mode === 'carry') {
-        goo = hereOwn; // swim / lurk in our ink with the ball (it still glows)
+        goo = hereOwn && !this.plan?.walk; // swim / lurk in our ink with the ball (it still glows), unless the mode wants a walk
       } else if (this.mode === 'refill') {
         goo = hereOwn || (f.ink < 0.02);
         if (hereOwn && f.ink < 0.85) { mx *= 0.2; mz *= 0.2; if (!this.path || this.pi >= this.path.length) { mx = 0; mz = 0; } }

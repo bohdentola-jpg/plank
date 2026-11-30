@@ -44,6 +44,7 @@ const COMPOSITE_FRAG = /* glsl */`
 uniform sampler2D tScene; uniform sampler2D tBloom;
 uniform float uBloom, uExposure, uSat, uVignette, uTime, uFlash, uContrast;
 uniform vec3 uFlashColor; uniform vec3 uTint; uniform float uDesat;
+uniform float uScope, uScopeR, uAspect;
 varying vec2 vUv;
 vec3 aces(vec3 x) {
   const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
@@ -55,8 +56,26 @@ vec3 toSRGB(vec3 c) {
 }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main() {
-  vec3 c = texture2D(tScene, vUv).rgb;
-  vec3 b = texture2D(tBloom, vUv).rgb;
+  vec3 c, b;
+  float lens = 1.0, lr = 0.0;
+  if (uScope > 0.001) {
+    // charger scope: a round lens that irises in, squeezes and fringes toward its rim
+    vec2 q = (vUv - 0.5) * (uAspect >= 1.0 ? vec2(uAspect, 1.0) : vec2(1.0, 1.0 / uAspect));
+    float ease = uScope * uScope * (3.0 - 2.0 * uScope);
+    float R = mix(1.25, uScopeR, ease);
+    lr = length(q) / R;
+    float rim = smoothstep(0.45, 1.0, lr);
+    vec2 uv = 0.5 + (vUv - 0.5) * (1.0 - ease * 0.07 * rim * lr);
+    float ca = ease * 0.0075 * rim;
+    c = vec3(texture2D(tScene, 0.5 + (uv - 0.5) * (1.0 + ca)).r, texture2D(tScene, uv).g, texture2D(tScene, 0.5 + (uv - 0.5) * (1.0 - ca)).b);
+    b = texture2D(tBloom, uv).rgb;
+    lens = 1.0 - smoothstep(1.0 - 0.012 / R, 1.0, lr);
+    c *= mix(1.0, mix(1.0, 0.5, smoothstep(0.55, 1.0, lr)), ease);
+    c *= mix(vec3(1.0), vec3(0.95, 1.0, 1.05), ease);
+  } else {
+    c = texture2D(tScene, vUv).rgb;
+    b = texture2D(tBloom, vUv).rgb;
+  }
   c += b * uBloom;
   c *= uExposure * uTint;
   c = aces(c);
@@ -67,6 +86,7 @@ void main() {
   float v = 1.0 - dot(q, q) * uVignette * 2.2;
   c *= clamp(v, 0.0, 1.0);
   c = mix(c, uFlashColor, uFlash);
+  if (uScope > 0.001) c = mix(c, vec3(0.001, 0.001, 0.002) + c * 0.004, (1.0 - lens) * min(1.0, uScope * 3.0)) + vec3(0.5, 0.75, 1.0) * 0.08 * smoothstep(0.9, 0.995, lr) * lens * uScope;
   vec3 o = toSRGB(c);
   o += (hash(vUv * 1000.0 + uTime) - 0.5) / 255.0;
   gl_FragColor = vec4(o, 1.0);
@@ -113,6 +133,7 @@ export class Post {
         uBloom: { value: 0.55 }, uExposure: { value: 1.0 }, uSat: { value: 1.12 }, uVignette: { value: 0.55 },
         uTime: { value: 0 }, uFlash: { value: 0 }, uFlashColor: { value: new THREE.Color(1, 1, 1) },
         uContrast: { value: 1.04 }, uTint: { value: new THREE.Color(1, 1, 1) }, uDesat: { value: 0 },
+        uScope: { value: 0 }, uScopeR: { value: 0.44 }, uAspect: { value: 1 },
       },
     });
     this.threshold = 1.0;
@@ -174,6 +195,10 @@ export class Post {
     u.uBloom.value = this.bloomStrength;
     u.uTime.value = this.time % 100;
     u.uFlash.value = this.flash;
+    // charger scope lens (set by CameraRig on the camera it drives)
+    const sc = camera.userData.scope;
+    u.uScope.value = sc ? sc.k : 0;
+    if (sc) { u.uScopeR.value = sc.r; u.uAspect.value = this.w / Math.max(1, this.h); }
     this.pass(this.compMat, null);
   }
 

@@ -26,7 +26,8 @@ export class PaintSystem {
       uColA: { value: this.colors[1] },
       uColB: { value: this.colors[2] },
       uNoise: { value: null },
-      uInkBump: { value: 0.55 },
+      uInkBump: { value: 0.03 }, // ink layer height scale (metres), set from the texel density in finalize()
+      uPaintTexel: { value: 1 / size },
       uTime: { value: 0 },
     };
     this.frameGain = [0, 0, 0];
@@ -74,6 +75,7 @@ export class PaintSystem {
     tex.needsUpdate = true;
     this.texture = tex;
     this.uniforms.uPaint.value = tex;
+    this.uniforms.uInkBump.value = INK_LOOK.thick / this.tpm;
     this.floorTotal = 0;
     for (const f of this.faces) {
       f.cw = Math.ceil(f.w * this.tpm); f.ch = Math.ceil(f.h * this.tpm);
@@ -376,6 +378,20 @@ export class PaintSystem {
 // ---------------------------------------------------------------------------
 // Shader patch: turns any MeshStandardMaterial into a paint-receiving surface.
 // Geometry needs attributes: paintUv (vec2) and faceInfo (vec4: s, t, w, h).
+//
+// The ink reads as a thick, wet, glossy layer:
+//  - its height field comes from the coverage itself: two extra atlas taps give the
+//    coverage gradient (step widened to the pixel footprint so it stays smooth far
+//    away), projected to screen space and fed to a derivative bump map, so every blob
+//    gets a rounded raised edge that catches the light;
+//  - the noise that roughens the edges also drives soft ripples inside the blobs;
+//  - a darker rim band where the ink is thickest at the edge, a slightly richer
+//    colour and gentle mottling inside the blobs;
+//  - a wet top coat: tight sun glints (a normalised Blinn lobe that widens with the
+//    pixel footprint, so it doesn't sparkle in the distance) and stronger, fresnel-
+//    weighted sky reflections.
+// Per pixel that's 3 paint-atlas taps + 2 noise taps (the old shader used 15).
+export const INK_LOOK = { thick: 0.26, ripple: 0.026, rim: 0.3, gloss: 0.6, glint: 0.0012, sat: 1.16 };
 export function makePaintable(material, paint, opts = {}) {
   const bevel = opts.bevel ?? 0.16;
   const aoStr = opts.ao ?? 1.0;
@@ -401,68 +417,83 @@ uniform sampler2D uNoise;
 uniform vec3 uColA;
 uniform vec3 uColB;
 uniform float uInkBump;
+uniform float uPaintTexel;
 uniform float uBevel;
 uniform float uAOStr;
 uniform float uTime;
 varying vec2 vPaintUv;
 varying vec4 vFaceInfo;
 varying vec3 vPW;
+// derivative bump map (Mikkelsen) with un-normalised screen derivatives, so dHdxy is
+// a height change in world metres per pixel and the tilt matches the real slope
 vec3 inkPerturb(vec3 surf_pos, vec3 surf_norm, vec2 dHdxy, float faceDir) {
-  vec3 vSigmaX = normalize(dFdx(surf_pos));
-  vec3 vSigmaY = normalize(dFdy(surf_pos));
+  vec3 vSigmaX = dFdx(surf_pos);
+  vec3 vSigmaY = dFdy(surf_pos);
   vec3 R1 = cross(vSigmaY, surf_norm);
   vec3 R2 = cross(surf_norm, vSigmaX);
   float fDet = dot(vSigmaX, R1) * faceDir;
   vec3 vGrad = sign(fDet) * (dHdxy.x * R1 + dHdxy.y * R2);
   return normalize(abs(fDet) * surf_norm - vGrad);
-}
-float inkHeightAt(vec2 puv, vec2 nuv) {
-  vec4 p = texture2D(uPaint, puv);
-  float n1 = texture2D(uNoise, nuv * 0.21).r;
-  float n2 = texture2D(uNoise, nuv * 0.9 + 0.37).g;
-  float n3 = texture2D(uNoise, nuv * 2.6 + 0.11).r;
-  float m = max(p.r, p.g) + (n1 - 0.5) * 0.34 + (n2 - 0.5) * 0.1;
-  float body = smoothstep(0.32, 0.72, m);
-  return body * (1.0 + (n3 - 0.5) * 0.3 + (n2 - 0.5) * 0.45);
 }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 vec4 pnt = texture2D(uPaint, vPaintUv);
 vec2 nuv = vec2(vPW.x + vPW.y * 0.71, vPW.z - vPW.y * 0.53);
-float nz = texture2D(uNoise, nuv * 0.21).r;
-float nz2 = texture2D(uNoise, nuv * 0.9 + 0.37).g;
-float na = (nz - 0.5) * 0.34 + (nz2 - 0.5) * 0.1;
+vec4 nzA = texture2D(uNoise, nuv * 0.21);
+vec4 nzB = texture2D(uNoise, nuv * 0.9 + 0.37);
+float na = (nzA.r - 0.5) * 0.34 + (nzB.g - 0.5) * 0.1;
 float inkA = smoothstep(0.43, 0.57, pnt.r + na);
 float inkB = smoothstep(0.43, 0.57, pnt.g + na);
 float ink = clamp(inkA + inkB, 0.0, 1.0);
+float inkM = max(pnt.r, pnt.g) + na;
 vec3 inkCol = (inkA * uColA + inkB * uColB) / max(inkA + inkB, 1e-3);
-inkCol *= 0.88 + 0.2 * nz2;
+inkCol = max(mix(vec3(dot(inkCol, vec3(0.299, 0.587, 0.114))), inkCol, ${INK_LOOK.sat.toFixed(3)}), 0.0);
+float inkRim = 1.0 - smoothstep(0.5, 0.97, inkM);
+inkCol *= (1.0 - ${INK_LOOK.rim.toFixed(3)} * inkRim) * (0.9 + 0.2 * nzA.g);
 float bevelE = min(min(vFaceInfo.x, vFaceInfo.z - vFaceInfo.x), min(vFaceInfo.y, vFaceInfo.w - vFaceInfo.y));
 float bevelL = 1.0 - smoothstep(0.0, 0.07, bevelE);
 diffuseColor.rgb *= 1.0 + bevelL * uBevel;
 diffuseColor.rgb = mix(diffuseColor.rgb, inkCol, ink);
 float aoV = mix(1.0, pnt.b, uAOStr);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-roughnessFactor = mix(roughnessFactor, 0.1 + nz2 * 0.08, ink);`)
+roughnessFactor = mix(roughnessFactor, 0.09 + nzB.r * 0.08, ink);`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
 metalnessFactor = mix(metalnessFactor, 0.0, ink);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 {
-  normal = normalize(mix(normal, nonPerturbedNormal, ink * 0.92));
-  vec2 dPx = dFdx(vPaintUv), dPy = dFdy(vPaintUv);
-  vec2 dNx = dFdx(nuv), dNy = dFdy(nuv);
-  float h0 = inkHeightAt(vPaintUv, nuv);
-  float hx = inkHeightAt(vPaintUv + dPx, nuv + dNx) - h0;
-  float hy = inkHeightAt(vPaintUv + dPy, nuv + dNy) - h0;
-  normal = inkPerturb(-vViewPosition, normal, vec2(hx, hy) * uInkBump, faceDirection);
+  normal = normalize(mix(normal, nonPerturbedNormal, ink));
+  vec2 dUx = dFdx(vPaintUv), dUy = dFdy(vPaintUv);
+  float stp = max(uPaintTexel, max(length(dUx), length(dUy)));
+  vec2 pX = texture2D(uPaint, vPaintUv + vec2(stp, 0.0)).rg;
+  vec2 pY = texture2D(uPaint, vPaintUv + vec2(0.0, stp)).rg;
+  float c0 = max(pnt.r, pnt.g);
+  vec2 gUv = vec2(max(pX.r, pX.g) - c0, max(pY.r, pY.g) - c0) / stp;
+  vec2 gS = vec2(dot(gUv, dUx), dot(gUv, dUy)) + vec2(dFdx(na), dFdy(na));
+  float tE = clamp((inkM - 0.4) / 0.24, 0.0, 1.0);
+  vec2 dH = gS * (6.0 * tE * (1.0 - tE) / 0.24) * uInkBump;
+  dH += vec2(dFdx(nzA.b), dFdy(nzA.b)) * (${INK_LOOK.ripple.toFixed(4)} * ink);
+  normal = inkPerturb(-vViewPosition, normal, dH, faceDirection);
 }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-totalEmissiveRadiance += inkCol * ink * 0.06;`)
+totalEmissiveRadiance += inkCol * ink * 0.07;`)
+      .replace('#include <lights_fragment_begin>', `#include <lights_fragment_begin>
+vec3 inkGlint = vec3(0.0);
+#if NUM_DIR_LIGHTS > 0 && defined( RE_Direct )
+if (ink > 0.0) {
+  vec3 gH = normalize(directLight.direction + geometryViewDir);
+  float gNH = saturate(dot(geometryNormal, gH));
+  float gNL = saturate(dot(geometryNormal, directLight.direction));
+  float gSp = mix(2400.0, 140.0, smoothstep(0.003, 0.07, length(fwidth(vPW))));
+  float gF = 1.0 + 2.0 * pow(1.0 - saturate(dot(geometryViewDir, gH)), 5.0);
+  inkGlint = directLight.color * (gNL * pow(gNH, gSp) * (gSp + 8.0) * ${INK_LOOK.glint.toFixed(5)} * gF);
+}
+#endif`)
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
 reflectedLight.indirectDiffuse *= aoV;
-reflectedLight.indirectSpecular *= mix(aoV, 1.0, 0.35);
-reflectedLight.directDiffuse *= mix(1.0, aoV, 0.45);`);
+reflectedLight.indirectSpecular *= mix(aoV, 1.0, 0.35) * (1.0 + ink * ${INK_LOOK.gloss.toFixed(3)});
+reflectedLight.directDiffuse *= mix(1.0, aoV, 0.45);
+reflectedLight.directSpecular += inkGlint * ink;`);
   };
-  material.customProgramCacheKey = () => 'paintable' + bevel.toFixed(2);
+  material.customProgramCacheKey = () => 'paintable2' + bevel.toFixed(2);
   return material;
 }
 
@@ -478,6 +509,8 @@ export function makeNoiseTexture(size = 256) {
   const octs = [[8, 0.5, 11], [16, 0.25, 23], [32, 0.15, 37], [64, 0.1, 51]];
   const grids = octs.map(([c, , s]) => grid(c, s));
   const grids2 = octs.map(([c, , s]) => grid(c, s + 999));
+  const grids3 = octs.map(([c, , s]) => grid(c, s + 4242));
+  const amp3 = [0.3, 0.45, 0.25, 0]; // B: a smoother field for the wet ripples inside ink blobs
   const sample = (g, cells, x, y) => {
     const fx = x * cells, fy = y * cells;
     const xi = Math.floor(fx), yi = Math.floor(fy);
@@ -488,14 +521,15 @@ export function makeNoiseTexture(size = 256) {
     return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
   };
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    let n1 = 0, n2 = 0, norm = 0;
+    let n1 = 0, n2 = 0, n3 = 0, norm = 0;
     octs.forEach(([c, amp], k) => {
       n1 += sample(grids[k], c, x / size, y / size) * amp;
       n2 += sample(grids2[k], c, x / size, y / size) * amp;
+      if (amp3[k]) n3 += sample(grids3[k], c, x / size, y / size) * amp3[k];
       norm += amp;
     });
     const i = (y * size + x) * 4;
-    data[i] = (n1 / norm) * 255; data[i + 1] = (n2 / norm) * 255; data[i + 2] = 128; data[i + 3] = 255;
+    data[i] = (n1 / norm) * 255; data[i + 1] = (n2 / norm) * 255; data[i + 2] = n3 * 255; data[i + 3] = 255;
   }
   const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
