@@ -482,42 +482,54 @@ async function fogCheck(id, i) {
 async function galeCheck(id, i) {
   const r = await ev(async (i) => {
     const m = window.__chroma.mode, M = m.mech, g = M.gales[i], p = m.player, L = m.world.level;
-    // the most exposed walkable spot in the zone (nothing solid upwind)
-    let spot = null, best = -1;
-    for (let k = 0; k < 400; k++) {
-      const x = g.min.x + Math.random() * (g.max.x - g.min.x), z = g.min.z + Math.random() * (g.max.z - g.min.z);
-      const gr = L.groundAt(x, z, g.max.y, 0.4, g.max.y - g.min.y);
-      if (!Number.isFinite(gr.y) || gr.y < g.min.y || gr.y > g.max.y - 1) continue;
-      const P = new p.pos.constructor(x, gr.y + 0.02, z);
-      // room to be blown along: the same floor 1.6 m downwind (no wall, no drop)
-      let wx = g.dir[0], wz = g.dir[1];
-      if (g.radial) { const dl = Math.hypot(x - g.radial[0], z - g.radial[1]) || 1; wx = (x - g.radial[0]) / dl; wz = (z - g.radial[1]) / dl; }
-      let room = true;
-      for (const f of [0.6, 1.1, 1.6]) { const d2 = L.groundAt(x + wx * f, z + wz * f, gr.y + 1.6, 0.4, 2.2); if (!Number.isFinite(d2.y) || Math.abs(d2.y - gr.y) > 0.3) room = false; }
-      if (room && L.raycast(new p.pos.constructor(x, gr.y + 0.8, z), new p.pos.constructor(wx, 0, wz), 2.0)) room = false;
-      if (!room) continue;
-      if (g.radial) { const d = Math.hypot(x - g.radial[0], z - g.radial[1]); if (d > best) { best = d; spot = P; } }
-      else if (!M.sheltered({ pos: P }, g)) { spot = P; break; }
+    const V = p.pos.constructor;
+    // an exposed walkable spot in the zone (nothing solid upwind) with room to be blown along
+    // (the same floor up to 2 m downwind: no wall, no rail, no drop)
+    const pick = () => {
+      let spot = null, best = -1;
+      for (let k = 0; k < 500; k++) {
+        const x = g.min.x + Math.random() * (g.max.x - g.min.x), z = g.min.z + Math.random() * (g.max.z - g.min.z);
+        const gr = L.groundAt(x, z, g.max.y, 0.4, g.max.y - g.min.y);
+        if (!Number.isFinite(gr.y) || gr.y < g.min.y || gr.y > g.max.y - 1) continue;
+        const P = new V(x, gr.y + 0.02, z);
+        let wx = g.dir[0], wz = g.dir[1];
+        if (g.radial) { const dl = Math.hypot(x - g.radial[0], z - g.radial[1]) || 1; wx = (x - g.radial[0]) / dl; wz = (z - g.radial[1]) / dl; }
+        else { const dl = Math.hypot(wx, wz) || 1; wx /= dl; wz /= dl; }
+        let room = true;
+        for (let f = 0.3; f <= 2.01 && room; f += 0.25) { const d2 = L.groundAt(x + wx * f, z + wz * f, gr.y + 1.6, 0.45, 2.2); if (!Number.isFinite(d2.y) || Math.abs(d2.y - gr.y) > 0.25) room = false; }
+        for (const h of [0.25, 0.8, 1.3]) if (room && L.raycast(new V(x, gr.y + h, z), new V(wx, 0, wz), 2.3)) room = false;
+        if (!room) continue;
+        if (g.radial) { const d = Math.hypot(x - g.radial[0], z - g.radial[1]); if (d > best) { best = d; spot = P; } }
+        else if (!M.sheltered({ pos: P }, g)) { spot = P; break; }
+      }
+      return spot;
+    };
+    let out = null;
+    // (the spot is random: a couple of tries, in case one lands somewhere the probe misjudged)
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const spot = pick();
+      if (!spot) return out || { noSpot: true };
+      p.place(spot, 0); p.vel.set(0, 0, 0);
+      g.t = 0.2; // from calm, so the warning transition happens
+      let warned = false;
+      await window.__gw(() => { if (g.state === 'warn' && document.querySelector('#story-hud .sh-warn.on')) warned = true; if (g.state !== 'gust') { p.place(spot, 0); p.vel.set(0, 0, 0); } return g.state === 'gust'; }, 150000);
+      await window.__after(0.5, 60000);
+      const moved = Math.hypot(p.pos.x - spot.x, p.pos.z - spot.z);
+      // swimmers hold on
+      p.place(spot.clone(), 0); p.vel.set(0, 0, 0);
+      // (the gust reads the swim state after the player's own update: pin it there)
+      const pu = p.update;
+      p.update = function (dt) { pu.call(p, dt); p.form = 'goo'; p.submerged = true; };
+      g.t = g.calm + g.warn + 0.05;
+      await window.__after(0.5, 60000);
+      p.update = pu;
+      const held = Math.hypot(p.pos.x - spot.x, p.pos.z - spot.z);
+      p.form = 'kid'; p.submerged = false;
+      if (!p.alive) { p.respawn(); m.hud.splatted(false); }
+      out = { warned, moved, held, radial: !!g.radial, tries: attempt + 1, at: spot.toArray().map((v) => +v.toFixed(1)) };
+      if (warned && moved > 0.8 && held < moved * 0.5) break;
     }
-    if (!spot) return { noSpot: true };
-    p.place(spot, 0); p.vel.set(0, 0, 0);
-    g.t = 0.2; // from calm, so the warning transition happens
-    let warned = false;
-    await window.__gw(() => { if (g.state === 'warn' && document.querySelector('#story-hud .sh-warn.on')) warned = true; if (g.state !== 'gust') { p.place(spot, 0); p.vel.set(0, 0, 0); } return g.state === 'gust'; }, 150000);
-    await window.__after(0.5, 60000);
-    const moved = Math.hypot(p.pos.x - spot.x, p.pos.z - spot.z);
-    // swimmers hold on
-    p.place(spot.clone(), 0); p.vel.set(0, 0, 0);
-    // (the gust reads the swim state after the player's own update: pin it there)
-    const pu = p.update;
-    p.update = function (dt) { pu.call(p, dt); p.form = 'goo'; p.submerged = true; };
-    g.t = g.calm + g.warn + 0.05;
-    await window.__after(0.5, 60000);
-    p.update = pu;
-    const held = Math.hypot(p.pos.x - spot.x, p.pos.z - spot.z);
-    p.form = 'kid'; p.submerged = false;
-    if (!p.alive) { p.respawn(); m.hud.splatted(false); }
-    return { warned, moved, held, radial: !!g.radial };
+    return out;
   }, i);
   if (r.noSpot) { check(`${id}: gust zone ${i + 1} has an exposed spot`, false); return; }
   check(`${id}: gust ${i + 1}: streamers + warning first, then it shoves you; swimming in ink holds on`, r.warned && r.moved > 0.8 && r.held < r.moved * 0.5, JSON.stringify(r));
