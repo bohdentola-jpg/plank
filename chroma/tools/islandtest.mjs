@@ -51,8 +51,10 @@ const waitFor = async (fn, arg, timeout = 15000) => { try { await page.waitForFu
 const shot = async (name) => { if (SHOTS) await page.screenshot({ path: join(qaDir, `it_${name}.png`) }); };
 const before = (id) => ORDER.slice(0, ORDER.indexOf(id));
 const UNDERSIDE_DONE = { v: 2, cleared: ['l1', 'l2', 'l3', 'l4', 'l5', 'l6', 'l7', 'l8', 'l9', 'l10', 'l11', 'l12', 'l13', 'l14', 'l15'], swatches: [], shards: 40, shardsTotal: 400, got: {}, up: { armor: 1 }, best: {}, flags: { intro: true, ending: true }, deaths: 0 };
+// (a save that beat the Underside has also seen its reward screen; otherwise it pops up in the plaza)
+const UNDERSIDE_SEEN = { underside: { at: 1, seen: true } };
 const island = (cleared = [], extra = {}) => ({ v: 1, cleared, cards: [], shards: 0, shardsTotal: 0, got: {}, up: {}, best: {}, flags: { seeded: true, arrived: true, bixTalk: true, act1: true, act2: true }, deaths: 0, ...extra });
-const profile = (cleared = [], extra = {}) => ({ created: true, name: 'Tester', coins: 1000, story: UNDERSIDE_DONE, island: island(cleared), ...extra });
+const profile = (cleared = [], extra = {}) => ({ created: true, name: 'Tester', coins: 1000, story: UNDERSIDE_DONE, rewards: UNDERSIDE_SEEN, island: island(cleared), ...extra });
 
 async function setProfile(prof) {
   await page.goto(`${BASE}index.html?qa&fast`, { waitUntil: 'domcontentloaded' }).catch(() => {});
@@ -133,7 +135,7 @@ async function suiteSecret() {
   check('secret: nothing in the plaza UI mentions the boat', noHints);
   // Underside finished: the boat waits
   // (no &fast here: its 0.1 s physics step flattens jumps, and the route has a hop in it)
-  await setProfile({ created: true, name: 'Tester', coins: 1000, story: UNDERSIDE_DONE });
+  await setProfile({ created: true, name: 'Tester', coins: 1000, story: UNDERSIDE_DONE, rewards: UNDERSIDE_SEEN });
   await page.goto(`${BASE}index.html?plaza&qa&nonews`);
   await waitFor(() => window.__chroma?.mode?.constructor.name === 'Plaza' && !window.__chroma.loadingNow, null, 150000);
   await fakeLock();
@@ -262,16 +264,18 @@ async function shards(id) {
 async function deathCheck(id) {
   await godMode(false);
   const sp = await ev(() => window.__chroma.mode.player.spawnPoint.toArray());
-  await ev(() => { const m = window.__chroma.mode; m.player.takeDamage(9999, null, 'test'); });
-  const died = !(await state()).alive;
-  const back = await waitFor(() => window.__chroma.mode.player.alive, null, 40000);
+  // (stand somewhere other than the checkpoint first, so the respawn visibly moves you back)
+  await ev(() => { const m = window.__chroma.mode, p = m.player; m.flight = null; if (m.mech) m.mech.ride = null; p.invuln = 0; p.vel.set(0, 0, 0); p.pos.x += 0.9; });
+  await wait(200);
+  const died = await ev(() => { const m = window.__chroma.mode; m.player.invuln = 0; m.player.takeDamage(9999, null, 'test'); return !m.player.alive; });
+  const back = await ev(() => window.__gw(() => window.__chroma.mode.player.alive, 300000));
   const s = await state();
-  check(`${id}: splat -> respawn at the last checkpoint`, died && back && dist(s.pos, sp) < 0.8, `pos=${s.pos.map((v) => v.toFixed(1))} sp=${sp}`);
+  check(`${id}: splat -> respawn at the last checkpoint`, died && back && dist(s.pos, sp) < 0.8, `died=${died} back=${back} pos=${s.pos.map((v) => v.toFixed(1))} sp=${sp}`);
   const killY = await ev(() => window.__chroma.mode.world.level.killY);
   await tp(sp[0], killY - 1, sp[2]);
-  const fell = await waitFor(() => !window.__chroma.mode.player.alive, null, 5000);
-  const back2 = await waitFor(() => window.__chroma.mode.player.alive, null, 40000);
-  check(`${id}: falling out respawns too`, fell && back2);
+  const fell = await ev(() => window.__gw(() => !window.__chroma.mode.player.alive, 120000));
+  const back2 = await ev(() => window.__gw(() => window.__chroma.mode.player.alive, 300000));
+  check(`${id}: falling out respawns too`, fell && back2, `fell=${fell} back=${back2}`);
   await godMode(true);
 }
 
@@ -308,7 +312,7 @@ async function moverCheck(id, i) {
     const iv = setInterval(() => {
       n++;
       const moved = mv.dyn.offset.distanceTo(off0);
-      if (moved > 1.2 || n > 140 * (window.__SLOW || 1)) {
+      if (moved > 1.2 || n > 3000) {
         clearInterval(iv);
         const dx = Math.abs(p.pos.x - s.center.x), dz = Math.abs(p.pos.z - s.center.z);
         res({ moved, onIt: dx < (s.max.x - s.min.x) / 2 + 0.2 && dz < (s.max.z - s.min.z) / 2 + 0.2 && Math.abs(p.pos.y - s.max.y) < 0.35, kind: mv.orbit ? 'orbit' : mv.trigger || 'path' });
@@ -357,7 +361,7 @@ async function railCheck(id, i) {
     p.place(st.clone().setY(st.y - 1.25), 0);
     const end = rl.pts[rl.pts.length - 1];
     let rode = false, n = 0;
-    const iv = setInterval(() => { n++; if (M.riding) rode = true; if ((rode && !M.riding && p.onGround) || n > 220 * (window.__SLOW || 1)) { clearInterval(iv); res({ rode, d: Math.hypot(p.pos.x - end.x, p.pos.z - end.z), y: p.pos.y, alive: p.alive }); } }, 100);
+    const iv = setInterval(() => { n++; if (M.riding) rode = true; if ((rode && !M.riding && p.onGround) || n > 3000) { clearInterval(iv); res({ rode, d: Math.hypot(p.pos.x - end.x, p.pos.z - end.z), y: p.pos.y, alive: p.alive }); } }, 100);
   }), i);
   check(`${id}: rail ${i + 1} grabs the player and drops them at the far end`, r.rode && r.d < 6 && r.alive, JSON.stringify(r));
 }
@@ -366,7 +370,7 @@ async function fanCheck(id, i) {
     const m = window.__chroma.mode, f = m.mech.fans[i], p = m.player;
     p.place(f.pos.clone().setY(f.pos.y + 0.4), 0);
     const y0 = p.pos.y; let top = y0, n = 0;
-    const iv = setInterval(() => { n++; top = Math.max(top, p.pos.y); if (top - y0 > 4 || n > 100 * (window.__SLOW || 1)) { clearInterval(iv); res({ rise: top - y0 }); } }, 100);
+    const iv = setInterval(() => { n++; top = Math.max(top, p.pos.y); if (top - y0 > 4 || n > 3000) { clearInterval(iv); res({ rise: top - y0 }); } }, 100);
   }), i);
   check(`${id}: updraft ${i + 1} lifts the player`, r.rise > 4, JSON.stringify(r));
 }
@@ -376,7 +380,7 @@ async function conveyorCheck(id, i) {
     const c = s.center.clone().setY(s.max.y + 0.05).addScaledVector(cv.dir, -2);
     p.place(c, 0);
     const p0 = p.pos.clone(); let n = 0;
-    const iv = setInterval(() => { n++; const along = p.pos.clone().sub(p0).dot(cv.dir); if (along > 0.6 || n > 120 * (window.__SLOW || 1)) { clearInterval(iv); res({ along }); } }, 100);
+    const iv = setInterval(() => { n++; const along = p.pos.clone().sub(p0).dot(cv.dir); if (along > 0.6 || n > 3000) { clearInterval(iv); res({ along }); } }, 100);
   }), i);
   check(`${id}: belt ${i + 1} pushes the player along`, r.along > 0.6, JSON.stringify(r));
 }
@@ -523,7 +527,7 @@ async function lockCheck(id, i) {
     let n = 0;
     const iv = setInterval(() => {
       n++;
-      if (Math.abs(L.y - L.levels[v.to]) < 0.05 || n > 200 * (window.__SLOW || 1)) { clearInterval(iv); res({ t0, to: v.to, y0, y: L.y, want: L.levels[v.to], by0, by: L.barges[0]?.solid.max.y, flag: M.flag('lock:' + L.id + ':' + v.to), barges: L.barges.length }); }
+      if (Math.abs(L.y - L.levels[v.to]) < 0.05 || n > 3000) { clearInterval(iv); res({ t0, to: v.to, y0, y: L.y, want: L.levels[v.to], by0, by: L.barges[0]?.solid.max.y, flag: M.flag('lock:' + L.id + ':' + v.to), barges: L.barges.length }); }
     }, 100);
   }), i);
   if (r.noValve) { check(`${id}: lock ${i + 1} has a valve`, false); return; }

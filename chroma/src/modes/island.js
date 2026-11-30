@@ -328,6 +328,9 @@ export class IslandStory extends Story {
 
   interact(it) {
     const app = this.app, hud = this.hud;
+    // the press that opened something is used up (with ?sim=N the same frame is stepped
+    // again, and the shop / album would read it as "buy" / "close")
+    for (const k of ['KeyE', 'Enter']) app.input.pressedKeys?.delete(k);
     if (it.kind === 'npc') {
       const n = it.n;
       n.greet?.();

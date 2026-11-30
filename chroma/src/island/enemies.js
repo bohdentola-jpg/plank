@@ -269,7 +269,8 @@ export class Undertow extends Drab {
     const range = this.big ? 40 : 15;
     const d = Math.hypot(p.pos.x - (P.min[0] + P.max[0]) / 2, p.pos.z - (P.min[1] + P.max[1]) / 2);
     this.aggro = p.alive && d < range + Math.max(P.max[0] - P.min[0], P.max[1] - P.min[1]) / 2 && Math.abs(p.pos.y - P.y) < 6;
-    this.t -= dt;
+    // t counts down in the waiting states and up (as the arc's progress) while leaping / slithering back
+    if (this.state !== 'leap' && this.state !== 'back') this.t -= dt;
     if (this.state === 'lurk') {
       this.root.visible = false;
       if (this.aggro && this.t <= 0) {
