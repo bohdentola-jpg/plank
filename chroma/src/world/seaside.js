@@ -308,7 +308,7 @@ export function buildIslandSurround(parent, opts = {}) {
     const stone = std(0xe8dcc6, 0.85, 0);
     const par = new THREE.Mesh(new THREE.BoxGeometry(56, 0.9, 0.5), stone);
     par.position.set(0, 0.45, 50.0); par.castShadow = true; par.receiveShadow = true; g.add(par);
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(56.3, 0.14, 0.7), std(0xf6eee0, 0.7, 0));
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(56, 0.14, 0.7), std(0xf6eee0, 0.7, 0));
     cap.position.set(0, 0.97, 50.0); cap.castShadow = true; g.add(cap);
     // lamp posts along the parapet
     const lampG = new THREE.CylinderGeometry(0.07, 0.1, 3.6, 8); lampG.translate(0, 1.8, 0);
@@ -318,9 +318,9 @@ export function buildIslandSurround(parent, opts = {}) {
       const b = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffe2a8, emissiveIntensity: 3.5 }));
       b.position.set(x, 4.6, 50.0); g.add(b); bulbs.push(b);
     }
-    // a life ring on the parapet (it's a waterfront!)
+    // a life ring hung on the parapet's sea face (it's a waterfront!)
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.11, 8, 18), std(0xff5a3c, 0.6));
-    ring.position.set(9, 1.0, 50.3); g.add(ring);
+    ring.position.set(9, 0.33, 50.38); g.add(ring);
     for (let i = 0; i < 4; i++) {
       const s = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.115, 8, 4, Math.PI / 8), std(0xffffff, 0.6));
       s.position.copy(ring.position); s.rotation.z = (i * Math.PI) / 2 + 0.3; g.add(s);

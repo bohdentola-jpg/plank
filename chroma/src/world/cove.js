@@ -66,6 +66,7 @@ const put = (g, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new TH
 // the dumpster that hides the corner (collision box + model), out on the waterfront strip
 export function addDumpster(B) {
   B([-26.0, 0, 48.0], [-23.8, 1.45, 49.0], { render: false, paintable: false });
+  B([-27.95, 1.1, 46.85], [-26.85, 1.8, 47.95], { render: false, paintable: false }); // the crate on the low wall
 }
 
 // decor along the way (plaza side). Returns { group, update(t), setBoat(present) }
@@ -81,13 +82,13 @@ export function buildCoveDecor(parent) {
     const green = std(0x3f6b4a, 0.7, 0.3), dark = std(0x23302a, 0.7, 0.3);
     put(d, new THREE.BoxGeometry(2.2, 1.3, 1.0), green, 0, 0.75, 0).castShadow = true;
     put(d, new THREE.BoxGeometry(2.3, 0.08, 1.1), dark, 0, 1.44, -0.05, -0.18);
-    for (const x of [-0.85, 0.85]) put(d, new THREE.CylinderGeometry(0.09, 0.09, 0.12, 8), dark, x, 0.06, 0.35, Math.PI / 2);
+    for (const x of [-0.85, 0.85]) put(d, new THREE.CylinderGeometry(0.09, 0.09, 0.12, 8), dark, x, 0.095, 0.35, Math.PI / 2);
     put(d, new THREE.BoxGeometry(2.24, 0.12, 1.04), dark, 0, 1.1, 0);
     put(d, new THREE.BoxGeometry(0.5, 0.4, 0.04), std(0xd8c070, 0.6), 0.4, 0.8, 0.52);
-    // trash bags + a crate in the corner make it look like nobody comes here
+    // trash bags + a crate up on the low wall in the corner make it look like nobody comes here
     put(g, new THREE.SphereGeometry(0.45, 10, 8), std(0x22252e, 0.4), -22.9, 0.35, 48.6).scale.set(1, 0.75, 1);
     put(g, new THREE.SphereGeometry(0.38, 10, 8), std(0x2a2d38, 0.4), -22.5, 0.3, 49.2).scale.set(1, 0.8, 1);
-    put(g, new THREE.BoxGeometry(0.8, 0.7, 0.8), std(0x9a7a5a, 0.85), -27.4, 0.35, 49.4, 0, 0.4);
+    put(g, new THREE.BoxGeometry(0.8, 0.7, 0.8), std(0x9a7a5a, 0.85), -27.4, 1.45, 47.4, 0, 0.4);
   }
   // ---- the back of the canvas (seen from the passage): rope, frame, paint bleeding through
   {
@@ -100,7 +101,7 @@ export function buildCoveDecor(parent) {
     put(g, new THREE.PlaneGeometry(1.16, 3.0), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, side: THREE.DoubleSide }), -28.42, 1.5, 48.7, 0, Math.PI / 2);
     const rope = std(0xb89a6a, 0.9);
     for (const z of [48.15, 49.25]) put(g, new THREE.CylinderGeometry(0.025, 0.025, 3.0, 5), rope, -28.45, 1.5, z);
-    put(g, new THREE.CylinderGeometry(0.04, 0.04, 1.3, 6), std(0x5a4632, 0.8), -28.45, 2.98, 48.7, Math.PI / 2);
+    put(g, new THREE.CylinderGeometry(0.04, 0.04, 1.12, 6), std(0x5a4632, 0.8), -28.45, 2.94, 48.7, Math.PI / 2);
   }
   // ---- the passage: a pipe, a bare bulb, old crates, a chalk drawing
   {
@@ -110,11 +111,11 @@ export function buildCoveDecor(parent) {
     const bulbMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffd9a0, emissiveIntensity: 3 });
     const bulb = put(g, new THREE.SphereGeometry(0.11, 10, 8), bulbMat, -38, 2.7, 48.7);
     put(g, new THREE.CylinderGeometry(0.008, 0.008, 0.3, 4), std(0x111111), -38, 2.86, 48.7);
-    const halo = put(g, new THREE.SphereGeometry(0.5, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffc070, transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending }), -38, 2.7, 48.7);
+    const halo = put(g, new THREE.SphereGeometry(0.28, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffc070, transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending }), -38, 2.7, 48.7);
     updaters.push((t) => { const on = Math.sin(t * 17) > -0.7 || Math.sin(t * 2.3) > 0.3; bulbMat.emissiveIntensity = on ? 3 : 0.4; halo.visible = on; void bulb; });
     // a second, steadier bulb near the far door
     put(g, new THREE.SphereGeometry(0.1, 10, 8), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffe0b0, emissiveIntensity: 2.4 }), -46, 2.7, 48.7);
-    put(g, new THREE.SphereGeometry(0.45, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd8a0, transparent: true, opacity: 0.1, depthWrite: false, blending: THREE.AdditiveBlending }), -46, 2.7, 48.7);
+    put(g, new THREE.SphereGeometry(0.27, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffd8a0, transparent: true, opacity: 0.1, depthWrite: false, blending: THREE.AdditiveBlending }), -46, 2.7, 48.7);
     put(g, new THREE.BoxGeometry(0.7, 0.6, 0.55), std(0x8a6a4a, 0.85), -44.5, 0.34, 48.5, 0, 0.2);
     put(g, new THREE.BoxGeometry(0.5, 0.45, 0.45), std(0x7a5a3a, 0.85), -44.4, 0.86, 48.5, 0, -0.3);
     // somebody drew a lighthouse and a little boat in chalk
@@ -130,7 +131,7 @@ export function buildCoveDecor(parent) {
     });
     put(g, new THREE.PlaneGeometry(1.6, 0.8), new THREE.MeshBasicMaterial({ map: chalk, transparent: true, depthWrite: false }), -41, 1.5, 49.27, 0, Math.PI);
     // the iron door at the far end, hanging open
-    const door = put(g, new THREE.BoxGeometry(0.08, 2.6, 1.1), std(0x4a3a32, 0.6, 0.6), -48.9, 1.3, 47.75, 0, 1.3);
+    const door = put(g, new THREE.BoxGeometry(0.08, 2.6, 1.1), std(0x4a3a32, 0.6, 0.6), -48.9, 1.35, 47.75, 0, 1.3);
     door.castShadow = true;
     put(g, new THREE.BoxGeometry(0.2, 3.0, 0.2), std(0x3a3036, 0.6, 0.5), -48.4, 1.5, 48.05);
     put(g, new THREE.BoxGeometry(0.2, 3.0, 0.2), std(0x3a3036, 0.6, 0.5), -48.4, 1.5, 49.35);
