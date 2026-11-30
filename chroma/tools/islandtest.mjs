@@ -713,15 +713,20 @@ async function suiteBoss() {
   const wave = await waitFor(() => window.__chroma.mode.colorWave != null, null, 20000);
   check('ending: the Chroma Lantern relights and color floods back', wave);
   await wait(2500); await shot('ending_lantern');
-  const reward0 = await ev(() => !!window.__chroma.profile.storyRewards?.island);
+  const reward0 = await ev(() => !!window.__chroma.profile.rewards?.island);
   const dlg = await waitFor(() => window.__chroma.mode.hud.dialogBlocking, null, 30000);
   check('ending: the final scene plays', dlg);
   await advanceDialog(60);
-  const credits = await waitFor(() => window.__chroma.mode.hud.creditsOpen, null, 20000);
-  const reward = await ev(() => !!window.__chroma.profile.storyRewards?.island);
-  check('ending: grantStoryReward(app, "island") was called (stub sets profile.storyRewards.island)', !reward0 && reward);
-  const saved = await ev((k) => JSON.parse(localStorage.getItem(k)).storyRewards?.island === true, KEY);
+  // the story reward (Tidebreaker + Wayfinder gear) is presented before the credits
+  const rwScreen = await waitFor(() => !!document.querySelector('.reward-screen[data-reward="island"]'), null, 60000);
+  check('ending: the island story reward screen shows', rwScreen);
+  await wait(1200); await shot('ending_reward');
+  const reward = await ev(() => { const p = window.__chroma.profile, R = p.rewards?.island; return !!R && p.owned.includes('tidebreaker'); });
+  check('ending: grantStoryReward(app, "island") granted the Tidebreaker', !reward0 && reward);
+  const saved = await ev((k) => !!JSON.parse(localStorage.getItem(k)).rewards?.island, KEY);
   check('ending: the reward is saved', saved);
+  await page.click('.reward-screen [data-a="close"]').catch(() => {});
+  const credits = await waitFor(() => window.__chroma.mode.hud.creditsOpen, null, 60000);
   check('ending: THE END credits show', credits);
   await wait(800); await shot('ending_credits');
   const words = await ev(() => document.querySelector('#story-hud .sh-credits')?.textContent || '');
