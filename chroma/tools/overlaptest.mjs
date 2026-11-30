@@ -200,7 +200,8 @@ async function runGear() {
   }
   await writeFile(join(out, 'gear.json'), JSON.stringify(rep, null, 1));
   if (!flag('--nosheets')) {
-    for (const s of ['heads_front', 'heads_back', 'heads_side', 'clothes', 'clothes_back', 'shoes', 'poses', 'seat_sheet', 'closeups', 'weapon_sheet']) {
+    const names = await page.evaluate(async () => (await import('/chroma/tools/overlap-gear.js')).SHEET_NAMES());
+    for (const s of names) {
       await G(s);
       await page.waitForTimeout(200);
       await page.screenshot({ path: join(out, `gear_${s}.png`) });
@@ -219,7 +220,8 @@ async function runHeads() {
   console.log('\n== heads: hat × crest (idle)');
   const rep = await G('heads');
   show('hat / crest / eye clipping', rep.filter((r) => r.hits.length), (r) => `${r.hat} / ${r.crest}: ${r.hits.join(', ')}`, 'gear', 'gear', 60);
-  for (const s of ['heads_front', 'heads_back', 'heads_side', 'closeups']) {
+  const names = await page.evaluate(async () => (await import('/chroma/tools/overlap-gear.js')).SHEET_NAMES());
+  for (const s of names.filter((n) => /^heads_|^closeups|^outfits/.test(n))) {
     await G(s);
     await page.waitForTimeout(200);
     await page.screenshot({ path: join(out, `gear_${s}.png`) });

@@ -585,7 +585,7 @@ export function charParts(ch) {
     for (const o of ch.spine.children) if (o.isMesh) {
       const g = o.geometry, p = g.parameters || {};
       let n = 'clothes';
-      if (first) { n = 'torso'; first = false; } else if (g.type === 'TorusGeometry') n = p.radius > 0.09 ? 'hood' : 'collar';
+      if (first || o === ch.torso || o === ch.torsoSeated) { n = 'torso'; first = false; } else if (g.type === 'TorusGeometry') n = p.radius >= 0.15 ? 'clothes' : p.radius > 0.095 ? 'hood' : 'collar';
       tag(o, n);
     }
   }
