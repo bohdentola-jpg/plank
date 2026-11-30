@@ -276,6 +276,9 @@ const ROLL_PIVOT = 0.85; // height of the tucked body's middle (dodge roll)
 const LEG_LEN = 0.53; // hip joint to ankle
 const SEAT_Y = 0.02; // spine-space height a seated hem rides up to
 const TAIL_SIT = new THREE.Euler(0.4, 1.05, 0, 'YXZ'); // seated: lifted, then swung to the side
+// weapon classes whose long heads could reach the floor in the run/idle poses
+const GROUND_CLAMP = new Set(['roller', 'brush', 'splatana', 'mallet']);
+const _clampV = new THREE.Vector3(), _clampLow = new THREE.Vector3(), _clampS = new THREE.Vector3();
 function buildHat(head, hatId, mats) {
   const h = HAT[hatId];
   const grp = new THREE.Group();
@@ -1203,10 +1206,50 @@ export class Chromeleon {
       tgt(aL.sh, -2.2, 10);
       aL.sh.rotation.z = -0.5;
     }
+    // long weapons (roller drums, brush heads, blades, mallets) never sink into the floor:
+    // the holding arm(s) tilt just enough that the weapon's lowest point rests on the ground
+    if (W && st.grounded && !emote && !st.goo && GROUND_CLAMP.has(wtype)) this.keepWeaponAboveFloor(W, wtype === 'roller' || wtype === 'brush' ? [aL, aR] : [W.parent === aL.hand ? aL : aR]);
     // per-weapon animation (pinwheels, story-weapon sparkles) + gear glows
     W?.userData.tick?.(this.time, st);
     W2?.userData.tick?.(this.time, st);
     for (const t of this.gearTicks) t(this.time);
+  }
+
+  // Swing the given arms (about their shoulders) until the weapon's bounding-box corners sit
+  // no lower than the feet.
+  keepWeaponAboveFloor(W, arms) {
+    if ((this.clampFrames = (this.clampFrames || 0) + 1) < 3) return; // matrices aren't meaningful yet
+    let pts = W.userData.lowPts;
+    if (!pts) {
+      W.updateMatrixWorld(true);
+      const inv = new THREE.Matrix4().copy(W.matrixWorld).invert(), m = new THREE.Matrix4();
+      const box = new THREE.Box3(), b = new THREE.Box3();
+      W.traverse((o) => { if (o.isMesh) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); b.copy(o.geometry.boundingBox).applyMatrix4(m.multiplyMatrices(inv, o.matrixWorld)); box.union(b); } });
+      pts = W.userData.lowPts = [];
+      if (box.isEmpty()) return;
+      for (let i = 0; i < 8; i++) pts.push(new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z));
+    }
+    if (!pts.length) return;
+    this.root.updateMatrixWorld(true); // this frame's body pose (hips bob, spine sway) before measuring
+    const ground = this.root.matrixWorld.elements[13] - 0.03; // drums may touch (box corners poke a little past round parts)
+    const measure = () => {
+      for (const a of arms) a.sh.updateMatrixWorld(true);
+      let minY = Infinity;
+      for (const p of pts) { _clampV.copy(p).applyMatrix4(W.matrixWorld); if (_clampV.y < minY) { minY = _clampV.y; _clampLow.copy(_clampV); } }
+      return minY;
+    };
+    let dir = W.userData.clampDir || 1;
+    for (let it = 0; it < 4; it++) {
+      const minY = measure();
+      const pen = ground - minY;
+      if (pen <= 0.002) break;
+      _clampS.setFromMatrixPosition(arms[arms.length - 1].sh.matrixWorld);
+      const d = Math.max(0.25, _clampS.distanceTo(_clampLow));
+      const ang = Math.min(0.5, Math.asin(Math.min(1, pen / d)) * 1.1);
+      for (const a of arms) a.sh.rotation.x -= ang * dir;
+      if (measure() < minY - 1e-4) { dir = -dir; for (const a of arms) a.sh.rotation.x -= 2 * ang * dir; } // went the wrong way: swing back past it
+    }
+    W.userData.clampDir = dir;
   }
 
   applyEmote(name, dt) {
