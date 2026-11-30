@@ -34,7 +34,7 @@ for (const r of Object.values(ROOMS)) {
   r.exit = new THREE.Vector3(r.cx, UNDER, r.cz + r.d / 2 - 0.4);
 }
 ROOMS.weapons.counter = new THREE.Vector3(0, UNDER, -3.2);
-ROOMS.weapons.clerk = new THREE.Vector3(0, UNDER, -5.4);
+ROOMS.weapons.clerk = new THREE.Vector3(0, UNDER, -5.25); // tail clear of the riser behind
 ROOMS.weapons.pedestal = new THREE.Vector3(-4.5, UNDER, 0.5);
 ROOMS.gear.counter = new THREE.Vector3(34 + 3, UNDER, -3.6);
 ROOMS.gear.clerk = new THREE.Vector3(34 + 3, UNDER, -5.8);
@@ -50,8 +50,8 @@ export function buildPlaza(scene, renderer, env) {
   const B = (min, max, o = {}) => level.box(min, max, o);
   // ground
   B([-48, -2, -48], [48, 0, 50], { mat: 'tiles' });
-  // fountain (collision; visuals in decor)
-  B([-4.6, 0, -0.6], [4.6, 0.75, 8.6], { render: false, paintable: false });
+  // fountain (collision; visuals in decor): a stack of boxes hugging the round basin and its rim
+  for (const [hx, hz] of [[5.05, 1.4], [4.75, 2.6], [4.2, 3.4], [3.85, 3.85], [3.4, 4.2], [2.6, 4.75], [1.4, 5.05]]) B([-hx, 0, 4 - hz], [hx, 0.75, 4 + hz], { render: false, paintable: false });
   B([-1.3, 0.75, 2.7], [1.3, 3.2, 5.3], { render: false, paintable: false });
   // ---- Clash Tower: a paintable podium; the glass tower above is decor
   B([-11, 0, -48], [11, 10, -30], { mat: 'facade', color: 0xf0e4ff });
@@ -89,6 +89,17 @@ export function buildPlaza(scene, renderer, env) {
   // DJ stage (west)
   B([-28, 0, 2], [-22, 0.6, 10], { mat: 'grate' });
   level.ramp([-22, 0, 4], [-20.5, 0.6, 8], '-x', { mat: 'grate' });
+  // solid street furniture (visuals in decor): lamp posts, DJ deck + speakers, café tables,
+  // vending machines, the tower canopy posts and the home door's planters and mailbox
+  const solid = (x0, y0, z0, x1, y1, z1) => B([x0, y0, z0], [x1, y1, z1], { render: false, paintable: false });
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + Math.PI / 8, x = Math.cos(a) * 13, z = 4 + Math.sin(a) * 13; solid(x - 0.17, 0, z - 0.17, x + 0.17, 5.2, z + 0.17); }
+  solid(-26.5, 0.6, 4.7, -25.5, 1.6, 7.3);
+  for (const z of [3, 9]) solid(-27.6, 0.6, z - 0.6, -26.4, 2.8, z + 0.6);
+  for (const [x, z] of [[-25, -12], [-25, -6], [-22.5, -9]]) solid(x - 0.55, 0, z - 0.55, x + 0.55, 0.93, z + 0.55);
+  for (const [x, z] of [[27.5, -2], [27.5, 0.5], [-27.5, -26]]) solid(x - 0.55, 0, z - 0.5, x + 0.55, 2.2, z + 0.5);
+  for (const x of [-6.8, 6.8]) solid(x - 0.14, 0.35, -26.74, x + 0.14, 9.6, -26.46);
+  for (const z of [27.55, 31.45]) solid(27.18, 0, z - 0.32, 27.82, 0.75, z + 0.32);
+  solid(27.0, 0, 26.6, 27.5, 1.3, 27.0);
   // ---- practice yard (south)
   B([-16, 0, 36], [16, 0.6, 46], { mat: 'grate' });
   B([-16, 0.6, 44], [16, 3.6, 46], { mat: 'concrete' });
@@ -292,8 +303,8 @@ function buildTowerExterior(g, updaters) {
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 14), new THREE.MeshBasicMaterial({ map: st, toneMapped: false }));
   sign.position.set(6.4, 37, -31.85); g.add(sign);
   // a glass canopy over the entrance steps
-  const canopy = new THREE.Mesh(new THREE.BoxGeometry(14, 0.25, 4), new THREE.MeshStandardMaterial({ color: 0xbfe6ff, roughness: 0.05, metalness: 0.7, transparent: true, opacity: 0.45 }));
-  canopy.position.set(0, 9.6, -28.4); g.add(canopy);
+  const canopy = new THREE.Mesh(new THREE.BoxGeometry(14, 0.25, 3.6), new THREE.MeshStandardMaterial({ color: 0xbfe6ff, roughness: 0.05, metalness: 0.7, transparent: true, opacity: 0.45 }));
+  canopy.position.set(0, 9.6, -28.2); g.add(canopy);
   for (const x of [-6.8, 6.8]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 9.6, 8), metal); c.position.set(x, 4.8, -26.6); c.castShadow = true; g.add(c); }
   const edge = new THREE.Mesh(new THREE.BoxGeometry(14.1, 0.08, 0.08), new THREE.MeshBasicMaterial({ color: new THREE.Color('#19d3ff').multiplyScalar(2), toneMapped: false }));
   edge.position.set(0, 9.48, -26.4); g.add(edge);
@@ -316,19 +327,19 @@ function buildPlazaDecor(scene, trees) {
   rim.rotation.x = Math.PI / 2; rim.position.set(0, 0.76, FZ); rim.castShadow = true; g.add(rim);
   const water = new THREE.Mesh(new THREE.CircleGeometry(4.6, 40), new THREE.MeshPhysicalMaterial({ color: 0x46c8e8, roughness: 0.05, clearcoat: 1, emissive: 0x0a3a50 }));
   water.rotation.x = -Math.PI / 2; water.position.set(0, 0.55, FZ); g.add(water);
-  for (const [r1, r2, h, y] of [[1.3, 1.5, 1.2, 0.75], [2.6, 2.8, 0.25, 1.95], [0.5, 0.65, 1.0, 2.6], [1.5, 1.6, 0.2, 3.2]]) {
+  for (const [r1, r2, h, y] of [[1.3, 1.5, 1.7, 1.0], [2.6, 2.8, 0.25, 1.95], [0.5, 0.65, 1.0, 2.575], [1.5, 1.6, 0.2, 3.175]]) {
     const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, 32), stone);
     m.position.set(0, y, FZ); m.castShadow = true; g.add(m);
   }
   // giant paint-drop statue on top
   const orb = new THREE.Mesh(new THREE.SphereGeometry(0.6, 32, 20), new THREE.MeshPhysicalMaterial({ color: 0xff2e88, roughness: 0.1, clearcoat: 1, emissive: 0xff2e88, emissiveIntensity: 0.6 }));
-  orb.position.set(0, 3.95, FZ); orb.scale.set(1, 1.25, 1); g.add(orb);
+  orb.position.set(0, 4.1, FZ); orb.scale.set(1, 1.25, 1); g.add(orb);
   const fountainColors = [0xff2e88, 0x3cf03c, 0xff7a00, 0x1e6bff, 0xa335ff, 0xffd21a, 0x00d8c0];
   updaters.push((t, dt, fx) => {
     const ci = Math.floor(t / 4) % fountainColors.length;
     const c = new THREE.Color(fountainColors[ci]).lerp(new THREE.Color(fountainColors[(ci + 1) % fountainColors.length]), (t / 4) % 1);
     orb.material.color.copy(c); orb.material.emissive.copy(c);
-    orb.position.y = 3.95 + Math.sin(t * 2) * 0.08;
+    orb.position.y = 4.1 + Math.sin(t * 2) * 0.08;
     if (fx && Math.random() < dt * 40) {
       const a = Math.random() * Math.PI * 2, sp = 2.2 + Math.random();
       fx.spawn(new THREE.Vector3(Math.cos(a) * 0.4, 4.5, FZ + Math.sin(a) * 0.4), new THREE.Vector3(Math.cos(a) * sp, 4.5 + Math.random() * 2, Math.sin(a) * sp), c, 0.08 + Math.random() * 0.05, 1.3, { floorY: 0.55, drag: 0.2, stretch: 1.4 });
@@ -466,8 +477,8 @@ function buildPlazaDecor(scene, trees) {
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.6, 6), lampMat); pole.position.set(x, 1.7, z); g.add(pole);
   }
   // DJ booth + speakers on the west stage
-  const deck = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.0, 1.0), std(0x1b1e2b, 0.4, 0.4));
-  deck.position.set(-26.5, 1.1, 6); g.add(deck);
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.0, 2.6), std(0x1b1e2b, 0.4, 0.4));
+  deck.position.set(-26.0, 1.1, 6); g.add(deck);
   const speakers = [];
   for (const z of [3, 9]) {
     const sp = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.2, 1.2), std(0x23263a, 0.6, 0.2));
@@ -497,7 +508,7 @@ function buildPlazaDecor(scene, trees) {
   });
   posters.forEach(([a, b, c], i) => {
     const z = -24 + i * 2.2;
-    if (Math.abs(z + 14) < 3) return;
+    if (Math.abs(z + 14) < 7) return; // the doorway and display windows
     plane(1.6, 2.4, new THREE.MeshStandardMaterial({ map: posterTexture(b, a, c, i * 17 + 3), roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2 }), new THREE.Vector3(29.94, 2.4, z), -Math.PI / 2);
   });
 
@@ -563,9 +574,9 @@ function buildPlazaDecor(scene, trees) {
       flags[i % flagMats.length].push(f);
     }
   };
-  bunting(new THREE.Vector3(-16, 9, -30), new THREE.Vector3(16, 9, -30));
-  bunting(new THREE.Vector3(-30, 8, 26), new THREE.Vector3(28, 8, 26));
-  bunting(new THREE.Vector3(-30, 8.5, 0), new THREE.Vector3(30, 8.5, 0));
+  bunting(new THREE.Vector3(-6.75, 9.3, -26.55), new THREE.Vector3(6.75, 9.3, -26.55));
+  bunting(new THREE.Vector3(-28, 8, 26), new THREE.Vector3(28, 8, 26));
+  bunting(new THREE.Vector3(-30, 8.5, 0), new THREE.Vector3(30, 8.5, 2.6));
   const flagMeshes = flagMats.map((mat, k) => { const im = new THREE.InstancedMesh(flagGeo, mat, flags[k].length); im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); g.add(im); return im; });
   updaters.push((t) => {
     flagMeshes.forEach((im, k) => {

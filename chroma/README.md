@@ -308,7 +308,19 @@ node chroma/tools/storytest.mjs [s1 s2 s3 hub shop migrate cycle ending l1..l15]
 node chroma/tools/modetest.mjs            # Zone Clash + Hue Hoops CPU matches on 2 stages, asserts captures / scores / results
 node chroma/tools/nettest.mjs --mode zones|hoops  # online private match in a new mode
 node chroma/tools/shot.mjs "index.html?quick&skipintro&qa&autoplay&fast&sim=5&mode=hoops&stage=mesa&time=60" hoops.png --wait 40000
+node chroma/tools/overlaptest.mjs [plaza tower house hub hub2 hub3 gear heads] [--shots] [--all] [--quick]  # model overlap audit
 ```
+
+`overlaptest.mjs` checks that models fit together. For each scene it reports props cutting
+into each other (real vertex-in-mesh depth, not just boxes), coplanar faces that will z-fight,
+props floating above or sunk into what's under them, and characters standing in colliders,
+props, each other or a spawn point, with their feet and seats checked. `gear` builds a
+Chromeleon in every hat × crest × clothes × shoe style and pose, measures part-against-part
+clipping, sits one on every seat in the furniture catalog, audits every catalog piece (stands
+on the floor, stays in its footprint, `top` matches its surface) and renders contact sheets.
+`heads` is the quick loop for fitting hats. Intended contacts go in its `ALLOW` list (each with
+a reason), so the run is clean when it exits 0. Reports and sheets: `chroma/qa/overlap/`.
+The page-side code is in `tools/overlap-probe.js` (scenes) and `tools/overlap-gear.js` (characters).
 
 URL flags:
 

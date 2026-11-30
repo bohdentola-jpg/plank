@@ -125,7 +125,8 @@ export class House {
     const it = inst.it, g = inst.group;
     if (it.wall != null) {
       const f = wallFrame(it.wall);
-      g.position.copy(f.at(it.x, it.y, 0.004)); g.rotation.set(0, f.yaw, 0);
+      // hung low enough to reach the wainscoting: sit on its rail instead of inside it
+      g.position.copy(f.at(it.x, it.y, it.y - inst.def.h / 2 < 0.83 ? 0.056 : 0.004)); g.rotation.set(0, f.yaw, 0);
       this.shell.walls[it.wall].add(g);
     } else if (it.on != null && this.inst.get(it.on)) {
       const p = this.inst.get(it.on);
@@ -342,15 +343,16 @@ export class House {
   sitOn(inst) {
     const p = this.player, def = inst.def;
     inst.group.updateMatrixWorld(true);
-    let best = null, bd = Infinity;
-    for (const [sx, sz, sy] of def.seats || [[0, 0, def.h]]) {
+    let best = null, bd = Infinity, seatYaw = 0;
+    for (const [sx, sz, sy, syaw = 0] of def.seats || [[0, 0, def.h]]) {
       const wp = inst.group.localToWorld(new THREE.Vector3(sx, sy, sz));
       const d = wp.distanceTo(p.pos);
-      if (d < bd) { bd = d; best = wp; }
+      if (d < bd) { bd = d; best = wp; seatYaw = syaw; }
     }
     const q = new THREE.Quaternion(); inst.group.getWorldQuaternion(q);
-    const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
-    const yaw = Math.atan2(fwd.x, fwd.z);
+    let fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
+    const yaw = Math.atan2(fwd.x, fwd.z) + seatYaw; // beds: sit on the edge facing out
+    fwd = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
     this.sitting = { inst, stand: best.clone().addScaledVector(fwd, 0.85).setY(0), yaw };
     p.place(new THREE.Vector3(best.x, best.y - 0.36, best.z), yaw);
     p.onGround = true;

@@ -347,6 +347,18 @@ export function buildBombModel(teamColor, kind = 'bomb') {
 }
 
 // ------------------------------------------------------------------ gear builders
+// [tilt back (rad), lift, z offset, scale x, y, z]
+const HAT_FIT = {
+  cap: [-0.4, 0.012, 0, 1.04], capback: [-0.4, 0.012, 0, 1.04], beanie: [-0.44, 0.022, 0, 1.04], bucket: [-0.36, 0.03, 0, 1.0],
+  beret: [-0.45, 0.035, 0, 1.0], visor: [-0.55, 0.05, 0, 0.88, 1, 1.12], bandana: [-0.55, 0.05, 0, 0.88, 1, 1.12],
+};
+// hats open on top (crests stand up through them); every other style covers the crown
+const BAND_HATS = new Set(['none', 'visor', 'bandana', 'headphones', 'goggles']);
+// where the floor is in the foot's space when standing idle (soles are lifted to it)
+const SOLE_Y = -0.043;
+const ROLL_PIVOT = 0.85; // height of the tucked body's middle (dodge roll)
+const LEG_LEN = 0.53; // hip joint to ankle
+const TAIL_SIT = new THREE.Euler(0.4, 1.05, 0, 'YXZ'); // seated: lifted, then swung to the side
 function buildHat(head, hatId, mats) {
   const h = HAT[hatId];
   const grp = new THREE.Group();
@@ -403,6 +415,10 @@ function buildHat(head, hatId, mats) {
       addMesh(grp, geo('partyPom', () => new THREE.IcosahedronGeometry(0.035, 1)), m2, { pos: [0.04, top + 0.27, 0.02] });
       break;
   }
+  // The turret eyes bulge out right where a brim or band would sit, so hats are
+  // worn pushed back: tilted about the head centre (front up) until they clear.
+  const fit = HAT_FIT[h.style];
+  if (fit) { grp.rotation.x = fit[0]; grp.position.set(0, fit[1], fit[2]); grp.scale.set(fit[3], fit[4] ?? fit[3], fit[5] ?? fit[3]); }
   return grp;
 }
 
@@ -508,7 +524,7 @@ export class Chromeleon {
     }
     // paint can backpack
     const pack = this.pack = new THREE.Group();
-    pack.position.set(0, 0.2, -0.17);
+    pack.position.set(0, 0.17, -0.2); // clear of hoods and collars above and the tail below
     spine.add(pack);
     addMesh(pack, geo('can', () => new THREE.CylinderGeometry(0.085, 0.085, 0.26, 18, 1, true)), M.metal, {});
     addMesh(pack, geo('canTop', () => new THREE.CylinderGeometry(0.088, 0.088, 0.03, 18)), M.dark, { pos: [0, 0.14, 0], detail: true });
@@ -546,8 +562,8 @@ export class Chromeleon {
         const side = Math.abs(a);
         pts.push(new THREE.Vector3(a * 0.13, -0.085 + side * side * 0.035, 0.29 - side * 0.21));
       }
-      return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.0075, 5, false);
-    }), M.mouth, { outline: false, shadow: false });
+      return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.0075, 5, false).translate(0, 0.05, 0); // pivot at the corners: talking opens it downwards
+    }), M.mouth, { pos: [0, -0.05, 0], outline: false, shadow: false });
     // tongue (curled inside; shoots out for the tongue emote)
     this.tongue = addMesh(head, geo('tongue', () => new THREE.CapsuleGeometry(0.018, 1, 4, 8).rotateX(Math.PI / 2).translate(0, 0, 0.5)), M.tongue, { pos: [0, -0.07, 0.2], outline: false, shadow: false });
     this.tongueTip = addMesh(this.tongue, geo('tongueTip', () => new THREE.SphereGeometry(0.04, 10, 8)), M.tongue, { pos: [0, 0, 1.0], outline: false, shadow: false });
@@ -603,6 +619,10 @@ export class Chromeleon {
 
   buildShoe(foot, style) {
     const M = this.mats;
+    // built into a holder that is lifted afterwards so every style's sole meets the floor
+    const holder = new THREE.Group();
+    foot.add(holder);
+    foot = holder;
     if (style === 'boot') {
       addMesh(foot, geo('bootShaft', () => new THREE.CylinderGeometry(0.068, 0.072, 0.14, 14)), M.shoes, { pos: [0, 0.02, 0] });
       addMesh(foot, geo('bootToe', () => new THREE.SphereGeometry(0.08, 16, 12)), M.shoes, { pos: [0, -0.03, 0.05], scale: [0.95, 0.7, 1.3] });
@@ -619,6 +639,15 @@ export class Chromeleon {
       addMesh(foot, geo('shoe', () => new THREE.SphereGeometry(0.08, 16, 12)), M.shoes, { pos: [0, -0.02, 0.035], scale: [0.95, 0.72, 1.45] });
       addMesh(foot, geo('sole', () => new THREE.BoxGeometry(0.15, 0.035, 0.24)), M.sole, { pos: [0, -0.065, 0.035], outline: false, detail: true });
     }
+    let lo = Infinity;
+    const bb = new THREE.Box3();
+    for (const o of holder.children) {
+      if (!o.isMesh) continue;
+      o.updateMatrix();
+      if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+      lo = Math.min(lo, bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrix).min.y);
+    }
+    if (lo < Infinity) holder.position.y = SOLE_Y - lo;
   }
 
   buildCrest() {
@@ -629,19 +658,26 @@ export class Chromeleon {
     this.head.add(c);
     const M = this.mats;
     const kind = this.look.crest;
-    const hatOn = HAT[this.look.hat] && HAT[this.look.hat].style !== 'none';
+    const hs = HAT[this.look.hat]?.style || 'none';
+    const hatOn = hs !== 'none';
+    const crown = !BAND_HATS.has(hs); // the hat covers the top of the head: tuck the crest under it
     // glossy cap over the top/back of the head
     addMesh(c, geo('crestCap', () => new THREE.SphereGeometry(0.212, 30, 18, 0, Math.PI * 2, 0, Math.PI * 0.42)), M.goo, { pos: [0, 0.0, -0.035], rot: [-0.5, 0, 0], scale: [1.02, 1.0, 1.06] });
     if (kind === 'crest') {
-      addMesh(c, geo('crestFin', crestFinGeometry), M.goo, { pos: [0, -0.04, 0.0], scale: hatOn ? [1, 0.8, 0.9] : [1, 1, 1] });
+      // squashed under a crown (or a headband arching over it); shortened front-to-back so a band
+      // around the head passes in front of and behind it
+      const tuck = crown || hs === 'headphones';
+      addMesh(c, geo('crestFin', crestFinGeometry), M.goo, tuck ? { pos: [0, -0.04, -0.03], scale: [1, 0.45, 0.75] } : hatOn ? { pos: [0, -0.02, 0.025], scale: [1, 0.92, 0.85] } : { pos: [0, -0.04, 0.0] });
     } else if (kind === 'fan') {
-      for (const s of [-1, 1]) addMesh(c, geo('fan', fanGeometry), M.goo, { pos: [0.15 * s, -0.0, -0.06], rot: [0, s * 1.05, 0], scale: [0.8, 0.8, 1] });
+      for (const s of [-1, 1]) addMesh(c, geo('fan', fanGeometry), M.goo, crown || hs === 'headphones' ? { pos: [0.15 * s, -0.04, -0.13], rot: [0, s * 1.05, 0], scale: [0.78, 0.5, 1] } : { pos: [0.15 * s, -0.0, -0.06], rot: [0, s * 1.05, 0], scale: [0.8, 0.8, 1] });
     } else if (kind === 'horns') {
       addMesh(c, geo('hornN', () => new THREE.ConeGeometry(0.03, 0.15, 12)), M.goo, { pos: [0, 0.03, 0.25], rot: [1.25, 0, 0] });
-      for (const s of [-1, 1]) addMesh(c, geo('hornB', () => new THREE.ConeGeometry(0.026, 0.13, 12)), M.goo, { pos: [0.075 * s, 0.13, 0.13], rot: [1.0, 0, -0.25 * s] });
-      addMesh(c, geo('hornRidge', () => new THREE.ConeGeometry(0.06, 0.14, 4)), M.goo, { pos: [0, 0.19, -0.12], rot: [-0.9, Math.PI / 4, 0], scale: [0.6, 1, 1], detail: true });
+      // brow horns only where nothing is worn across the forehead
+      if (hs === 'none' || hs === 'headphones' || hs === 'party') for (const s of [-1, 1]) addMesh(c, geo('hornB', () => new THREE.ConeGeometry(0.026, 0.13, 12)), M.goo, { pos: [0.075 * s, 0.13, 0.13], rot: [1.0, 0, -0.25 * s] });
+      if (!crown) addMesh(c, geo('hornRidge', () => new THREE.ConeGeometry(0.06, 0.14, 4)), M.goo, { pos: [0, 0.19, -0.12], rot: [-0.9, Math.PI / 4, 0], scale: [0.6, 1, 1], detail: true });
     } else {
-      addMesh(c, geo('dome', () => new THREE.SphereGeometry(0.225, 30, 18, 0, Math.PI * 2, 0, Math.PI * 0.55)), M.goo, { pos: [0, 0.01, -0.04], rot: [-0.35, 0, 0], scale: [1.02, 1.05, 1.25] });
+      // under a hat the big dome is squashed flat: only its drips peek out at the back
+      if (!hatOn) addMesh(c, geo('dome', () => new THREE.SphereGeometry(0.225, 30, 18, 0, Math.PI * 2, 0, Math.PI * 0.46)), M.goo, { pos: [0, 0.01, -0.06], rot: [-0.5, 0, 0], scale: [1.0, 1.05, 1.22] });
       for (let i = -2; i <= 2; i++) {
         addMesh(c, geo('domeDrip', () => new THREE.CapsuleGeometry(0.022, 0.06, 4, 8)), M.goo, { pos: [i * 0.07, -0.1, -0.21 + Math.abs(i) * 0.03], outline: false, detail: true });
       }
@@ -841,17 +877,22 @@ export class Chromeleon {
     const legs = this.legs;
     const swing = Math.sin(ph);
     const tgt = (o, x, k = 18) => { o.rotation.x += (x - o.rotation.x) * damp(k, dt); };
+    // sitting and dancing pose the legs themselves (in applyEmote), with the feet planted
+    const legPose = (this.emote === 'sit' || this.emote === 'dance') && !run && !st.aiming && st.grounded && !(st.dodge > 0);
     if (st.dodge > 0) {
-      // dodge roll: tuck and spin
-      this.kid.rotation.x = (1 - st.dodge) * Math.PI * 2;
-      tgt(legs[0].leg, -1.3, 30); tgt(legs[1].leg, -1.3, 30); tgt(legs[0].knee, 1.8, 30); tgt(legs[1].knee, 1.8, 30);
+      // dodge roll: tuck and spin about the middle of the body, so the roll doesn't dip into the floor
+      const a = (1 - st.dodge) * Math.PI * 2;
+      this.kid.rotation.x = a;
+      this.kid.position.set(0, ROLL_PIVOT * (1 - Math.cos(a)), -ROLL_PIVOT * Math.sin(a));
+      tgt(legs[0].leg, -1.0, 30); tgt(legs[1].leg, -1.0, 30); tgt(legs[0].knee, 1.9, 30); tgt(legs[1].knee, 1.9, 30);
     } else {
       this.kid.rotation.x = 0;
+      this.kid.position.set(0, 0, 0);
       if (!st.grounded || st.jet) {
         const up = st.vy > 0;
         tgt(legs[0].leg, st.jet ? 0.25 : up ? -0.7 : -0.3, 12); tgt(legs[0].knee, st.jet ? 0.4 : up ? 1.2 : 0.5, 12);
         tgt(legs[1].leg, st.jet ? 0.1 : up ? 0.2 : 0.1, 12); tgt(legs[1].knee, st.jet ? 0.3 : up ? 0.5 : 0.3, 12);
-      } else {
+      } else if (!legPose) {
         tgt(legs[0].leg, -swing * A, 30); tgt(legs[1].leg, swing * A, 30);
         tgt(legs[0].knee, run ? 0.15 + Math.max(0, Math.cos(ph)) * A * 1.4 : 0.05, 30);
         tgt(legs[1].knee, run ? 0.15 + Math.max(0, -Math.cos(ph)) * A * 1.4 : 0.05, 30);
@@ -859,16 +900,19 @@ export class Chromeleon {
     }
     for (const l of legs) l.foot.rotation.x = -l.leg.rotation.x * 0.4 - l.knee.rotation.x * 0.5;
     const bob = run ? Math.abs(Math.cos(ph)) * 0.045 * sf : Math.sin(this.time * 2.2) * 0.006;
-    this.hips.position.y = 0.6 + bob - (run ? 0.02 : 0);
+    // a little lower at a full run so the planted foot reaches the floor
+    this.hips.position.y = 0.6 + bob - (run ? 0.02 + Math.min(0.018, 0.03 * Math.max(0, sf - 0.4)) : 0);
     const leanTarget = run ? (st.back ? -0.1 : 0.12 * sf) : 0;
     this.lean += (leanTarget - this.lean) * damp(10, dt);
-    this.spine.rotation.x = this.lean;
+    this.spine.rotation.x = st.dodge > 0 ? 0.5 : this.lean; // curl up for a roll
     this.spine.rotation.y = run ? Math.sin(ph) * 0.12 * sf : 0;
     this.spine.rotation.z = 0;
     this.hips.rotation.y = run ? -Math.sin(ph) * 0.1 * sf : 0;
     // tail sways with the stride and curls a little when idle
     this.tail.rotation.y = Math.sin(this.time * 1.7 + ph * 0.5) * 0.22 + (run ? Math.sin(ph) * 0.25 : 0);
     this.tail.rotation.x = Math.sin(this.time * 1.1) * 0.08 + (st.grounded ? 0 : -0.3);
+    this.tail.rotation.z = 0;
+    this.tail.scale.setScalar(1);
 
     // ---- arms by weapon class
     const [aL, aR] = this.arms;
@@ -989,15 +1033,19 @@ export class Chromeleon {
     const t = this.time;
     const tgt = (o, x, k = 14) => { o.rotation.x += (x - o.rotation.x) * damp(k, dt); };
     if (name === 'wave') {
-      tgt(aR.sh, -2.7); aR.sh.rotation.z = 0.4 + Math.sin(t * 9) * 0.35; tgt(aR.elbow, -0.3);
+      // keep the waving arm clear of the eye turret
+      tgt(aR.sh, -2.7); aR.sh.rotation.z = 0.62 + Math.sin(t * 9) * 0.28; aR.sh.rotation.y = 0; tgt(aR.elbow, -0.3);
       tgt(aL.sh, 0); aL.sh.rotation.z = -0.12; tgt(aL.elbow, -0.1);
     } else if (name === 'cheer') {
       const b = Math.abs(Math.sin(t * 7));
       this.hips.position.y = 0.6 + b * 0.12;
       for (const a of [aL, aR]) { tgt(a.sh, -2.9); a.sh.rotation.z = a.side * (0.5 + b * 0.2); tgt(a.elbow, -0.2); }
     } else if (name === 'dance') {
+      // bob by bending the knees, feet planted
       const b = Math.sin(t * 8);
-      this.hips.position.y = 0.6 + Math.abs(b) * 0.06;
+      const d = Math.abs(b) * 0.05, th = Math.acos(1 - d / LEG_LEN);
+      this.hips.position.y = 0.6 - d;
+      for (const l of this.legs) { l.leg.rotation.x = -th; l.knee.rotation.x = 2 * th; }
       this.spine.rotation.z = b * 0.15;
       this.hips.rotation.y = b * 0.3;
       this.tail.rotation.y = b * 0.6;
@@ -1006,28 +1054,33 @@ export class Chromeleon {
       tgt(aL.elbow, -0.6); tgt(aR.elbow, -0.6);
     } else if (name === 'sad') {
       this.spine.rotation.x = 0.25;
-      for (const a of [aL, aR]) { tgt(a.sh, 0.15); a.sh.rotation.z = a.side * -0.05; tgt(a.elbow, -0.05); }
+      for (const a of [aL, aR]) { tgt(a.sh, 0.15); a.sh.rotation.z = a.side * 0.12; a.sh.rotation.y = 0; tgt(a.elbow, -0.05); }
     } else if (name === 'think') {
-      tgt(aR.sh, -1.4); aR.sh.rotation.z = -0.5; tgt(aR.elbow, -2.0);
-      tgt(aL.sh, -0.4); aL.sh.rotation.z = 0.6; tgt(aL.elbow, -1.6);
+      // knuckles under the chin, the other arm folded under the elbow
+      tgt(aR.sh, -1.18); aR.sh.rotation.z = -0.24; aR.sh.rotation.y = 0.2; tgt(aR.elbow, -2.02);
+      tgt(aL.sh, -0.95); aL.sh.rotation.z = 0.3; aL.sh.rotation.y = 0; tgt(aL.elbow, -1.25);
       this.neck.rotation.z = Math.sin(t * 1.5) * 0.12;
     } else if (name === 'sit') {
       this.hips.position.y = 0.42;
       for (const l of this.legs) { tgt(l.leg, -1.5); tgt(l.knee, 1.5); }
-      tgt(aL.sh, -0.3); tgt(aR.sh, -0.3);
+      this.tail.quaternion.setFromEuler(TAIL_SIT); this.tail.scale.setScalar(0.72); // curled beside the hips, not through the seat
+      // hands resting on the knees
+      for (const a of [aL, aR]) { tgt(a.sh, -0.6); a.sh.rotation.z = a.side * 0.2; a.sh.rotation.y = 0; tgt(a.elbow, -0.5); }
     } else if (name === 'tongue') {
       if (this.tongueT <= 0 && Math.sin(t * 2) > 0.95) this.doTongue();
-      tgt(aL.sh, -0.2); tgt(aR.sh, -0.2);
+      for (const a of [aL, aR]) { tgt(a.sh, -0.2); a.sh.rotation.z = a.side * 0.14; a.sh.rotation.y = 0; tgt(a.elbow, -0.25); }
     } else if (name === 'talk') {
       tgt(aR.sh, -0.9 + Math.sin(t * 4) * 0.3); aR.sh.rotation.z = 0.3; tgt(aR.elbow, -1.2);
       tgt(aL.sh, -0.2); aL.sh.rotation.z = -0.15; tgt(aL.elbow, -0.3);
-      this.mouth.scale.y = 1 + Math.abs(Math.sin(t * 14)) * 1.5;
+      this.mouth.scale.y = 1 + Math.abs(Math.sin(t * 14)) * 0.9;
     } else if (name === 'pose') {
       tgt(aR.sh, -2.5); aR.sh.rotation.z = 0.9; tgt(aR.elbow, -0.4);
       tgt(aL.sh, 0.2); aL.sh.rotation.z = -0.6; tgt(aL.elbow, -1.6);
       this.spine.rotation.z = -0.12;
     }
     if (name !== 'talk') this.mouth.scale.y = 1;
+    // planted feet stay flat on the floor
+    if (name === 'sit' || name === 'dance') for (const l of this.legs) l.foot.rotation.x = -l.leg.rotation.x - l.knee.rotation.x;
   }
 
   dispose() {

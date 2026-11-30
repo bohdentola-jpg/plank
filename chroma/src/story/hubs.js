@@ -172,7 +172,7 @@ export function buildHub2(c, story) {
   waterStrip(c, -16, 16, -12, -6.05, -0.45, 0x2aa8c0);
   c.box([-16, -1, -6.2], [16, 0.25, -6], { mat: 'concreteDark', color: 0x8fb0b8 });
   walls(c, -16, 16, -12, 14, -1, 10, {}, Wm);
-  hatchArc(c, SECTORS[1].levels, [[-11, 4], [-7, -2.6], [0, -4.2], [7, -2.6], [11, 4]]);
+  hatchArc(c, SECTORS[1].levels, [[-11, 4], [-7, -2.6], [0, -3.9], [7, -2.6], [11, 4]]);
   c.exit([-13.4, 0, 11.4], Math.PI / 2, 'hub', 'Ride the lift back up to the <b>hideout</b>');
   c.spawnAt([-6.5, 0, 7], 2.3);
   c.npc('terminal', [12.6, 0, 11.2], Math.PI - 0.6);
@@ -183,7 +183,7 @@ export function buildHub2(c, story) {
   c.box([-3.7, 0, 12.3], [3.7, 0.9, 13.5], { render: false, paintable: false });
   tank(c, [13.2, 0, -2.5], 1.8, 5.5);
   tank(c, [-13.2, 0, -2.5], 1.8, 5.5);
-  tank(c, [14, 0, 5.5], 1.3, 4);
+  tank(c, [14.5, 0, 7.5], 1.3, 4);
   c.pipe([[-16, 7.5, 13.4], [16, 7.5, 13.4]], 0.32, S2.pipe);
   c.pipe([[-15.4, 6, -12], [-15.4, 6, 14]], 0.26, S2.pipe);
   c.pipe([[15.4, 6, -12], [15.4, 6, 14]], 0.26, S2.pipe);

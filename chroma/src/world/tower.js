@@ -99,7 +99,7 @@ export function buildTower(scene, renderer, env, opts = {}) {
     B([-1.7, y - 0.35, CAR + 0.1], [1.7, y, WELL], { mat: 'grate', color: 0xdfe6f2, bottom: true, paintable: false });
   }
   // roof of the elevator machine room (the shaft pokes above the deck)
-  B([-2.6, SHAFT_TOP, -2.6], [2.6, SHAFT_TOP + 0.4, 2.6], { mat: 'concreteDark', color: 0x2b2f45, bottom: true, paintable: false });
+  B([-2.6, SHAFT_TOP, -2.6], [2.6, SHAFT_TOP + 0.4, 2.6], { render: false, paintable: false }); // drawn by the decor box
   // ---- outer walls (glass rendered as decor) — collision only
   const top = floorY(5);
   for (const [a, b] of [[[-HALF - 0.4, -1, -HALF - 0.4], [HALF + 0.4, top, -HALF]], [[-HALF - 0.4, -1, HALF], [HALF + 0.4, top, HALF + 0.4]],
@@ -231,8 +231,12 @@ function buildTowerDecor(scene, kiosks, opts) {
     let k = 0;
     for (let j = 0; j <= 10; j++) {
       const u = -HALF + j * 3;
-      for (const [x, z] of [[u, -HALF], [u, HALF], [-HALF, u], [HALF, u]]) { m4.makeScale(1, top, 1).setPosition(x, top / 2, z); mull.setMatrixAt(k++, m4); }
+      for (const [x, z] of [[u, -HALF], [u, HALF], [-HALF, u], [HALF, u]]) {
+        if (x !== u && (j === 0 || j === 10)) continue; // corners are already in the first pair
+        m4.makeScale(1, top, 1).setPosition(x, top / 2, z); mull.setMatrixAt(k++, m4);
+      }
     }
+    mull.count = k;
   }
   mull.castShadow = true; g.add(mull);
   for (let i = 0; i <= 5; i++) {
@@ -338,7 +342,7 @@ function buildTowerDecor(scene, kiosks, opts) {
   updaters.push((t) => { for (const { disc } of kioskScreens) { disc.material.opacity = 0.55 + Math.sin(t * 3) * 0.25; disc.scale.setScalar(1 + Math.sin(t * 3) * 0.05); } });
 
   // ---- elevator: rails, cables, car
-  for (const [x, z] of [[-CAR - 0.12, -CAR - 0.12], [CAR + 0.12, -CAR - 0.12], [-CAR - 0.12, CAR + 0.12], [CAR + 0.12, CAR + 0.12]]) {
+  for (const [x, z] of [[-CAR - 0.16, -CAR - 0.16], [CAR + 0.16, -CAR - 0.16], [-CAR - 0.16, CAR + 0.16], [CAR + 0.16, CAR + 0.16]]) {
     box(0.2, SHAFT_TOP + 0.6, 0.2, steel, x, SHAFT_TOP / 2 - 0.3, z);
     box(0.05, SHAFT_TOP, 0.05, glow(0xffffff, 1.2), x + Math.sign(x) * 0.11, SHAFT_TOP / 2, z + Math.sign(z) * 0.11, false);
   }
@@ -353,7 +357,7 @@ function buildTowerDecor(scene, kiosks, opts) {
   const car = new THREE.Group();
   {
     const floor = new THREE.Mesh(new THREE.BoxGeometry(CAR * 2, 0.16, CAR * 2), std(0x3a3f58, 0.4, 0.7));
-    floor.position.y = -0.08; floor.receiveShadow = true; car.add(floor);
+    floor.position.y = -0.074; floor.receiveShadow = true; car.add(floor);
     const edge = new THREE.Mesh(new THREE.BoxGeometry(CAR * 2 + 0.06, 0.05, CAR * 2 + 0.06), glow(0xff2e88, 2));
     edge.position.y = -0.17; car.add(edge);
     const ceil = new THREE.Mesh(new THREE.BoxGeometry(CAR * 2, 0.14, CAR * 2), metal);
@@ -368,7 +372,7 @@ function buildTowerDecor(scene, kiosks, opts) {
       const gl = new THREE.Mesh(new THREE.PlaneGeometry(CAR * 2, 3.2), railGlass);
       gl.position.set(x, 1.6, z); gl.rotation.y = ry; gl.renderOrder = 1; car.add(gl);
       const hand = new THREE.Mesh(new THREE.BoxGeometry(ry ? 0.06 : CAR * 1.8, 0.05, ry ? CAR * 1.8 : 0.06), steel);
-      hand.position.set(x * 0.94, 1.0, z * 0.94); car.add(hand);
+      hand.position.set(x * 0.985, 1.0, z * 0.985); car.add(hand);
     }
     // cables up to the machine room
     for (const x of [-0.4, 0.4]) {
@@ -381,7 +385,7 @@ function buildTowerDecor(scene, kiosks, opts) {
   const doorL = new THREE.Mesh(new THREE.BoxGeometry(CAR, 3.1, 0.05), doorMat);
   const doorR = doorL.clone();
   for (const d of [doorL, doorR]) { d.position.set(0, 1.55, CAR + 0.02); car.add(d); }
-  const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(CAR * 2 + 0.1, 0.12, 0.12), glow(0xffffff, 1.4));
+  const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(CAR * 2 + 0.08, 0.12, 0.12), glow(0xffffff, 1.4)); // ends inside the corner posts
   doorFrame.position.set(0, 3.16, CAR + 0.04); car.add(doorFrame);
   // floor indicator inside the car
   const ind = screenTexture((x, w, h, label = 'L', name = 'LOBBY', accent = '#ff2e88', dir = 0) => {
@@ -430,10 +434,10 @@ function buildTowerDecor(scene, kiosks, opts) {
     sofa(10.25, 0, 6.7, Math.PI, 0xff6fa8); sofa(10.25, 0, 10.7, 0, 0x7a5cff);
     for (const [x, z] of [[-13, -13], [13, -13], [-13, 13], [13, 13], [-4, 13.4], [4, 13.4]]) planter(x, 0, z);
     // exit doors (south wall)
-    const door = plane(4.4, 3.6, new THREE.MeshStandardMaterial({ color: 0xfff1d0, emissive: 0xffe6b0, emissiveIntensity: 1.4 }), 0, 1.8, HALF - 0.05, Math.PI);
+    const door = plane(4.4, 3.6, new THREE.MeshStandardMaterial({ color: 0xfff1d0, emissive: 0xffe6b0, emissiveIntensity: 1.4 }), 0, 1.8, HALF - 0.12, Math.PI);
     void door;
-    P(new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.2, 0.2), glow('#3cf03c', 2.2)), 0, 3.7, HALF - 0.1, 0, false);
-    neon('EXIT TO PLAZA', 4, 0.6, 90, '#3cf03c', 0, 4.25, HALF - 0.08, Math.PI);
+    P(new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.2, 0.2), glow('#3cf03c', 2.2)), 0, 3.7, HALF - 0.22, 0, false);
+    neon('EXIT TO PLAZA', 4, 0.6, 90, '#3cf03c', 0, 4.25, HALF - 0.13, Math.PI);
   }
   // rotation board in the lobby (updated by the mode)
   const board = screenTexture((x, w, h, names = [], stamp = '') => {
@@ -484,10 +488,10 @@ function buildTowerDecor(scene, kiosks, opts) {
     const t = signTexture(name, { w: 256, h: 96, size: 54, accent: '#b04dff' });
     textures.push(t);
     const sg = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.42), new THREE.MeshBasicMaterial({ map: t, toneMapped: false })); sg.position.set(0, 2.45, 0.07); dg.add(sg);
-    return P(dg, x, y3, z, ry, false);
+    return P(dg, x, y3 + 0.025, z, ry, false);
   };
-  'ABCD'.split('').forEach((c, i) => roomDoor(HALF - 0.12, -9 + i * 5, -Math.PI / 2, `ROOM ${c}`, i % 2 === 0));
-  'EFGH'.split('').forEach((c, i) => roomDoor(-HALF + 0.12, -9 + i * 5, Math.PI / 2, `ROOM ${c}`, i === 2));
+  'ABCD'.split('').forEach((c, i) => roomDoor(HALF - 0.16, -9 + i * 5, -Math.PI / 2, `ROOM ${c}`, i % 2 === 0));
+  'EFGH'.split('').forEach((c, i) => roomDoor(-HALF + 0.16, -9 + i * 5, Math.PI / 2, `ROOM ${c}`, i === 2));
   sofa(-11.75, y3, 0, Math.PI / 2, 0x7a3cc8);
   neon('MAKE A ROOM · SHARE THE CODE · PLAY WITH FRIENDS', 10, 0.8, 52, '#b04dff', 0, y3 + 2.4, -HALF + 0.36);
 

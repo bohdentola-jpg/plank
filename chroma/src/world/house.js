@@ -290,7 +290,7 @@ export function buildShell(scene, kit, { wall = 'cream', floor = 'oak', ink = '#
       wm.receiveShadow = true;
       walls[w].add(wm);
     }
-    const cr = new THREE.Mesh(box(f.len, 0.12, 0.07), trim); cr.position.copy(f.at((f.u0 + f.u1) / 2, R.h - 0.06, 0.035)); cr.rotation.y = f.yaw; walls[w].add(cr);
+    const cr = new THREE.Mesh(box(f.len, 0.12, 0.07), trim); cr.position.copy(f.at((f.u0 + f.u1) / 2, R.h - 0.064, 0.035)); cr.rotation.y = f.yaw; walls[w].add(cr);
     // cutaway stub for decorate mode
     const st = new THREE.Mesh(box(f.len + R.t * 2, 0.28, R.t), kit.std(0xfff3e6, 0.7));
     st.position.copy(f.at((f.u0 + f.u1) / 2, 0.14, -R.t / 2)); st.rotation.y = f.yaw; st.visible = false; st.receiveShadow = true;
@@ -303,9 +303,9 @@ export function buildShell(scene, kit, { wall = 'cream', floor = 'oak', ink = '#
     const W = o.u1 - o.u0, H = o.y1 - o.y0, uc = (o.u0 + o.u1) / 2, yc = (o.y0 + o.y1) / 2;
     const at = (du, y, d) => f.at(uc + du, y, d);
     const put = (geo, mat, du, y, d) => { const m = new THREE.Mesh(geo, mat); m.position.copy(at(du, y, d)); m.rotation.y = f.yaw; m.castShadow = true; m.receiveShadow = true; g.add(m); return m; };
-    put(box(W + 0.36, 0.08, 0.42), trim, 0, o.y0 - 0.04, -0.02); // sill
-    put(box(W, 0.06, R.t), trim, 0, o.y1 + 0.03, -R.t / 2); // head
-    for (const s of [-1, 1]) put(box(0.08, H, R.t), trim, s * (W / 2 + 0.04), yc, -R.t / 2);
+    put(box(W + 0.36, 0.08, 0.42), trim, 0, o.y0 - 0.035, -0.02); // sill
+    put(box(W, 0.06, R.t), trim, 0, o.y1 + 0.025, -R.t / 2); // head
+    for (const s of [-1, 1]) put(box(0.08, H, R.t), trim, s * (W / 2 + 0.035), yc, -R.t / 2);
     for (const s of [-1, 1]) put(box(0.14, H + 0.3, 0.05), trim, s * (W / 2 + 0.07), yc + 0.1, 0.025);
     put(box(W + 0.42, 0.14, 0.05), trim, 0, o.y1 + 0.1, 0.025);
     const nm = Math.max(1, Math.round(W / 2));
@@ -358,7 +358,7 @@ export function buildShell(scene, kit, { wall = 'cream', floor = 'oak', ink = '#
   // frame
   for (const s of [-1, 1]) add(box(0.14, DOOR.h + 0.1, 0.06), trim, DOOR.x + s * (DOOR.w / 2 + 0.07), (DOOR.h + 0.1) / 2, R.z1 - 0.03, doorG);
   add(box(DOOR.w + 0.42, 0.16, 0.06), trim, DOOR.x, DOOR.h + 0.08, R.z1 - 0.03, doorG);
-  for (const s of [-1, 1]) add(box(0.06, DOOR.h, R.t), trim, DOOR.x + s * (DOOR.w / 2 + 0.03), DOOR.h / 2, R.z1 + R.t / 2, doorG);
+  for (const s of [-1, 1]) add(box(0.06, DOOR.h, R.t), trim, DOOR.x + s * (DOOR.w / 2 + 0.025), DOOR.h / 2, R.z1 + R.t / 2, doorG);
   // "home sweet home" stitch above the door
   const stitch = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.42), new THREE.MeshStandardMaterial({ map: signTexture('HOME SWEET HOME', { w: 512, h: 160, size: 54, bg: '#fff4dc', fg: '#e05a7a', accent: '#7fc8a9', font: '"Lilita One", "Arial Black", sans-serif' }), roughness: 0.8 }));
   stitch.position.set(DOOR.x, DOOR.h + 0.62, R.z1 - 0.02); stitch.rotation.y = Math.PI; doorG.add(stitch);
