@@ -34,6 +34,7 @@ const KEY = 'chroma-clash-profile-v1';
 
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 960, height: 540 } });
+page.setDefaultNavigationTimeout(300000);
 const errors = [];
 page.on('pageerror', (e) => { errors.push(e.message); console.log('  [pageerror]', e.message, (e.stack || '').split('\n').slice(1, 3).join(' | ')); });
 page.on('console', (m) => { if (m.type() === 'error') { errors.push(m.text()); console.log('  [console.error]', m.text().slice(0, 300)); } });
@@ -550,13 +551,19 @@ async function enemyTells(id) {
       const m = window.__chroma.mode, e = m.enemies.find((x) => x.alive && /Undertow/.test(x.name)), p = m.player;
       const h0 = e.hp; e.state = 'lurk'; e.takeDamage(40, p, 'test'); const lurk = h0 - e.hp;
       // stand beside the pool so it marks us
-      const P = e.pool; const x = (P.min[0] + P.max[0]) / 2, z = P.max[1] + 1.5;
-      const g = m.world.level.groundAt(x, z, P.y + 2.5, 0.3, 1.0);
-      const spot = new p.pos.constructor(x, Number.isFinite(g.y) ? g.y : P.y + 1, z);
-      p.place(spot, 0);
+      // (on solid ground just outside the pool: falling in and respawning far away would freeze the probe)
+      const P = e.pool, L = m.world.level, cx = (P.min[0] + P.max[0]) / 2, cz = (P.min[1] + P.max[1]) / 2;
+      let spot = null, bd = 1e9;
+      for (let x = P.min[0] - 3; x <= P.max[0] + 3; x += 0.5) for (let z = P.min[1] - 3; z <= P.max[1] + 3; z += 0.5) {
+        if (x > P.min[0] - 1.2 && x < P.max[0] + 1.2 && z > P.min[1] - 1.2 && z < P.max[1] + 1.2) continue;
+        const g = L.groundAt(x, z, P.y + 3.5, 0.4, 4.5);
+        if (!Number.isFinite(g.y) || g.y < P.y - 0.3 || g.y > P.y + 3) continue;
+        const d = Math.hypot(x - cx, z - cz); if (d < bd) { bd = d; spot = new p.pos.constructor(x, g.y + 0.05, z); }
+      }
+      p.place(spot || new p.pos.constructor(cx, P.y + 1, P.max[1] + 1.5), 0);
       e.t = 0; e.aggro = true;
       let marked = false;
-      const flopped = await window.__gw(() => { if (e.state === 'mark') marked = true; return e.state === 'flop'; }, 300000);
+      const flopped = await window.__gw(() => { if (p.alive) p.hp = Math.max(p.hp, 100); if (e.state === 'mark') marked = true; return e.state === 'flop'; }, 300000);
       let flop = 0;
       if (flopped) { const h1 = e.hp; e.takeDamage(40, p, 'test'); flop = h1 - e.hp; e.hp = e.maxHp; }
       p.place(p.spawnPoint.clone(), 0);
