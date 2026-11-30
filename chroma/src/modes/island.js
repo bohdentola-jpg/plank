@@ -226,6 +226,12 @@ export class IslandStory extends Story {
       card.querySelectorAll('.sec h3').forEach((h, i) => { h.firstChild.textContent = `ACT ${ACTS[i].num} · ${ACTS[i].name.toUpperCase()}`; });
       card.querySelectorAll('.tot span').forEach((s) => { s.innerHTML = s.innerHTML.replace('Swatches', 'Postcards').replace('Hue Cores', 'Prisms'); });
     };
+    // the key that closes the shop / album is used up too (a ?sim=N re-step would read Esc as "pause")
+    const eat = () => { for (const k of ['Escape', 'KeyQ', 'KeyE', 'Enter']) this.app.input.pressedKeys?.delete(k); };
+    for (const fn of ['closeShop', 'closeBook']) {
+      const orig = hud[fn].bind(hud);
+      hud[fn] = (...a) => { eat(); return orig(...a); };
+    }
   }
 
   spawnFor() {
