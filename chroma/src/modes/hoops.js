@@ -674,6 +674,7 @@ export class HoopsRules {
     this.stats.scores++;
     if (dunk) this.stats.dunks++;
     if (f?.stats) f.stats.hoopPts = (f.stats.hoopPts || 0) + pts;
+    if (f?.stats && dunk) f.stats.dunks = (f.stats.dunks || 0) + 1; // collection: 'Dunk Contest'
     // the pad recharges: a burst of defender ink re-shields the hoop
     const def = h.team, paint = this.b.stage.paint;
     paint.splat(_v.copy(h.base).setY(h.base.y + 0.05), h.r * 0.42, def, { phase: 3.1, wobble: 0.18 });
@@ -837,6 +838,7 @@ export class HoopsRules {
       case 'rst': ball.st = ST.reset; ball.carrier = null; ball.resetT = RESET_T; this.inbound = e.t || 0; break;
       case 'sc':
         this.stats.scores++; if (e.d) this.stats.dunks++;
+        if (e.f >= 0 && this.b.world.fighters[e.f] === me) { me.stats.hoopPts = (me.stats.hoopPts || 0) + (e.n || 0); if (e.d) me.stats.dunks = (me.stats.dunks || 0) + 1; } // collection tracking on clients
         if (e.a != null) { this.score[1] = e.a; this.score[2] = e.b; }
         if (ball.carrier === me) me.canFight = true;
         ball.st = ST.reset; ball.carrier = null; this.pred = null; this.inbound = 3 - e.t;

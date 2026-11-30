@@ -24,6 +24,7 @@ import { Checkpoint, JumpPad, Swatch, HueCore, Hatch, Lift, CoreShelf, arcPoint,
 import { StoryHUD } from '../story/hud.js';
 import * as D from '../story/dialogue.js';
 import { textSprite, std, part, posOf } from '../story/kit.js';
+import { grantStoryReward } from '../actors/rewards.js';
 
 const VEIL_LOOK = { skin: '#d8f5c9', hair: 'mohawk', eyes: '#e0b000', top: '#3d405b', topStyle: 'jacket', bottom: '#5a4a3a', shoes: '#1b1530' };
 const VEIL_INK = '#a46bff';
@@ -983,7 +984,11 @@ export class Story {
         this.saveNow();
         this.creditsAt = this.time;
         app.input.unlock();
-        hud.showCredits({ cores: `${st.cleared.length}/${ORDER.length}`, swatches: `${st.swatches.length}/${SWATCH_IDS.length}`, shards: st.shardsTotal }, () => { app.audio?.music('story_hub'); hud.toast('Thanks for playing! Find every <b>Lost Swatch</b> to complete the book.', 5); });
+        hud.showCredits({ cores: `${st.cleared.length}/${ORDER.length}`, swatches: `${st.swatches.length}/${SWATCH_IDS.length}`, shards: st.shardsTotal }, () => {
+          app.audio?.music('story_hub');
+          // the Chroma Guard's thank-you: a weapon + outfit that show you beat the Underside
+          grantStoryReward(app, 'underside').then(() => { if (!this.disposed) hud.toast('Thanks for playing! Find every <b>Lost Swatch</b> to complete the book.', 5); });
+        });
       }, this.veilShot(true));
     }, 4200);
   }

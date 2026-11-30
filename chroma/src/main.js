@@ -15,6 +15,9 @@ import { quickMatch, createPrivateRoom, joinPrivateRoom, MAX_PLAYERS } from './n
 // --- your house (Prism Heights) ---
 import { House } from './modes/house.js';
 import { defaultHouse, migrateHouse } from './world/furniture.js';
+// --- collection, achievements, story rewards ---
+import { migrateCollection, recordBattle, newAchievements, defaultProg } from './actors/collection.js';
+import { addStoryReward, grantStoryReward, pendingRewards } from './actors/rewards.js';
 
 let audio = null;
 try { audio = (await import('./audio.js')).audio; } catch (e) { console.warn('audio unavailable', e); }
@@ -28,9 +31,10 @@ const SIM_STEPS = Math.max(1, Math.min(12, parseInt(params.get('sim') || '1', 10
 function defaultProfile() {
   return {
     v: 2, name: 'Rookie', created: false, look: { ...randomLook(), hat: 'cap_red', clothes: 'tee_basic', shoes: 'kicks_white' }, gear: [...STARTER_GEAR], ink: '#ff2e88', weapon: 'spritzer', owned: ['spritzer'],
-    coins: 800, level: 1, xp: 0, lastSkill: 'normal', stats: { matches: 0, wins: 0, turf: 0, kills: 0 },
+    coins: 800, level: 1, xp: 0, lastSkill: 'normal', stats: { matches: 0, wins: 0, turf: 0, kills: 0, specials: 0, deaths: 0 },
     settings: { sens: 1, invertY: false, music: 0.6, sfx: 0.85, quality: 'auto' },
     house: defaultHouse(),
+    prog: defaultProg(), rewards: {}, armory: {}, // (no `ach`: an old save without one gets its earned achievements marked silently)
   };
 }
 function loadProfile() {
@@ -46,8 +50,11 @@ function loadProfile() {
     if (!out.owned.length) out.owned = ['spritzer'];
     if (!WEAPONS[out.weapon]) out.weapon = 'spritzer';
     out.house = migrateHouse(p.house);
+    migrateCollection(out);
+    // saves that already beat the Underside get its reward (celebrated once, on this load)
+    if (Array.isArray(out.story?.cleared) && out.story.cleared.includes('l15')) addStoryReward(out, 'underside');
     return out;
-  } catch { return d; }
+  } catch (e) { console.warn('profile load failed', e); return d; }
 }
 
 const QUALITY = {
@@ -104,7 +111,48 @@ class App {
     clearTimeout(this._tt); this._tt = setTimeout(() => t.classList.remove('on'), 1800);
   }
 
-  save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.profile)); } catch { /* storage unavailable */ } }
+  save() {
+    this.checkAchievements();
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.profile)); } catch { /* storage unavailable */ }
+  }
+
+  // announce achievements earned since the last save (story progress, snack scores, purchases...)
+  checkAchievements() {
+    const fresh = newAchievements(this.profile);
+    if (!fresh.length) return fresh;
+    this.achQueue = [...(this.achQueue || []), ...fresh];
+    if (!this.achTimer) {
+      const next = () => {
+        const a = this.achQueue.shift();
+        if (!a) { this.achTimer = null; return; }
+        this.toast(`🏆 Achievement: <b>${a.name}</b>`);
+        this.audio.sfx?.('special_ready', { volume: 0.6 });
+        this.achTimer = setTimeout(next, 2100);
+      };
+      next();
+    }
+    return fresh;
+  }
+
+  // story rewards a save migration granted but nobody has celebrated yet
+  async showPendingRewards() {
+    if (this.rewardBusy) return;
+    this.rewardBusy = true;
+    try { for (const which of pendingRewards(this.profile)) await grantStoryReward(this, which); } finally { this.rewardBusy = false; }
+    this.mode?.rebuildArmory?.(); // the new weapon goes up on the house gear wall
+  }
+
+  // "WEAR IT ALL" on a reward screen: dress the Chromeleon on screen right away
+  onRewardEquip(R) {
+    const p = this.mode?.player;
+    if (!p) return;
+    try {
+      p.setLook?.(this.profile.look);
+      if (this.mode instanceof House) { this.mode.rebuildArmory?.(); if (this.mode.held) this.mode.setHeld(R.weapon, true); }
+      else if (!(this.mode instanceof Battle)) p.setWeapon?.(R.weapon);
+      this.mode.updateHud?.(); this.mode.updatePlazaHud?.();
+    } catch (e) { console.warn(e); }
+  }
 
   xpFor(level) { return 700 + level * 350; }
 
@@ -162,6 +210,9 @@ class App {
     this.menus.loading(false);
     this.loadingNow = false;
     this.last = performance.now();
+    // a story reward granted by a save migration is celebrated at home / in the plaza / in the tower
+    // (not over a battle, the title screen or a story level)
+    if ((m instanceof House || m instanceof Tower || (m instanceof Plaza && !m.titleMode)) && pendingRewards(this.profile).length) setTimeout(() => { if (this.mode === m) this.showPendingRewards(); }, 900);
     return m;
   }
 
@@ -344,10 +395,12 @@ class App {
     p.coins += s.coins; p.xp += s.xp;
     p.stats.matches++; if (s.won) p.stats.wins++;
     p.stats.turf += s.turf; p.stats.kills += s.kills;
+    recordBattle(p, s);
     let levelUp = false;
     while (p.xp >= this.xpFor(p.level)) { p.xp -= this.xpFor(p.level); p.level++; levelUp = true; }
+    const ach = newAchievements(p); // shown on the results screen instead of toasts
     this.save();
-    return { level: p.level, pct: Math.round((p.xp / this.xpFor(p.level)) * 100), levelUp };
+    return { level: p.level, pct: Math.round((p.xp / this.xpFor(p.level)) * 100), levelUp, ach };
   }
 
   frame(now) {

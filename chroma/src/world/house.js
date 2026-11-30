@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Level } from './level.js';
 import { getTex, signTexture } from './textures.js';
 import { buildWeaponModel } from '../actors/character.js';
-import { WEAPONS, WEAPON_IDS } from '../actors/weapons.js';
+import { WEAPONS, WEAPON_IDS, CLASSES } from '../actors/weapons.js';
 import { FURNITURE, box, cyl, sph, rbox, lathe, torus, mergeParts, wallpaperCanvas, floorCanvas } from './furniture.js';
 import { rng } from '../util.js';
 
@@ -361,7 +361,7 @@ export function buildShell(scene, kit, { wall = 'cream', floor = 'oak', ink = '#
   for (const s of [-1, 1]) add(box(0.06, DOOR.h, R.t), trim, DOOR.x + s * (DOOR.w / 2 + 0.025), DOOR.h / 2, R.z1 + R.t / 2, doorG);
   // "home sweet home" stitch above the door
   const stitch = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.42), new THREE.MeshStandardMaterial({ map: signTexture('HOME SWEET HOME', { w: 512, h: 160, size: 54, bg: '#fff4dc', fg: '#e05a7a', accent: '#7fc8a9', font: '"Lilita One", "Arial Black", sans-serif' }), roughness: 0.8 }));
-  stitch.position.set(DOOR.x, DOOR.h + 0.62, R.z1 - 0.02); stitch.rotation.y = Math.PI; doorG.add(stitch);
+  stitch.position.set(DOOR.x, DOOR.h + 0.32, R.z1 - 0.02); stitch.rotation.y = Math.PI; stitch.scale.setScalar(0.78); doorG.add(stitch); // (the mallet rack hangs above it)
   let doorOpen = 0, doorTarget = 0;
   updaters.push((t, dt) => { doorOpen += (doorTarget - doorOpen) * (1 - Math.exp(-dt * 7)); pivot.rotation.y = -doorOpen * 1.4; });
 
@@ -491,22 +491,28 @@ function buildCity(parent, kit) {
 }
 
 // ---------------------------------------------------------------- the weapon displays
-// Each class has its own display by the front door. Weapons are placed by their
-// bounding box, so new weapons of a known class just slot in.
+// One display per weapon class by the front door, each shown its own way. A
+// display holds the variant of that class you picked last (profile.armory);
+// aim at it and browse your other variants of that class in place.
 const SCALE = 1.25;
 const UP = new THREE.Vector3(0, 1, 0);
 const DISPLAYS = [
-  { types: ['brella'], kind: 'umbrella', wall: 2, u: -4.95 },
-  { types: ['brush'], kind: 'bucket', wall: 2, u: -5.75 },
-  { types: ['slosher'], kind: 'mat', wall: 2, u: -6.6 },
   { types: ['roller'], kind: 'lean', wall: 2, u: -7.45 },
-  { types: ['shooter', 'blaster'], kind: 'pegboard', wall: 3, u: 3.95 },
-  { types: ['charger'], kind: 'hooks', wall: 3, u: 1.5 },
-  { types: ['stringer'], kind: 'peg', wall: 3, u: 0.05 },
+  { types: ['slosher'], kind: 'mat', wall: 2, u: -6.6 },
+  { types: ['brush'], kind: 'bucket', wall: 2, u: -5.75 },
+  { types: ['brella'], kind: 'umbrella', wall: 2, u: -4.95 },
+  { types: ['mallet'], kind: 'overdoor', wall: 2, u: DOOR.x },
   { types: ['splatling'], kind: 'stand', wall: 2, u: -2.1 },
   { types: ['splatana'], kind: 'swords', wall: 2, u: -0.8 },
   { types: ['dualies'], kind: 'shelf', wall: 2, u: 0.4 },
+  { types: ['stringer'], kind: 'peg', wall: 3, u: -0.02 },
+  { types: ['charger'], kind: 'hooks', wall: 3, u: 1.32 },
+  { types: ['ringer'], kind: 'ringhook', wall: 3, u: 2.62 },
+  { types: ['shooter', 'blaster'], kind: 'pegboard', wall: 3, u: 4.02 },
+  { types: ['hose'], kind: 'reel', wall: 3, u: 5.42 },
 ];
+// the trophy shelf over the pegboard opens the collection
+const TROPHY = { wall: 3, u: 4.02, y: 2.72 };
 
 function basis(obj, z, upHint) {
   const zz = z.clone().normalize();
@@ -524,15 +530,20 @@ function anchor(obj, target, how) {
   obj.updateMatrixWorld(true);
   return new THREE.Box3().setFromObject(obj);
 }
-function plaque(text, sub, owned) {
+function plaqueTexture(text, sub, owned) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 72; const x = c.getContext('2d');
   x.fillStyle = owned ? '#e8c06a' : '#4a4658'; x.beginPath(); x.roundRect(0, 0, 256, 72, 14); x.fill();
   x.strokeStyle = owned ? '#9a7024' : '#2b2838'; x.lineWidth = 5; x.beginPath(); x.roundRect(5, 5, 246, 62, 10); x.stroke();
   x.fillStyle = owned ? '#3a2a10' : '#b9b3cc'; x.textAlign = 'center';
-  x.font = '30px "Lilita One", "Arial Black", sans-serif'; x.fillText(text, 128, 36);
+  let fs = 30; x.font = `${fs}px "Lilita One", "Arial Black", sans-serif`;
+  while (x.measureText(text).width > 232 && fs > 16) { fs -= 2; x.font = `${fs}px "Lilita One", "Arial Black", sans-serif`; }
+  x.fillText(text, 128, 36);
   x.font = '800 15px Nunito, sans-serif'; x.fillText(sub, 128, 58);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  return new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.163), new THREE.MeshStandardMaterial({ map: t, roughness: 0.4, metalness: owned ? 0.4 : 0, envMapIntensity: 0.6 }));
+  return t;
+}
+function plaque(text, sub, owned) {
+  return new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.163), new THREE.MeshStandardMaterial({ map: plaqueTexture(text, sub, owned), roughness: 0.4, metalness: owned ? 0.4 : 0, envMapIntensity: 0.6 }));
 }
 function pegboardTex() {
   const c = document.createElement('canvas'); c.width = 512; c.height = 352; const x = c.getContext('2d');
@@ -546,17 +557,21 @@ function pegboardTex() {
   return t;
 }
 
-export function buildArmory(scene, kit, { owned = [], ink = '#ff2e88' } = {}) {
+// which variant a class display shows: your pick, else your first of that class, else the class's first
+export function armoryPick(type, owned = [], pick = {}) {
+  const ids = WEAPON_IDS.filter((id) => WEAPONS[id].type === type);
+  const mine = ids.filter((id) => owned.includes(id));
+  const id = mine.includes(pick[type]) ? pick[type] : mine[0] || ids[0];
+  return { id, mine, ids };
+}
+
+export function buildArmory(scene, kit, { owned = [], ink = '#ff2e88', pick = {}, collection = null } = {}) {
   const root = new THREE.Group(); root.name = 'armory'; scene.add(root);
   const color = new THREE.Color(ink);
   const wallGroups = { 2: new THREE.Group(), 3: new THREE.Group() };
   root.add(wallGroups[2], wallGroups[3]);
   const slots = [], colliders = [];
   const P = (geo, mat, pos, parent = root, rot = null) => { const m = new THREE.Mesh(geo, mat); m.position.copy(pos); if (rot) m.rotation.copy(rot); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m; };
-  const byType = {};
-  for (const id of WEAPON_IDS) (byType[WEAPONS[id].type] ||= []).push(id);
-  const known = new Set(DISPLAYS.flatMap((d) => d.types));
-  const extra = WEAPON_IDS.filter((id) => !known.has(WEAPONS[id].type));
   const wood = kit.wood(0xc98d58), dark = kit.dark(), metal = kit.metal(0xc9ced8, 0.3);
 
   const makeModel = (id) => {
@@ -567,37 +582,29 @@ export function buildArmory(scene, kit, { owned = [], ink = '#ff2e88' } = {}) {
     const holder = new THREE.Group(); holder.add(m);
     return { m, holder };
   };
-  const addSlot = (id, holder, model, box, front, wall, label) => {
-    const own = owned.includes(id);
-    root.add(holder);
-    model.visible = own;
-    const center = box.getCenter(new THREE.Vector3());
-    const pl = plaque(own ? WEAPONS[id].name.toUpperCase() : '???', own ? WEAPONS[id].cls : `Blastworks · ◉ ${WEAPONS[id].price}`, own);
-    const f = wallFrame(wall);
-    pl.position.copy(label); pl.rotation.y = f.yaw;
-    (wall === 3 || label.y > 1.6 ? wallGroups[wall] : root).add(pl);
-    slots.push({ id, def: WEAPONS[id], model, holder, box: box.clone().expandByScalar(0.08), center, front, wall, owned: own, plaque: pl });
-  };
 
+  // ---- per display: static furniture once, then a placer that puts one weapon on it
+  const placers = {};
   for (const D of DISPLAYS) {
     const f = wallFrame(D.wall), n = f.n, a = new THREE.Vector3().crossVectors(UP, n);
-    const ids = D.types.flatMap((t) => byType[t] || []);
     const W = (u, y, d) => f.at(u, y, d);
     const front = W(D.u, 0, 1.0);
+    const WG = wallGroups[D.wall];
+    const rotW = new THREE.Euler(0, f.yaw, 0);
+    let place;
     if (D.kind === 'umbrella') {
       const c = W(D.u, 0, 0.26);
-      // see-through wire stand so the furled canopy shows
       P(cyl(0.19, 0.2, 0.04, 24), kit.ceramic(0x3d6fb6), c.clone().setY(0.02));
       for (const y of [0.22, 0.46]) P(torus(0.17, 0.012, 6, 28), kit.brass(), c.clone().setY(y), root, new THREE.Euler(Math.PI / 2, 0, 0));
       for (let k = 0; k < 10; k++) { const ang = (k / 10) * Math.PI * 2; P(cyl(0.007, 0.007, 0.44, 5), kit.brass(), new THREE.Vector3(c.x + Math.cos(ang) * 0.17, 0.25, c.z + Math.sin(ang) * 0.17)); }
       colliders.push({ min: [c.x - 0.2, 0, c.z - 0.2], max: [c.x + 0.2, 0.45, c.z + 0.2] });
-      ids.forEach((id, i) => {
+      place = (id) => {
         const { m, holder } = makeModel(id);
-        basis(m, new THREE.Vector3(0, -1, 0).addScaledVector(a, 0.1 - i * 0.2).addScaledVector(n, 0.08), n);
+        basis(m, new THREE.Vector3(0, -1, 0).addScaledVector(a, 0.1).addScaledVector(n, 0.08), n);
         const can = m.getObjectByName('canopy'); if (can) can.scale.set(0.42, 0.42, 1);
-        const bx = anchor(m, c.clone().setY(0.05).addScaledVector(a, i * 0.08), { x: 'c', y: 'min', z: 'c' });
-        addSlot(id, holder, m, bx, front, D.wall, W(D.u, Math.max(1.25, bx.max.y + 0.2), 0.012));
-      });
+        const bx = anchor(m, c.clone().setY(0.05), { x: 'c', y: 'min', z: 'c' });
+        return { m, holder, bx, front, label: W(D.u, Math.max(1.25, bx.max.y + 0.2), 0.012) };
+      };
     } else if (D.kind === 'bucket') {
       const c = W(D.u, 0, 0.27);
       P(cyl(0.17, 0.15, 0.36, 24), metal, c.clone().setY(0.18));
@@ -605,26 +612,27 @@ export function buildArmory(scene, kit, { owned = [], ink = '#ff2e88' } = {}) {
       for (let k = 0; k < 5; k++) { const ang = k * 1.3; P(cyl(0.018, 0.012, 0.08 + (k % 3) * 0.05, 8), kit.cache.get('inkBand'), new THREE.Vector3(c.x + Math.cos(ang) * 0.168, 0.28 - (k % 3) * 0.025, c.z + Math.sin(ang) * 0.168)); }
       P(torus(0.17, 0.008, 6, 20, Math.PI), metal, c.clone().setY(0.37), root, new THREE.Euler(0, f.yaw + 0.6, 0));
       colliders.push({ min: [c.x - 0.2, 0, c.z - 0.2], max: [c.x + 0.2, 0.4, c.z + 0.2] });
-      ids.forEach((id, i) => {
+      place = (id) => {
         const { m, holder } = makeModel(id);
-        basis(m, new THREE.Vector3(0, 1, 0).addScaledVector(a, 0.1 - i * 0.2).addScaledVector(n, -0.12), n);
-        const bx = anchor(m, c.clone().setY(0.1).addScaledVector(a, i * 0.07), { x: 'c', y: 'min', z: 'c' });
-        addSlot(id, holder, m, bx, front, D.wall, W(D.u, Math.max(1.3, bx.max.y + 0.15), 0.012));
-      });
+        basis(m, new THREE.Vector3(0, 1, 0).addScaledVector(a, 0.1).addScaledVector(n, -0.12), n);
+        const bx = anchor(m, c.clone().setY(0.1), { x: 'c', y: 'min', z: 'c' });
+        return { m, holder, bx, front, label: W(D.u, Math.max(1.3, bx.max.y + 0.15), 0.012) };
+      };
     } else if (D.kind === 'mat') {
       const c = W(D.u, 0, 0.42);
       P(cyl(0.34, 0.34, 0.02, 32), kit.std(0x2b2f45, 0.9), c.clone().setY(0.01));
       P(torus(0.3, 0.012, 6, 32), kit.cache.get('inkBand') || kit.std(ink, 0.3), c.clone().setY(0.021), root, new THREE.Euler(Math.PI / 2, 0, 0));
       colliders.push({ min: [c.x - 0.25, 0, c.z - 0.25], max: [c.x + 0.25, 0.4, c.z + 0.25] });
-      ids.forEach((id, i) => {
+      place = (id) => {
         const { m, holder } = makeModel(id);
         basis(m, a.clone().applyAxisAngle(UP, 0.7), UP);
-        const bx = anchor(m, c.clone().setY(0.021).addScaledVector(a, i * 0.45), { x: 'c', y: 'min', z: 'c' });
-        addSlot(id, holder, m, bx, front, D.wall, W(D.u, 1.05, 0.012));
-      });
+        const bx = anchor(m, c.clone().setY(0.021), { x: 'c', y: 'min', z: 'c' });
+        return { m, holder, bx, front, label: W(D.u, 1.05, 0.012) };
+      };
     } else if (D.kind === 'lean') {
       const lean = 0.3;
-      ids.forEach((id, i) => {
+      { const p0 = W(D.u - 0.62, 0, 0.02), p1 = W(D.u + 0.62, 0, 0.6); colliders.push({ min: [Math.max(ROOM.x0, Math.min(p0.x, p1.x)), 0, Math.min(p0.z, p1.z)], max: [Math.max(p0.x, p1.x), 0.3, Math.max(p0.z, p1.z)] }); }
+      place = (id) => {
         const { m, holder } = makeModel(id);
         const z = UP.clone().multiplyScalar(-Math.cos(lean)).addScaledVector(n, Math.sin(lean));
         const x = a.clone();
@@ -633,57 +641,98 @@ export function buildArmory(scene, kit, { owned = [], ink = '#ff2e88' } = {}) {
         // handle tip touches the wall, drum rests on the floor
         m.updateMatrixWorld(true);
         const b0 = new THREE.Box3().setFromObject(m);
-        const tgt = W(D.u + i * 0.95, 0, 0.03);
+        const tgt = W(D.u, 0, 0.03);
         const back = toWall(D.wall, b0.min).d < toWall(D.wall, b0.max).d ? b0.min : b0.max;
         m.position.add(new THREE.Vector3(tgt.x - (b0.min.x + b0.max.x) / 2, -b0.min.y, 0));
         const bd = toWall(D.wall, back.clone().add(m.position)).d;
         m.position.addScaledVector(n, 0.03 - bd);
         m.updateMatrixWorld(true);
         const bx = new THREE.Box3().setFromObject(m);
-        colliders.push({ min: [bx.min.x, 0, bx.min.z], max: [bx.max.x, 0.3, bx.max.z] });
-        addSlot(id, holder, m, bx, W(D.u + i * 0.95, 0, 1.1), D.wall, W(D.u + i * 0.95, 1.55, 0.012));
-      });
+        return { m, holder, bx, front: W(D.u, 0, 1.1), label: W(D.u, 1.55, 0.012) };
+      };
+    } else if (D.kind === 'overdoor') {
+      // mallets hang over the front door on two iron brackets, head pointing into the room
+      const y = 3.2;
+      for (const s of [-0.42, 0.42]) {
+        P(box(0.05, 0.05, 0.22), dark, W(D.u + s, y - 0.06, 0.11), WG, rotW);
+        P(box(0.05, 0.1, 0.05), dark, W(D.u + s, y - 0.01, 0.2), WG, rotW);
+      }
+      P(rbox(1.1, 0.06, 0.03, 0.01), wood, W(D.u, y - 0.12, 0.015), WG, rotW);
+      place = (id) => {
+        const { m, holder } = makeModel(id);
+        basis(m, a.clone().negate(), n);
+        const bx = anchor(m, W(D.u, y - 0.03, 0.07), { x: 'c', y: 'min', z: 'max' }); // (wall 2: +z is the wall side)
+        return { m, holder, bx, front: W(D.u, 0, 1.25), label: W(DOOR.x + DOOR.w / 2 + 0.36, 2.3, 0.012), plaqueScale: 0.8 };
+      };
     } else if (D.kind === 'pegboard') {
-      const BW = 2.3, BH = 1.5, yc = 1.65;
+      const BW = 2.0, BH = 1.4, yc = 1.62;
       const board = new THREE.Mesh(box(BW, BH, 0.04), new THREE.MeshStandardMaterial({ map: pegboardTex(), roughness: 0.75, envMapIntensity: 0.4 }));
-      board.position.copy(W(D.u, yc, 0.03)); board.rotation.y = f.yaw; board.castShadow = true; board.receiveShadow = true; wallGroups[D.wall].add(board);
-      for (const s of [-1, 1]) P(box(0.05, BH + 0.06, 0.06), wood, W(D.u + s * (BW / 2 + 0.02), yc, 0.04), wallGroups[D.wall], new THREE.Euler(0, f.yaw, 0));
-      for (const s of [-1, 1]) P(box(BW + 0.1, 0.05, 0.06), wood, W(D.u, yc + s * (BH / 2 + 0.02), 0.04), wallGroups[D.wall], new THREE.Euler(0, f.yaw, 0));
-      const spots = [[-0.55, 2.02], [0.55, 2.02], [-0.55, 1.36], [0.55, 1.36], [0, 1.7]];
-      ids.forEach((id, i) => {
-        const [du, y] = spots[i % spots.length];
+      board.position.copy(W(D.u, yc, 0.03)); board.rotation.y = f.yaw; board.castShadow = true; board.receiveShadow = true; WG.add(board);
+      for (const s of [-1, 1]) P(box(0.05, BH + 0.06, 0.06), wood, W(D.u + s * (BW / 2 + 0.02), yc, 0.04), WG, rotW);
+      for (const s of [-1, 1]) P(box(BW + 0.1, 0.05, 0.06), wood, W(D.u, yc + s * (BH / 2 + 0.02), 0.04), WG, rotW);
+      place = (id, spot) => {
+        const du = spot ? 0.48 : -0.48, y = 1.78;
         const { m, holder } = makeModel(id);
         basis(m, a.clone().negate(), UP);
         const bx = anchor(m, W(D.u + du, y, 0.2), { x: 'c', y: 'c', z: 'c' });
-        for (const s of [-0.12, 0.12]) P(cyl(0.012, 0.012, 0.2, 6), metal, W(D.u + du + s, bx.min.y - 0.01, 0.1), wallGroups[D.wall], new THREE.Euler(Math.PI / 2, f.yaw, 0, 'YXZ'));
-        addSlot(id, holder, m, bx, W(D.u + du * 0.6, 0, 1.15), D.wall, W(D.u + du, y - 0.35, 0.06));
-        slots[slots.length - 1].plaque.scale.setScalar(0.82);
-      });
+        const pegs = new THREE.Group();
+        for (const s of [-0.12, 0.12]) P(cyl(0.012, 0.012, 0.2, 6), metal, W(D.u + du + s, bx.min.y - 0.01, 0.1), pegs, new THREE.Euler(Math.PI / 2, f.yaw, 0, 'YXZ'));
+        holder.add(pegs);
+        return { m, holder, bx, front: W(D.u + du * 0.6, 0, 1.15), label: W(D.u + du, 1.2, 0.06), plaqueScale: 0.82 };
+      };
     } else if (D.kind === 'hooks') {
       const y = 1.72;
-      P(rbox(1.7, 0.34, 0.04, 0.015), wood, W(D.u, y + 0.08, 0.02), wallGroups[D.wall], new THREE.Euler(0, f.yaw, 0));
+      P(rbox(1.7, 0.34, 0.04, 0.015), wood, W(D.u, y + 0.08, 0.02), WG, rotW);
       for (const s of [-0.42, 0.42]) {
-        P(box(0.04, 0.04, 0.2), metal, W(D.u + s, y - 0.02, 0.12), wallGroups[D.wall], new THREE.Euler(0, f.yaw, 0));
-        P(box(0.04, 0.09, 0.04), metal, W(D.u + s, y + 0.02, 0.21), wallGroups[D.wall], new THREE.Euler(0, f.yaw, 0));
+        P(box(0.04, 0.04, 0.2), metal, W(D.u + s, y - 0.02, 0.12), WG, rotW);
+        P(box(0.04, 0.09, 0.04), metal, W(D.u + s, y + 0.02, 0.21), WG, rotW);
       }
-      ids.forEach((id, i) => {
+      place = (id) => {
         const { m, holder } = makeModel(id);
         basis(m, a.clone().negate(), UP);
-        const bx = anchor(m, W(D.u, y + i * 0.45, 0.17), { x: 'c', y: 'min', z: 'c' });
-        addSlot(id, holder, m, bx, front, D.wall, W(D.u, y - 0.25, 0.04));
-      });
+        const bx = anchor(m, W(D.u, y, 0.17), { x: 'c', y: 'min', z: 'c' });
+        return { m, holder, bx, front, label: W(D.u, y - 0.25, 0.04) };
+      };
     } else if (D.kind === 'peg') {
       const y = 2.2;
-      ids.forEach((id, i) => {
+      place = (id) => {
         const { m, holder } = makeModel(id);
         basis(m, a.clone().negate(), UP);
-        const bx = anchor(m, W(D.u + i * 0.7, y, 0.1), { x: 'c', y: 'max', z: 'c' });
+        const bx = anchor(m, W(D.u, y, 0.1), { x: 'c', y: 'max', z: 'c' });
         // the peg sits right at the top of the bow it holds
         const top = toWall(D.wall, bx.getCenter(new THREE.Vector3())).u;
-        P(cyl(0.11, 0.11, 0.03, 20), wood, W(top, y + 0.06, 0.015), wallGroups[D.wall], new THREE.Euler(Math.PI / 2, f.yaw, 0, 'YXZ'));
-        P(cyl(0.022, 0.018, 0.17, 10), wood, W(top, y + 0.02, 0.09), wallGroups[D.wall], new THREE.Euler(Math.PI / 2, f.yaw, 0, 'YXZ'));
-        addSlot(id, holder, m, bx, front, D.wall, W(D.u, bx.min.y - 0.2, 0.012));
-      });
+        const peg = new THREE.Group();
+        P(cyl(0.11, 0.11, 0.03, 20), wood, W(top, y + 0.06, 0.015), peg, new THREE.Euler(Math.PI / 2, f.yaw, 0, 'YXZ'));
+        P(cyl(0.022, 0.018, 0.17, 10), wood, W(top, y + 0.02, 0.09), peg, new THREE.Euler(Math.PI / 2, f.yaw, 0, 'YXZ'));
+        holder.add(peg);
+        return { m, holder, bx, front, label: W(D.u, Math.min(1.25, bx.min.y - 0.2), 0.012) };
+      };
+    } else if (D.kind === 'ringhook') {
+      // a brass hook with a little backplate; the ring hangs flat against the wall
+      const y = 2.05;
+      P(cyl(0.07, 0.07, 0.025, 18), kit.brass(), W(D.u, y + 0.02, 0.012), WG, new THREE.Euler(Math.PI / 2, f.yaw, 0, 'YXZ'));
+      P(cyl(0.014, 0.014, 0.14, 8), kit.brass(), W(D.u, y, 0.08), WG, new THREE.Euler(Math.PI / 2, f.yaw, 0, 'YXZ'));
+      P(sph(0.022, 8, 6), kit.brass(), W(D.u, y + 0.012, 0.15), WG);
+      place = (id) => {
+        const { m, holder } = makeModel(id);
+        basis(m, UP.clone().negate(), a);
+        const bx = anchor(m, W(D.u, y - 0.02, 0.1), { x: 'c', y: 'max', z: 'c' });
+        return { m, holder, bx, front, label: W(D.u, Math.min(1.35, bx.min.y - 0.2), 0.012) };
+      };
+    } else if (D.kind === 'reel') {
+      // a wall hose reel: the coil, a crank, and a holster bracket the hose rests on
+      const ry = 0.95;
+      P(cyl(0.28, 0.28, 0.06, 28), kit.std(0x2f6b3a, 0.5, 0.3), W(D.u, ry, 0.05), WG, new THREE.Euler(Math.PI / 2, f.yaw, 0, 'YXZ'));
+      for (let k = 0; k < 4; k++) P(torus(0.2 - k * 0.035, 0.024, 6, 26), kit.plas(0x4fb04a, 0.4), W(D.u, ry, 0.1), WG, new THREE.Euler(0, f.yaw, 0));
+      P(cyl(0.05, 0.05, 0.08, 14), metal, W(D.u, ry, 0.14), WG, new THREE.Euler(Math.PI / 2, f.yaw, 0, 'YXZ'));
+      P(box(0.03, 0.12, 0.03), metal, W(D.u + 0.08, ry - 0.05, 0.18), WG, rotW);
+      for (const s of [-0.22, 0.22]) P(box(0.04, 0.12, 0.16), dark, W(D.u + s, 1.55, 0.08), WG, rotW);
+      place = (id) => {
+        const { m, holder } = makeModel(id);
+        basis(m, a.clone().negate(), UP);
+        const bx = anchor(m, W(D.u, 1.62, 0.16), { x: 'c', y: 'min', z: 'c' });
+        return { m, holder, bx, front, label: W(D.u, 1.38, 0.17) };
+      };
     } else if (D.kind === 'stand') {
       const c = W(D.u, 0, 0.5);
       for (const s of [-0.38, 0.38]) {
@@ -692,62 +741,105 @@ export function buildArmory(scene, kit, { owned = [], ink = '#ff2e88' } = {}) {
       }
       P(cyl(0.015, 0.015, 0.76, 8), dark, c.clone().setY(0.25), root, new THREE.Euler(0, f.yaw, Math.PI / 2));
       colliders.push({ min: [Math.min(c.x - a.x * 0.5, c.x + a.x * 0.5) - 0.2, 0, Math.min(c.z - a.z * 0.5, c.z + a.z * 0.5) - 0.2], max: [Math.max(c.x - a.x * 0.5, c.x + a.x * 0.5) + 0.2, 0.8, Math.max(c.z - a.z * 0.5, c.z + a.z * 0.5) + 0.2] });
-      ids.forEach((id, i) => {
+      place = (id) => {
         const { m, holder } = makeModel(id);
         basis(m, a.clone().applyAxisAngle(UP, -0.25).negate(), UP);
-        const bx = anchor(m, c.clone().setY(0.78 + i * 0.4), { x: 'c', y: 'min', z: 'c' });
-        addSlot(id, holder, m, bx, front, D.wall, W(D.u, 1.45, 0.012));
-      });
+        const bx = anchor(m, c.clone().setY(0.78), { x: 'c', y: 'min', z: 'c' });
+        return { m, holder, bx, front, label: W(D.u, 1.45, 0.012) };
+      };
     } else if (D.kind === 'swords') {
       const c = W(D.u, 0, 0.36);
-      P(rbox(0.95, 0.07, 0.3, 0.02), kit.wood(0x6b4630), c.clone().setY(0.035), root, new THREE.Euler(0, f.yaw, 0));
+      P(rbox(0.95, 0.07, 0.3, 0.02), kit.wood(0x6b4630), c.clone().setY(0.035), root, rotW);
       for (const s of [-0.3, 0.3]) {
-        P(rbox(0.06, 0.62, 0.08, 0.02), kit.wood(0x6b4630), c.clone().addScaledVector(a, s).setY(0.38), root, new THREE.Euler(0, f.yaw, 0));
-        P(rbox(0.07, 0.04, 0.16, 0.015), kit.std(0xc0392b, 0.5), c.clone().addScaledVector(a, s).setY(0.66), root, new THREE.Euler(0, f.yaw, 0));
+        P(rbox(0.06, 0.62, 0.08, 0.02), kit.wood(0x6b4630), c.clone().addScaledVector(a, s).setY(0.38), root, rotW);
+        P(rbox(0.07, 0.04, 0.16, 0.015), kit.std(0xc0392b, 0.5), c.clone().addScaledVector(a, s).setY(0.66), root, rotW);
       }
       colliders.push({ min: [Math.min(c.x - a.x * 0.5, c.x + a.x * 0.5) - 0.18, 0, Math.min(c.z - a.z * 0.5, c.z + a.z * 0.5) - 0.18], max: [Math.max(c.x - a.x * 0.5, c.x + a.x * 0.5) + 0.18, 0.7, Math.max(c.z - a.z * 0.5, c.z + a.z * 0.5) + 0.18] });
-      ids.forEach((id, i) => {
+      place = (id) => {
         const { m, holder } = makeModel(id);
         basis(m, a.clone().negate(), UP);
-        const bx = anchor(m, c.clone().setY(0.68 + i * 0.22), { x: 'c', y: 'min', z: 'c' });
-        addSlot(id, holder, m, bx, front, D.wall, W(D.u, 1.35, 0.012));
-      });
+        const bx = anchor(m, c.clone().setY(0.68), { x: 'c', y: 'min', z: 'c' });
+        return { m, holder, bx, front, label: W(D.u, 1.35, 0.012) };
+      };
     } else if (D.kind === 'shelf') {
       const y = 1.2;
-      P(rbox(0.9, 0.05, 0.28, 0.015), wood, W(D.u, y, 0.14), wallGroups[D.wall], new THREE.Euler(0, f.yaw, 0));
-      for (const s of [-0.32, 0.32]) P(box(0.03, 0.18, 0.2), metal, W(D.u + s, y - 0.11, 0.1), wallGroups[D.wall], new THREE.Euler(0, f.yaw, 0));
-      P(rbox(0.7, 0.55, 0.02, 0.02), kit.std(0x2b2f45, 0.6), W(D.u, y + 0.35, 0.01), wallGroups[D.wall], new THREE.Euler(0, f.yaw, 0));
-      ids.forEach((id) => {
+      P(rbox(0.9, 0.05, 0.28, 0.015), wood, W(D.u, y, 0.14), WG, rotW);
+      for (const s of [-0.32, 0.32]) P(box(0.03, 0.18, 0.2), metal, W(D.u + s, y - 0.11, 0.1), WG, rotW);
+      P(rbox(0.7, 0.55, 0.02, 0.02), kit.std(0x2b2f45, 0.6), W(D.u, y + 0.35, 0.01), WG, rotW);
+      place = (id) => {
         // a pair, crossed
         const pair = new THREE.Group();
-        const mk2 = [];
         for (const s of [1, -1]) {
           const w = buildWeaponModel(id, color, WEAPONS[id].type); w.scale.setScalar(SCALE * 1.15);
           basis(w, UP.clone().applyAxisAngle(n, s * 0.55), a);
           w.updateMatrixWorld(true);
           const b = new THREE.Box3().setFromObject(w), c2 = b.getCenter(new THREE.Vector3());
           w.position.sub(c2).addScaledVector(n, s > 0 ? 0.03 : -0.03);
-          pair.add(w); mk2.push(w);
+          pair.add(w);
         }
         const holder = new THREE.Group(); holder.add(pair);
         const bx = anchor(pair, W(D.u, y + 0.03, 0.15), { x: 'c', y: 'min', z: 'c' });
-        addSlot(id, holder, pair, bx, front, D.wall, W(D.u, y - 0.32, 0.012));
-      });
+        return { m: pair, holder, bx, front, label: W(D.u, y - 0.32, 0.012) };
+      };
     }
+    D.types.forEach((type, spot) => { placers[type] = { D, place: (id) => place(id, spot) }; });
   }
-  // anything we don't have a display for hangs on the pegboard's extra hooks
-  extra.forEach((id, i) => {
-    const f = wallFrame(3);
-    const { m, holder } = makeModel(id);
-    basis(m, f.a.clone(), UP);
-    const bx = anchor(m, f.at(-0.3 - i * 0.8, 1.6, 0.2), { x: 'c', y: 'c', z: 'c' });
-    addSlot(id, holder, m, bx, f.at(-0.3 - i * 0.8, 0, 1.0), 3, f.at(-0.3 - i * 0.8, 1.2, 0.012));
-  });
-  // wall-mounted parts follow the wall in decorate cutaway
-  for (const s of slots) if (s.wall === 3 || s.box.min.y > 1.0) { s.holder.parent.remove(s.holder); wallGroups[s.wall].add(s.holder); }
-  // "ARMORY" sign over the weapon wall
+
+  // ---- slots: one per class
+  // weapon geometries + most materials are shared caches: only the per-model ink material is freed
+  const disposeTree = (o) => o.traverse((x) => { for (const m of x.userData?.inkMats || []) m.dispose(); });
+  const setSlot = (slot, id) => {
+    const P0 = placers[slot.type];
+    if (slot.holder) { slot.holder.parent?.remove(slot.holder); disposeTree(slot.holder); }
+    if (slot.plaque) { slot.plaque.parent?.remove(slot.plaque); slot.plaque.material.map?.dispose(); slot.plaque.material.dispose(); slot.plaque.geometry.dispose(); }
+    const r = P0.place(id);
+    const own = owned.includes(id);
+    slot.id = id; slot.def = WEAPONS[id]; slot.model = r.m; slot.holder = r.holder; slot.owned = own;
+    slot.box = r.bx.clone().expandByScalar(0.08); slot.center = r.bx.getCenter(new THREE.Vector3()); slot.front = r.front;
+    slot.model.visible = own && slot.held !== id;
+    const many = slot.mine.length > 1 ? `◀ ${slot.mine.indexOf(id) + 1}/${slot.mine.length} ▶` : WEAPONS[id].cls;
+    const pl = slot.plaque = plaque(own ? WEAPONS[id].name.toUpperCase() : '???', own ? many : `${WEAPONS[id].cls} · Blastworks`, own);
+    const f = wallFrame(P0.D.wall);
+    pl.position.copy(r.label); pl.rotation.y = f.yaw;
+    if (r.plaqueScale) pl.scale.setScalar(r.plaqueScale);
+    // wall-mounted parts follow the wall in decorate cutaway
+    const onWall = P0.D.wall === 3 || r.bx.min.y > 1.0;
+    (onWall ? wallGroups[P0.D.wall] : root).add(r.holder);
+    (P0.D.wall === 3 || r.label.y > 1.6 ? wallGroups[P0.D.wall] : root).add(pl);
+  };
+  for (const c of CLASSES) {
+    if (!placers[c.type]) continue;
+    const { id, mine } = armoryPick(c.type, owned, pick);
+    const slot = { type: c.type, wall: placers[c.type].D.wall, mine, held: null };
+    setSlot(slot, id);
+    slots.push(slot);
+  }
+
+  // ---- the trophy shelf (opens the collection); more trophies the more you've collected
+  const tf = wallFrame(TROPHY.wall);
+  const TW = tf.at.bind(tf);
+  P(rbox(1.6, 0.05, 0.24, 0.015), wood, TW(TROPHY.u, TROPHY.y, 0.12), wallGroups[3], new THREE.Euler(0, tf.yaw, 0));
+  for (const s of [-0.6, 0.6]) P(box(0.03, 0.14, 0.18), metal, TW(TROPHY.u + s, TROPHY.y - 0.09, 0.09), wallGroups[3], new THREE.Euler(0, tf.yaw, 0));
+  const pct = collection ? collection.pct : 0;
+  const nCups = 1 + Math.min(4, Math.floor(pct / 20));
+  const cup = lathe('trophyCup', [[0, 0], [0.06, 0], [0.06, 0.02], [0.018, 0.035], [0.013, 0.1], [0.026, 0.12], [0.07, 0.17], [0.078, 0.26], [0.072, 0.265]], 18);
+  const metals = [kit.std(0xc98a4a, 0.3, 0.85), kit.std(0xc9ced8, 0.25, 0.9), kit.brass(), kit.std(0xb8fff6, 0.2, 0.6), kit.glow(0xffe28a, 1.2)];
+  for (let i = 0; i < nCups; i++) {
+    const s = 0.8 + i * 0.12;
+    const m = P(cup, metals[i], TW(TROPHY.u - 0.56 + i * 0.28, TROPHY.y + 0.025, 0.13), wallGroups[3]);
+    m.scale.setScalar(s);
+  }
+  const card = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.2), new THREE.MeshStandardMaterial({ map: plaqueTexture('COLLECTION', `${pct.toFixed(1)}% complete`, true), roughness: 0.4, metalness: 0.3 }));
+  card.position.copy(TW(TROPHY.u, TROPHY.y - 0.2, 0.035)); card.rotation.y = tf.yaw; wallGroups[3].add(card);
+  const trophy = {
+    box: new THREE.Box3(TW(TROPHY.u - 0.8, TROPHY.y - 0.32, 0), TW(TROPHY.u + 0.8, ROOM.h - 0.1, 0.3)),
+    center: TW(TROPHY.u, TROPHY.y + 0.1, 0.12), front: TW(TROPHY.u, 0, 1.2),
+  };
+  { const b = trophy.box; const lo = b.min.clone().min(b.max), hi = b.min.clone().max(b.max); b.min.copy(lo); b.max.copy(hi); }
+
+  // "MY GEAR" sign over the weapon wall
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.5), new THREE.MeshBasicMaterial({ map: signTexture('MY GEAR', { w: 512, h: 112, size: 64, accent: ink }), toneMapped: false }));
-  const f3 = wallFrame(3); sign.position.copy(f3.at(3.0, 3.05, 0.02)); sign.rotation.y = f3.yaw; wallGroups[3].add(sign);
+  const f3 = wallFrame(3); sign.position.copy(f3.at(1.4, 3.05, 0.02)); sign.rotation.y = f3.yaw; wallGroups[3].add(sign);
   // LED strip under the crown on both armory walls
   const led = kit.glow(color.getHex(), 1.6);
   const s2 = new THREE.Mesh(box(9.0, 0.03, 0.03), led); s2.position.copy(wallFrame(2).at(-3.5, ROOM.h - 0.45, 0.09)); wallGroups[2].add(s2);
@@ -756,12 +848,25 @@ export function buildArmory(scene, kit, { owned = [], ink = '#ff2e88' } = {}) {
   const marker = new THREE.Group(); marker.visible = false; root.add(marker);
   const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.2, 16), kit.glow(color.getHex(), 2.2)); arrow.rotation.x = Math.PI; marker.add(arrow);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.012, 6, 24), kit.glow(0xffffff, 2)); ring.rotation.x = Math.PI / 2; ring.position.y = 0.14; marker.add(ring);
+  let heldId = null;
   return {
-    root, slots, colliders, wallGroups,
-    setHeld(id) { for (const s of slots) s.model.visible = s.owned && s.id !== id; },
-    highlight(slot) { marker.visible = !!slot; if (slot) marker.userData.at = new THREE.Vector3(slot.center.x, slot.box.max.y + 0.22, slot.center.z); },
+    root, slots, colliders, wallGroups, trophy,
+    setHeld(id) { heldId = id; for (const s of slots) { s.held = id; s.model.visible = s.owned && s.id !== id; } },
+    highlight(slot) { marker.visible = !!slot; if (slot) marker.userData.at = new THREE.Vector3(slot.center.x, Math.min(slot.box.max.y + 0.22, ROOM.h - 0.25), slot.center.z); },
+    // show the next / previous owned variant of that class on its display; returns the new id
+    cycle(slot, dir) {
+      if (!slot || slot.mine.length < 2) return null;
+      const i = Math.max(0, slot.mine.indexOf(slot.id));
+      const id = slot.mine[(i + dir + slot.mine.length) % slot.mine.length];
+      setSlot(slot, id);
+      slot.held = heldId; slot.model.visible = slot.owned && slot.id !== heldId;
+      return id;
+    },
+    // set a display to a specific variant (e.g. the one you just put back)
+    show(type, id) { const s = slots.find((x) => x.type === type); if (s && s.mine.includes(id) && s.id !== id) { setSlot(s, id); s.model.visible = s.owned && s.id !== heldId; } return s; },
     update(t) {
       if (marker.visible && marker.userData.at) { marker.position.copy(marker.userData.at); marker.position.y += Math.sin(t * 5) * 0.05; marker.rotation.y = t * 2; }
+      for (const s of slots) if (s.model.visible) s.model.traverse?.((o) => o.userData?.tick?.(t, null));
     },
   };
 }

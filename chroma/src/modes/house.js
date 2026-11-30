@@ -13,6 +13,7 @@ import {
   canPlaceFloor, canPlaceOn, canPlaceWall, furnitureColliders, buildHouseLevel, buildShell, buildArmory, RESERVED_FLOOR,
 } from '../world/house.js';
 import { HouseUI } from '../ui/house.js';
+import { collectionStats } from '../actors/collection.js';
 import { clamp, damp, COLOR_PAIRS, disposeScene } from '../util.js';
 
 const UNARMED = { ...WEAPONS.spritzer, id: null, name: 'Hands free', type: 'none', shieldHP: 0 };
@@ -53,7 +54,7 @@ export class House {
     this.kit = new FurnKit(ink);
     const low = app.qualityPreset === 'qa' || app.qualityPreset === 'low';
     this.shell = buildShell(scene, this.kit, { wall: this.H.wall, floor: this.H.floor, ink, lowLights: low });
-    this.armory = buildArmory(scene, this.kit, { owned: prof.owned, ink });
+    this.armory = this.makeArmory(ink);
     this.furnRoot = new THREE.Group(); this.furnRoot.name = 'furniture'; scene.add(this.furnRoot);
     this.inst = new Map();
     this.trash = [];
@@ -171,6 +172,19 @@ export class House {
     }
   }
 
+  makeArmory(ink) {
+    const prof = this.app.profile;
+    return buildArmory(this.scene, this.kit, { owned: prof.owned, ink, pick: prof.armory || {}, collection: collectionStats(prof) });
+  }
+
+  // rebuild the gear wall (new weapons, a story reward, a different ink)
+  rebuildArmory() {
+    disposeTree(this.armory.root);
+    this.armory = this.makeArmory(this.app.profile.ink || '#ff2e88');
+    this.armory.setHeld(this.held);
+    this.rebuildLevel();
+  }
+
   // ---------------------------------------------------------------- weapon in hand
   setHeld(id, silent = false) {
     const p = this.player, prof = this.app.profile;
@@ -192,6 +206,8 @@ export class House {
     } else {
       const prev = this.held;
       this.setHeld(slot.id);
+      (app.profile.armory ||= {})[slot.type] = slot.id;
+      app.save();
       const w = slot.def;
       this.toast(prev ? `Swapped to the <b>${w.name}</b>` : `Grabbed the <b>${w.name}</b>! Head out the front door.`);
       app.audio?.sfx('pickup', { volume: 0.7 });
@@ -232,19 +248,31 @@ export class House {
     const p = this.player.pos;
     this.rig.forward(_w);
     _ray.set(this.camera.position, _w);
-    let best = null, bs = Infinity;
+    let best = null, bs = Infinity, bestRayT = null;
     const flat = (a) => Math.hypot(p.x - a.x, p.z - a.z);
     for (const s of this.armory.slots) {
       if (!s.owned) continue;
       const dc = flat(s.center), df = flat(s.front);
-      let score = Infinity;
-      if (_ray.intersectBox(s.box, _v) && dc < 2.6) score = dc * 0.1;
+      let score = Infinity, rayT = null;
+      if (_ray.intersectBox(s.box, _v) && dc < 2.6) { score = dc * 0.1; rayT = _v.distanceTo(this.camera.position); }
       else if (df < 1.15) score = 1 + df;
       if (score < bs) {
-        bs = score;
+        bs = score; bestRayT = rayT;
         const name = s.def.name;
-        best = { kind: 'weapon', slot: s, label: this.held === s.id ? `Put back the <b>${name}</b>` : this.held ? `Swap for the <b>${name}</b>` : `Grab the <b>${name}</b>` };
+        const more = s.mine.length > 1 ? ` <span class="key">Z</span><span class="key">C</span> ${s.mine.indexOf(s.id) + 1}/${s.mine.length} ${s.def.cls.toLowerCase()}s` : '';
+        best = { kind: 'weapon', slot: s, label: (this.held === s.id ? `Put back the <b>${name}</b>` : this.held ? `Swap for the <b>${name}</b>` : `Grab the <b>${name}</b>`) + more };
       }
+    }
+    // the trophy shelf over the gear wall: your collection
+    const tr = this.armory.trophy;
+    if (tr) {
+      const dc = flat(tr.center), df = flat(tr.front);
+      let score = Infinity;
+      const hit = _ray.intersectBox(tr.box, _v) && dc < 3.2;
+      if (hit) score = 0.12 + dc * 0.05;
+      else if (df < 0.9) score = 1.24 + df;
+      // the shelf sits right over the pegboard: whichever the aim reaches first wins
+      if (score < bs || (hit && bestRayT != null && _v.distanceTo(this.camera.position) < bestRayT)) { bs = Math.min(bs, score); best = { kind: 'collection', label: 'Look at your <b>trophy shelf</b> — the collection' }; }
     }
     {
       const d = flat(DOOR_FRONT);
@@ -288,6 +316,7 @@ export class House {
   interact(it) {
     const app = this.app, p = this.player;
     if (it.kind === 'weapon') { this.grab(it.slot); return; }
+    if (it.kind === 'collection') { this.openCollection(); return; }
     if (it.kind === 'door') {
       if (!this.held) {
         app.audio?.sfx('ui_error');
@@ -470,6 +499,26 @@ export class House {
     });
   }
 
+  openCollection() {
+    const app = this.app;
+    this.standUp();
+    this.uiOpen = 'collection';
+    app.input.unlock();
+    this.prompt.classList.remove('on');
+    this.ui.hint('');
+    app.menus.collection({ onClose: () => { this.uiOpen = null; this.updateHud(); app.input.lock(); } });
+  }
+
+  // browse the variants on the display you're looking at
+  cycleSlot(slot, dir) {
+    const id = this.armory.cycle(slot, dir);
+    if (!id) return;
+    (this.app.profile.armory ||= {})[slot.type] = id;
+    this.app.save();
+    this.app.audio?.sfx('ui_move', { volume: 0.7 });
+    this.fx.splash(_v.copy(slot.center), _w.set(0, 1, 0), this.colors[1], 6, 2, 0.05);
+  }
+
   applyStyle(kind, id) {
     const H = this.H;
     if (kind === 'wall') { H.wall = id; this.shell.setWallpaper(id); } else { H.floor = id; this.shell.setFloor(id); }
@@ -484,7 +533,7 @@ export class House {
     this.kit = new FurnKit(ink);
     this.ui.setKit(this.kit);
     disposeTree(this.armory.root);
-    this.armory = buildArmory(this.scene, this.kit, { owned: this.app.profile.owned, ink });
+    this.armory = this.makeArmory(ink);
     this.armory.setHeld(this.held);
     for (const inst of this.inst.values()) this.trash.push(inst.group);
     for (const g of this.trash) disposeTree(g);
@@ -553,6 +602,10 @@ export class House {
         this.prompt.innerHTML = `<span class="key">${inp.usingPad ? 'X' : 'E'}</span> ${it.label}`;
         this.prompt.classList.add('on');
         if (inp.action('interact')) this.interact(it);
+        else if (it.kind === 'weapon') {
+          const dir = inp.pressed('KeyC') || inp.padPressed(15) || inp.padPressed(5) || inp.wheel > 0 ? 1 : inp.pressed('KeyZ') || inp.padPressed(14) || inp.padPressed(4) || inp.wheel < 0 ? -1 : 0;
+          if (dir) this.cycleSlot(it.slot, dir);
+        }
       } else this.prompt.classList.remove('on');
       if (inp.pressed('KeyF') || inp.padPressed(3)) this.deco.enter();
       else if (inp.action('pause')) this.openPause();
