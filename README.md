@@ -1,3 +1,5 @@
+> **Also in this repo: [Sip 💧](SIP.md)**, a water-tracking app with a mascot who takes your hydration personally. It lives in [`sip/`](sip/), and **[`Sip-for-Netlify.zip`](Sip-for-Netlify.zip)** is ready to drag onto Netlify Drop. See [SIP.md](SIP.md).
+
 # VARSITY 27 🏈
 
 *Sunday has Madden. Saturday has NCAA. Friday is yours.*
