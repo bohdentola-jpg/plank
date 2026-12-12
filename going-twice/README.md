@@ -1,4 +1,4 @@
-# Going Once
+# Going Twice
 
 Bid blind on storage units. Hope for the best.
 
@@ -37,12 +37,12 @@ Keys: **Space** or **Enter** bids, **Esc** closes sheets.
 It's a static site. Serve the folder with anything, for example:
 
 ```bash
-cd going-once
+cd going-twice
 python3 -m http.server 8000
 # open http://localhost:8000
 ```
 
-Or run the repo's `serve.py` from the root and open `/going-once/`.
+Or run the repo's `serve.py` from the root and open `/going-twice/`.
 Opening `index.html` straight from disk won't work, because browsers block ES
 modules on `file://`.
 

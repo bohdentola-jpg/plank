@@ -64,7 +64,7 @@ function openMenu() {
         <button class="btn" data-a="how">How it works</button>
         ${inHome ? '<button class="btn" data-a="title">Save and quit to title</button><button class="btn ghost" data-a="reset">Start over</button>' : '<p class="muted small">Finish the auction to get back to your unit. Progress saves after every unit.</p>'}
       </div>
-      <p class="muted small" style="margin-top:16px">Going Once. Everything in here is made up — the players, the brands, the prices. Saves stay on this device.</p>`;
+      <p class="muted small" style="margin-top:16px">Going Twice. Everything in here is made up — the players, the brands, the prices. Saves stay on this device.</p>`;
     $('.x', s).onclick = () => st.close();
     $('[data-a=sound]', s).onclick = () => {
       setMuted(!isMuted());
