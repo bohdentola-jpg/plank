@@ -1,0 +1,27 @@
+import * as THREE from 'three';
+import { PROPS } from './models-props.js';
+import { ITEMS } from './models-items.js';
+import { RNG } from './util.js';
+import { shadows } from './kit.js';
+
+export const MODELS = { ...PROPS, ...ITEMS };
+
+// Build a model by key. Always returns a Group, base on y=0.
+export function buildModel(key, params = {}) {
+  const fn = MODELS[key] || ITEMS.scrap;
+  const rng = new RNG(params.seed ?? 1);
+  let g;
+  try {
+    g = fn(params, rng);
+  } catch (e) {
+    console.warn('model failed', key, e);
+    g = ITEMS.scrap({}, rng);
+  }
+  shadows(g, true, true);
+  const wrap = new THREE.Group();
+  wrap.add(g);
+  wrap.userData.open = g.userData.open;
+  wrap.userData.sound = g.userData.sound;
+  wrap.userData.key = key;
+  return wrap;
+}
