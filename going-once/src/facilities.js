@@ -15,7 +15,7 @@ export const FACILITIES = [
     sky: ['#7fb3d9', '#cfe2ee', '#f4dfc0'], sun: { color: '#ffe2b8', i: 2.6, pos: [-9, 9, 12] }, hemi: ['#cfe2f2', '#8a7a62', 1.1], fog: ['#dfe7e6', 30, 95],
   },
   {
-    id: 'fenwick', heat: 1.3, name: 'Fenwick Basement Lockers', short: 'Fenwick Lockers', style: 'cage', unlock: 1500,
+    id: 'fenwick', heat: 1.35, name: 'Fenwick Basement Lockers', short: 'Fenwick Lockers', style: 'cage', unlock: 1500,
     blurb: 'Wire cages under an old department store. You can see in — a little.',
     door: '#9aa0a4', wall: '#bdb8ad', trim: '#3a3d40',
     sizes: { '5x5': 3, '5x10': 4, '10x10': 1 },
@@ -33,7 +33,7 @@ export const FACILITIES = [
     sky: ['#e8eef0', '#e8eef0', '#e8eef0'], hemi: ['#f2f4f6', '#8a8a86', 0.9], fog: ['#cfd6d8', 14, 46],
   },
   {
-    id: 'hillcrest', heat: 1.3, name: 'Hillcrest Barn Lockers', short: 'Hillcrest Barns', style: 'barn', unlock: 7000,
+    id: 'hillcrest', heat: 1.35, name: 'Hillcrest Barn Lockers', short: 'Hillcrest Barns', style: 'barn', unlock: 7000,
     blurb: 'Converted horse barns out past the orchards. Estate stuff. Old stuff.',
     door: '#f2ede2', wall: '#8e2f25', trim: '#f2ede2', roof: '#5a5f63',
     sizes: { '10x10': 3, '10x15': 3, '5x10': 1 },
@@ -51,7 +51,7 @@ export const FACILITIES = [
     sky: ['#3d4f7a', '#d8907a', '#f7c48a'], sun: { color: '#ffb27a', i: 2.4, pos: [-14, 5, 6] }, hemi: ['#e8b8a0', '#4a3a3a', 0.9], fog: ['#d8a890', 30, 110],
   },
   {
-    id: 'vault', heat: 1.5, name: 'The Lindqvist Vault', short: 'Lindqvist Vault', style: 'vault', unlock: 45000,
+    id: 'vault', heat: 1.55, name: 'The Lindqvist Vault', short: 'Lindqvist Vault', style: 'vault', unlock: 45000,
     blurb: 'Private vaults downtown. Estates of the very rich. Bring money.',
     door: '#b8bcc0', wall: '#3a2418', trim: '#c9a043',
     sizes: { '5x10': 2, '10x10': 3 },
@@ -96,7 +96,7 @@ export const FACILITIES = [
     sky: ['#6a8ac8', '#f2c8a0', '#f6a868'], sun: { color: '#ffc890', i: 2.7, pos: [14, 5, 9] }, hemi: ['#ffe0c0', '#5a5a3a', 0.95], fog: ['#ecc8a8', 30, 110],
   },
   {
-    id: 'halcyon', heat: 1.35, name: 'The Halcyon Freeport', short: 'Halcyon Freeport', style: 'freeport', unlock: 600000, flyer: '#2a6a8a',
+    id: 'halcyon', heat: 1.4, name: 'The Halcyon Freeport', short: 'Halcyon Freeport', style: 'freeport', unlock: 600000, flyer: '#2a6a8a',
     blurb: 'A tax-free art vault at the airport. Nobody says whose. The very top.',
     door: '#c9cdd1', wall: '#f3f3f0', trim: '#9fe7ff',
     sizes: { '10x10': 3, '10x15': 3 },

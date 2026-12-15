@@ -3,7 +3,7 @@ import { $, el, esc, money, plural, clamp } from './util.js';
 import { modal, closeModal, confetti } from './ui.js';
 import { Stage } from './stage.js';
 import { sfx, vibrate } from './audio.js';
-import { tierOf, TIERS, DEFS } from './items.js';
+import { tierOf, standsOut, TIERS, DEFS } from './items.js';
 import { drawCardFront, drawCardBack, cardTitle, rarityLabel } from './cards.js';
 
 const TIER_WORD = ['Junk', 'Fair find', 'Good find', 'Great find', 'Jackpot!'];
@@ -16,9 +16,9 @@ function condLine(it) {
 }
 
 // Show one found item, big. buttons: [{label, cls, value}] Returns chosen value.
-export function revealItem(it, { buttons = null, headline = null, value = null, extraCls = '' } = {}) {
+export function revealItem(it, { buttons = null, headline = null, value = null, extraCls = '', tier: forced = null } = {}) {
   const v = value ?? it.value;
-  const tier = tierOf(v);
+  const tier = forced ?? tierOf(v);
   sfx('reveal', tier);
   if (tier >= 3) {
     vibrate(tier >= 4 ? [30, 40, 60] : 30);
@@ -220,7 +220,7 @@ export function receipt({ facName, unitNo, sizeLabel, paid, kept, curb, cardsTot
       const d = new Date();
       s.innerHTML = `
         <div class="rhead"><b>${esc(facName)}</b>Unit ${esc(unitNo)} · ${esc(sizeLabel)}<br>${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} · cash sale</div>
-        ${shown.map((it) => `<div class="line"><span>${esc(it.name)}</span><span${tierOf(it.value) >= 3 ? ' class="hi"' : ''}>${money(it.value)}</span></div>`).join('')}
+        ${shown.map((it) => `<div class="line"><span>${esc(it.name)}</span><span${standsOut(it.value, paid) ? ' class="hi"' : ''}>${money(it.value)}</span></div>`).join('')}
         ${more.length ? `<div class="line dim"><span>+ ${plural(more.length, 'more thing')}</span><span>${money(more.reduce((s, x) => s + x.value, 0))}</span></div>` : ''}
         ${curb.n ? `<div class="line dim"><span>Curb pile (${plural(curb.n, 'junk item')}), sold</span><span>${money(curb.value)}</span></div>` : ''}
         <div class="line big"><span>Found</span><span>${money(found)}</span></div>

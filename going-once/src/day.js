@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { E } from './engine.js';
 import { RNG, clamp, lerp, money, moneyShort, esc, plural, easeOut, easeInOut, easeOutBack, easeIn, easeOutBounce, isTouch, $ } from './util.js';
 import { generateUnit, labelHint, topOf, settle, setBulb, unitValue, streetEstimate } from './unit.js';
-import { DEFS, eyeball, tierOf } from './items.js';
+import { DEFS, eyeball, tierOf, tierFor } from './items.js';
 import { Auction } from './auction.js';
 import { CAST } from './people.js';
 import { buildModel } from './models.js';
@@ -755,10 +755,10 @@ async function dig(day, lot, price) {
     } else {
       const tier = tierOf(it.value);
       // what deserves a close look depends on what you paid: a $60 lamp is a find in a
-      // $300 unit, not in a $30,000 one. Jackpots always get the full treatment.
+      // $300 unit, not in a $30,000 one. Anything $2,000+ always gets the full treatment.
       const bar = Math.max(50, price * 0.06);
       if (tier >= 4 || (it.value >= bar && (tier >= 3 || !fast))) {
-        await revealItem(it);
+        await revealItem(it, { tier: tierFor(it.value, price) });
       } else {
         floatText(anchorPos, `+${money(it.value)}<small>${esc(it.name)}</small>`);
         sfx(it.value >= 10 ? 'coin' : 'thud');

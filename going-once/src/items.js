@@ -14,6 +14,16 @@ export function tierOf(v) {
   for (const x of TIERS) if (v >= x.min) t = x.id;
   return t;
 }
+// In a unit you paid real money for, a jackpot has to be worth a real chunk of it:
+// a $2,500 clock is a great find in a $26,000 unit, not a jackpot.
+export function tierFor(v, paid = 0) {
+  const t = tierOf(v);
+  return t >= 4 && v < paid * 0.25 ? 3 : t;
+}
+// what the receipt marks: things worth a decent slice of what you paid
+export function standsOut(v, paid = 0) {
+  return v >= Math.max(250, paid * 0.15);
+}
 
 export const CONDITIONS = [
   { name: 'Rough', m: 0.45, w: 18 },
@@ -390,7 +400,7 @@ let uidN = 0;
 
 // A place's luck helps, but rare stays rare: the odds of a rare version grow slowly with it.
 export function rareOdds(luck) {
-  return 0.85 + (luck - 1) * 0.45;
+  return 0.65 + (luck - 1) * 0.32;
 }
 // Rich people's fine things are worth more. Their extension cords aren't.
 const FINE = new Set(['luxury', 'art', 'antique', 'collector', 'wine']);
