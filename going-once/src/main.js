@@ -6,11 +6,14 @@ import { S, newGame, hasSave, load, save, snapshot } from './state.js';
 import { FAC } from './facilities.js';
 import { generateUnit, setBulb } from './unit.js';
 import { buildDayScene, disposeScene, titleCam } from './world.js';
+import { RARE } from './models-rare.js';
+import { SLEEPER } from './items.js';
 import { MODELS, buildModel } from './models.js';
 import { unlockAudio, isMuted, setMuted, sfx, ambience } from './audio.js';
 import { modal, closeModal, ask, toast, fade, topbar, panel, ICONS } from './ui.js';
 import { goHome, leaveHome, openWorth, howToPlay, homePanel } from './home.js';
 import { syncShift } from './day.js';
+import { openParty } from './party.js';
 
 let T = null; // title scene
 let titleHook = null;
@@ -62,9 +65,9 @@ function openMenu() {
       <div class="list" style="margin-top:12px">
         <button class="btn" data-a="sound">${isMuted() ? 'Sound: off' : 'Sound: on'}</button>
         <button class="btn" data-a="how">How it works</button>
-        ${inHome ? '<button class="btn" data-a="title">Save and quit to title</button><button class="btn ghost" data-a="reset">Start over</button>' : '<p class="muted small">Finish the auction to get back to your unit. Progress saves after every unit.</p>'}
+        ${inHome ? '<button class="btn" data-a="title">Save and quit to title</button><button class="btn ghost" data-a="reset">Start over</button>' : window.__mode === 'party' ? '<button class="btn" data-a="leave">Leave the party</button>' : '<p class="muted small">Finish the auction to get back to your unit. Progress saves after every unit.</p>'}
       </div>
-      <p class="muted small" style="margin-top:16px">Going Twice. Everything in here is made up — the players, the brands, the prices. Saves stay on this device.</p>`;
+      <p class="muted small" style="margin-top:16px">Going Once. Everything in here is made up — the players, the brands, the prices. Saves stay on this device.</p>`;
     $('.x', s).onclick = () => st.close();
     $('[data-a=sound]', s).onclick = () => {
       setMuted(!isMuted());
@@ -81,6 +84,8 @@ function openMenu() {
       panel(null);
       await showTitle();
     };
+    const lv = $('[data-a=leave]', s);
+    if (lv) lv.onclick = () => { st.close(); window.__partyLeave?.(); };
     const r = $('[data-a=reset]', s);
     if (r) r.onclick = async () => {
       const v = await ask('Start over?', '<p>This wipes your unit, your cash and your binder. There\'s no undo.</p>', [{ label: 'Keep playing', cls: 'primary', value: 'no' }, { label: 'Wipe it', cls: '', value: 'yes' }]);
@@ -138,6 +143,11 @@ function leaveTitle() {
 }
 
 function wireTitle() {
+  $('#btn-party').onclick = () => {
+    sfx('ui');
+    unlockAudio();
+    openParty({ leaveTitle, showTitle });
+  };
   $('#btn-continue').onclick = async () => {
     sfx('ui');
     unlockAudio();
@@ -174,7 +184,8 @@ function gallery() {
   sun.position.set(5, 10, 7);
   scene.add(sun);
   const pg = Number(params.get('page') || 0);
-  const keys = Object.keys(MODELS).filter((k) => !params.get('only') || k.includes(params.get('only'))).slice(pg * 48, pg * 48 + 48);
+  const pool = params.get('set') === 'rare' ? Object.keys(RARE) : Object.keys(MODELS);
+  const keys = pool.filter((k) => !params.get('only') || k.includes(params.get('only'))).slice(pg * 48, pg * 48 + 48);
   const cols = 8;
   const gap = 1.6;
   keys.forEach((k, i) => {
@@ -183,7 +194,8 @@ function gallery() {
     const sz = bb.getSize(new THREE.Vector3());
     const s = 1.25 / Math.max(sz.x, sz.y, sz.z);
     m.scale.setScalar(s);
-    m.position.set((i % cols) * gap - (cols * gap) / 2, 0, Math.floor(i / cols) * gap);
+    const nc = Math.min(cols, keys.length);
+    m.position.set((i % cols) * gap - ((nc - 1) * gap) / 2, 0, Math.floor(i / cols) * gap);
     scene.add(m);
     if (params.has('open') && m.userData.open) m.userData.open(0.8);
   });
@@ -207,6 +219,7 @@ async function start(hotData) {
     return;
   }
   if (params.has('qa')) E.maxDt = 0.6;
+  if (params.has('qa') && params.has('nugget')) SLEEPER.odds = Number(params.get('nugget')) || 0.2;
   if (params.has('qa') || params.has('debug')) window.__go = { get S() { return S; }, E, FAC };
   wireChrome();
   wireTitle();

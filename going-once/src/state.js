@@ -14,10 +14,23 @@ export const HOME_SIZES = [
 export const UPGRADES = [
   { id: 'light', name: 'Flashlight', levels: [{ name: 'Keychain light', price: 0 }, { name: 'Mag light', price: 250, desc: 'Wider, brighter beam.' }, { name: 'LED work light', price: 1100, desc: 'Floods the whole unit.' }] },
   { id: 'time', name: 'Show up early', levels: [{ name: '20 seconds to look', price: 0 }, { name: '28 seconds', price: 200, desc: 'More time at the door.' }, { name: '36 seconds', price: 650 }, { name: '45 seconds', price: 1500 }] },
-  { id: 'eye', name: 'Appraiser\'s eye', levels: [{ name: 'Untrained', price: 0 }, { name: 'Ballpark', price: 450, desc: 'See rough prices on what you spot.' }, { name: 'Sharp', price: 1800, desc: 'Spot the special stuff. Read labels better.' }, { name: 'Gut feeling', price: 6000, desc: 'A hunch for the whole unit.' }] },
+  { id: 'eye', name: 'Appraiser\'s eye', levels: [{ name: 'Untrained', price: 0 }, { name: 'Ballpark', price: 600, desc: 'Rough guesses on what you spot. Often off.' }, { name: 'Sharp', price: 2400, desc: 'Sometimes you notice the special stuff. Sometimes.' }, { name: 'Gut feeling', price: 9000, desc: 'A hunch for the whole unit. Don\'t bet the farm on it.' }] },
   { id: 'gab', name: 'Silver tongue', levels: [{ name: 'Polite', price: 0 }, { name: 'Friendly', price: 350, desc: 'Dealers offer 5% more.' }, { name: 'Charming', price: 1200, desc: 'Another 5%, and haggling goes better.' }, { name: 'Legendary', price: 4000, desc: 'Dealers like you. A lot.' }] },
   { id: 'lock', name: 'Locksmith kit', levels: [{ name: 'None', price: 0 }, { name: 'Locksmith kit', price: 700, desc: 'Safes open in a second.' }] },
+  { id: 'yard', name: 'Yard sale sign', levels: [{ name: 'None', price: 0 }, { name: 'Yard sale sign', price: 400, desc: 'Curb junk sells for three times as much.' }] },
+  { id: 'read', name: 'Read the room', levels: [{ name: 'Clueless', price: 0 }, { name: 'People person', price: 2500, desc: 'You can tell when a bidder is close to their limit.' }] },
+  { id: 'charm', name: 'Lucky charm', levels: [{ name: 'None', price: 0 }, { name: 'Rabbit\'s foot', price: 1500, desc: 'Rare stuff turns up a little more often.' }, { name: 'Horseshoe', price: 9000, desc: 'A little more again.' }, { name: 'Clover in resin', price: 45000, desc: 'The universe owes you one.' }] },
 ];
+export const CHARM_LUCK = [1, 1.08, 1.16, 1.25];
+export const GRADE_FEE = 30;
+
+// things for your own unit. Buy once, swap any time.
+export const DECOR = {
+  rug: { name: 'Rug', list: [{ id: 'braided', name: 'Braided rug', price: 150 }, { id: 'zebra', name: 'Faux zebra', price: 900 }, { id: 'persian', name: 'Persian rug', price: 4800 }] },
+  lights: { name: 'Lights', list: [{ id: 'string', name: 'String lights', price: 300 }, { id: 'neon', name: 'Neon OPEN sign', price: 1400 }, { id: 'chandelier', name: 'Chandelier', price: 18000 }] },
+  shelf: { name: 'Shelves', list: [{ id: 'oak', name: 'Oak shelves', price: 1600 }, { id: 'brass', name: 'Brass & glass', price: 24000 }] },
+  buddy: { name: 'Mascot', list: [{ id: 'fern', name: 'Potted fern', price: 60 }, { id: 'flamingo', name: 'Lawn flamingo', price: 120 }, { id: 'gnome', name: 'Garden gnome', price: 350 }] },
+};
 
 export const RANKS = [
   { at: 0, name: 'Weekend picker' },
@@ -26,10 +39,13 @@ export const RANKS = [
   { at: 15000, name: 'Dealer' },
   { at: 40000, name: 'Big buyer' },
   { at: 100000, name: 'Storage baron' },
+  { at: 300000, name: 'Warehouse king' },
+  { at: 1000000, name: 'Millionaire' },
+  { at: 5000000, name: 'Storage legend' },
 ];
 
-export const CATS = ['music', 'antique', 'cards', 'retro', 'sports', 'tools', 'fashion', 'toys', 'collector', 'luxury', 'outdoor', 'kitchen', 'household', 'art', 'tech', 'military'];
-export const CAT_NAMES = { music: 'Music gear', antique: 'Antiques', cards: 'Trading cards', retro: 'Retro stuff', sports: 'Sports', tools: 'Tools', fashion: 'Fashion', toys: 'Toys', collector: 'Collectibles', luxury: 'Jewelry & luxury', outdoor: 'Outdoor gear', kitchen: 'Kitchenware', household: 'Household', art: 'Art', tech: 'Electronics', military: 'Militaria' };
+export const CATS = ['music', 'antique', 'cards', 'retro', 'sports', 'tools', 'fashion', 'toys', 'collector', 'luxury', 'outdoor', 'kitchen', 'household', 'art', 'tech', 'military', 'aviation', 'nautical', 'science', 'film', 'wine'];
+export const CAT_NAMES = { music: 'Music gear', antique: 'Antiques', cards: 'Trading cards', retro: 'Retro stuff', sports: 'Sports', tools: 'Tools', fashion: 'Fashion', toys: 'Toys', collector: 'Collectibles', luxury: 'Jewelry & luxury', outdoor: 'Outdoor gear', kitchen: 'Kitchenware', household: 'Household', art: 'Art', tech: 'Electronics', military: 'Militaria', aviation: 'Aviation', nautical: 'Nautical', science: 'Science stuff', film: 'Movie memorabilia', wine: 'Wine & spirits' };
 
 function fresh() {
   return {
@@ -43,7 +59,8 @@ function fresh() {
     bulk: { n: 0, value: 0 },
     found: {},
     helped: 0,
-    upgrades: { light: 0, time: 0, eye: 0, gab: 0, lock: 0 },
+    upgrades: { light: 0, time: 0, eye: 0, gab: 0, lock: 0, yard: 0, read: 0, charm: 0 },
+    decor: { owned: [], rug: null, lights: null, shelf: null, buddy: null, mat: 'WELCOME', place: 'sunny' },
     stats: { units: 0, spent: 0, earned: 0, best: null, bestProfit: null, auctions: 0, cardsPulled: 0 },
     door: '#e8641c',
     biz: '',
@@ -83,6 +100,7 @@ export function load(data) {
       S.upgrades = Object.assign(fresh().upgrades, d.upgrades || {});
       S.stats = Object.assign(fresh().stats, d.stats || {});
       S.bulk = Object.assign(fresh().bulk, d.bulk || {});
+      S.decor = Object.assign(fresh().decor, d.decor || {});
       if (!S.today || S.today.day !== S.day) rollDay();
       return true;
     }
@@ -165,6 +183,8 @@ export function rollDay() {
 }
 
 export function offerFor(it) {
+  // the gold buyer pays spot for the nugget, no haggling
+  if (it.def === 'doorstop' && it.mp?.revealed) return it.value;
   const t = S.today || { hot: [], mood: 0.8 };
   let k = t.mood + S.upgrades.gab * 0.05;
   if (it.tags?.some((x) => t.hot.includes(x))) k += 0.3;

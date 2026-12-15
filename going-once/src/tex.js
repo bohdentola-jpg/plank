@@ -828,3 +828,181 @@ export function ballTex(kind) {
     return toTex(c);
   });
 }
+
+// ------------------------------------------------------------------ new places
+// old red brick with mortar lines (one texture ≈ 1m × 1m)
+export function brick(color = '#8a4a32', key = '') {
+  return cached('brick' + color + key, () => {
+    const W = 512, H = 512;
+    const c = canvas(W, H), x = c.getContext('2d'), rng = new RNG(hashStr(color + 'brk' + key));
+    x.fillStyle = shade(color, 0.45);
+    x.fillRect(0, 0, W, H);
+    const rows = 14, bw = W / 4, bh = H / rows;
+    for (let r = 0; r < rows; r++) {
+      const off = r % 2 ? bw / 2 : 0;
+      for (let k = -1; k < 5; k++) {
+        x.fillStyle = shade(color, rng.range(-0.22, 0.14));
+        x.fillRect(off + k * bw + 3, r * bh + 3, bw - 6, bh - 6);
+      }
+    }
+    blotches(x, W, H, rng, 26, 'rgba(0,0,0,A)', 30, 120, 0.12);
+    blotches(x, W, H, rng, 10, 'rgba(255,250,240,A)', 20, 90, 0.08);
+    speckle(x, W, H, rng, 9000, 0.1);
+    return toTex(c);
+  });
+}
+
+// dressed stone blocks, slightly uneven
+export function stone(color = '#cfc4ae', key = '') {
+  return cached('stone' + color + key, () => {
+    const W = 512, H = 512;
+    const c = canvas(W, H), x = c.getContext('2d'), rng = new RNG(hashStr(color + 'stn' + key));
+    x.fillStyle = shade(color, -0.35);
+    x.fillRect(0, 0, W, H);
+    const rows = 6, bh = H / rows;
+    for (let r = 0; r < rows; r++) {
+      let px = r % 2 ? -rng.range(20, 80) : 0;
+      while (px < W) {
+        const bw = rng.range(90, 170);
+        x.fillStyle = shade(color, rng.range(-0.12, 0.1));
+        x.fillRect(px + 3, r * bh + 3, bw - 6, bh - 6);
+        x.fillStyle = 'rgba(255,255,255,0.08)';
+        x.fillRect(px + 3, r * bh + 3, bw - 6, 4);
+        px += bw;
+      }
+    }
+    blotches(x, W, H, rng, 30, 'rgba(60,50,30,A)', 20, 100, 0.1);
+    speckle(x, W, H, rng, 12000, 0.12);
+    return toTex(c);
+  });
+}
+
+// pale veined marble
+export function marble(color = '#eeebe4', key = '') {
+  return cached('marble' + color + key, () => {
+    const S2 = 512;
+    const c = canvas(S2, S2), x = c.getContext('2d'), rng = new RNG(hashStr(color + 'mrb' + key));
+    x.fillStyle = color;
+    x.fillRect(0, 0, S2, S2);
+    blotches(x, S2, S2, rng, 24, 'rgba(120,120,130,A)', 40, 160, 0.06);
+    for (let i = 0; i < 9; i++) {
+      x.strokeStyle = `rgba(90,90,100,${rng.range(0.12, 0.35)})`;
+      x.lineWidth = rng.range(0.6, 2.2);
+      x.beginPath();
+      let px = rng.range(-50, S2), py = rng.range(0, S2);
+      x.moveTo(px, py);
+      for (let k = 0; k < 14; k++) {
+        px += rng.range(10, 50);
+        py += rng.range(-30, 30);
+        x.lineTo(px, py);
+      }
+      x.stroke();
+    }
+    // tile seams
+    x.strokeStyle = 'rgba(0,0,0,0.12)';
+    x.lineWidth = 2;
+    x.strokeRect(1, 1, S2 - 2, S2 - 2);
+    return toTex(c);
+  });
+}
+
+// brushed steel with a faint seam
+export function brushed(color = '#c4c8cc', key = '') {
+  return cached('brushed' + color + key, () => {
+    const W = 256, H = 256;
+    const c = canvas(W, H), x = c.getContext('2d'), rng = new RNG(hashStr(color + 'brs' + key));
+    x.fillStyle = color;
+    x.fillRect(0, 0, W, H);
+    for (let i = 0; i < 500; i++) {
+      x.fillStyle = `rgba(${rng.chance(0.5) ? 255 : 0},${rng.chance(0.5) ? 255 : 0},255,${rng.range(0.01, 0.05)})`;
+      x.fillRect(0, rng.range(0, H), W, rng.range(0.5, 1.5));
+    }
+    x.fillStyle = 'rgba(0,0,0,0.25)';
+    x.fillRect(0, H / 2 - 1, W, 2);
+    return toTex(c);
+  });
+}
+
+// a glowing neon word on black (for emissive maps)
+export function neonTex(text, color = '#ff4fa3', { w = 512, h = 128, size = 80, font = '"Permanent Marker", cursive', key = '' } = {}) {
+  return cached('neon' + text + color + key, () => {
+    const c = canvas(w, h), x = c.getContext('2d');
+    x.fillStyle = '#000';
+    x.fillRect(0, 0, w, h);
+    x.font = `${size}px ${font}`;
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    x.shadowColor = color;
+    x.shadowBlur = 24;
+    x.fillStyle = color;
+    x.fillText(text, w / 2, h / 2);
+    x.shadowBlur = 8;
+    x.fillStyle = '#fff';
+    x.globalAlpha = 0.55;
+    x.fillText(text, w / 2, h / 2);
+    return toTex(c, { wrap: false });
+  });
+}
+
+export function rugTex(kind) {
+  return cached('rug' + kind, () => {
+    const W = 512, H = 340;
+    const c = canvas(W, H), x = c.getContext('2d'), rng = new RNG(hashStr('rug' + kind));
+    if (kind === 'braided') {
+      const cols = ['#8a3a22', '#d8c49a', '#2a3a5a', '#6a7a3a', '#b8642a', '#e8dcc0'];
+      x.fillStyle = '#00000000';
+      x.clearRect(0, 0, W, H);
+      for (let i = 0; i < 18; i++) {
+        const k = 1 - i / 18;
+        x.fillStyle = cols[i % cols.length];
+        x.beginPath();
+        x.ellipse(W / 2, H / 2, (W / 2) * k, (H / 2) * k, 0, 0, Math.PI * 2);
+        x.fill();
+      }
+      speckle(x, W, H, rng, 6000, 0.12);
+    } else if (kind === 'zebra') {
+      x.fillStyle = '#f2eee4';
+      x.fillRect(0, 0, W, H);
+      x.fillStyle = '#1b1a17';
+      for (let i = 0; i < 16; i++) {
+        const x0 = (i / 16) * W + rng.range(-8, 8);
+        x.beginPath();
+        x.moveTo(x0, 0);
+        for (let y = 0; y <= H; y += 20) x.lineTo(x0 + Math.sin(y * 0.03 + i) * 18 + rng.range(-3, 3), y);
+        for (let y = H; y >= 0; y -= 20) x.lineTo(x0 + 10 + Math.sin(y * 0.03 + i + 0.6) * 16, y);
+        x.fill();
+      }
+    } else {
+      x.fillStyle = '#7a1a1e';
+      x.fillRect(0, 0, W, H);
+      x.strokeStyle = '#1e2a4a';
+      x.lineWidth = 28;
+      x.strokeRect(14, 14, W - 28, H - 28);
+      x.strokeStyle = '#d8c08a';
+      x.lineWidth = 4;
+      x.strokeRect(34, 34, W - 68, H - 68);
+      x.strokeRect(8, 8, W - 16, H - 16);
+      // medallion
+      x.fillStyle = '#1e2a4a';
+      x.beginPath();
+      x.ellipse(W / 2, H / 2, 80, 60, 0, 0, Math.PI * 2);
+      x.fill();
+      x.fillStyle = '#d8c08a';
+      x.beginPath();
+      x.ellipse(W / 2, H / 2, 46, 32, 0, 0, Math.PI * 2);
+      x.fill();
+      for (let i = 0; i < 40; i++) {
+        x.fillStyle = rng.pick(['#d8c08a', '#2a4a3a', '#e8dcc0']);
+        const px = rng.range(60, W - 60), py = rng.range(60, H - 60);
+        if (Math.hypot((px - W / 2) / 90, (py - H / 2) / 70) < 1) continue;
+        x.save();
+        x.translate(px, py);
+        x.rotate(Math.PI / 4);
+        x.fillRect(-5, -5, 10, 10);
+        x.restore();
+      }
+      speckle(x, W, H, rng, 5000, 0.1);
+    }
+    return toTex(c, { wrap: false });
+  });
+}

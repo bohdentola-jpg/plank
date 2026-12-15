@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { PROPS } from './models-props.js';
 import { ITEMS } from './models-items.js';
+import { RARE } from './models-rare.js';
 import { RNG } from './util.js';
 import { shadows } from './kit.js';
 
-export const MODELS = { ...PROPS, ...ITEMS };
+export const MODELS = { ...PROPS, ...ITEMS, ...RARE };
 
 // Build a model by key. Always returns a Group, base on y=0.
 export function buildModel(key, params = {}) {
@@ -22,6 +23,7 @@ export function buildModel(key, params = {}) {
   wrap.add(g);
   wrap.userData.open = g.userData.open;
   wrap.userData.sound = g.userData.sound;
+  wrap.userData.reveal = g.userData.reveal;
   wrap.userData.key = key;
   return wrap;
 }

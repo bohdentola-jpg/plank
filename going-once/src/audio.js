@@ -225,6 +225,19 @@ const S = {
     const t = now();
     for (let i = 0; i < 9; i++) noise({ t: t + i * 0.025, dur: 0.03, freq: 2500 + Math.random() * 2500, q: 1.5, gain: 0.18 });
   },
+  glint() {
+    const t = now();
+    [2637, 3136, 3951].forEach((f, i) => tone({ t: t + i * 0.06, freq: f, dur: 0.5, gain: 0.035, type: 'sine' }));
+  },
+  heart() {
+    const t = now();
+    tone({ t, freq: 62, dur: 0.14, gain: 0.5, freqEnd: 40 });
+    tone({ t: t + 0.2, freq: 58, dur: 0.18, gain: 0.38, freqEnd: 38 });
+  },
+  scrape() {
+    const t = now();
+    noise({ t, dur: 0.09 + Math.random() * 0.05, freq: 1800 + Math.random() * 1400, q: 3, gain: 0.16, attack: 0.01 });
+  },
   bulb() {
     const t = now();
     for (let i = 0; i < 4; i++) tone({ t: t + i * 0.07 + Math.random() * 0.03, freq: 120, type: 'square', dur: 0.03, gain: 0.03 });

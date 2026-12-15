@@ -3,23 +3,24 @@
 import * as THREE from 'three';
 import { E } from './engine.js';
 import { RNG, clamp, lerp, money, moneyShort, esc, plural, easeOut, easeInOut, easeOutBack, easeIn, easeOutBounce, isTouch, $ } from './util.js';
-import { generateUnit, labelHint, topOf, settle, setBulb, unitValue } from './unit.js';
+import { generateUnit, labelHint, topOf, settle, setBulb, unitValue, streetEstimate } from './unit.js';
 import { DEFS, eyeball, tierOf } from './items.js';
 import { Auction } from './auction.js';
 import { CAST } from './people.js';
 import { buildModel } from './models.js';
 import { disposeTree } from './kit.js';
 import { buildDayScene, disposeScene, makeFlashlight, setAmbient } from './world.js';
-import { S, save, addFound, slotsUsed, capacity } from './state.js';
+import { S, save, addFound, slotsUsed, capacity, CHARM_LUCK } from './state.js';
 import { sfx, ambience, vibrate } from './audio.js';
 import { toast, panel, hint, fade, topbar, anchors, bubble, floatText, haul, timer, modal, closeModal, confetti } from './ui.js';
 import { revealItem, ripCards, cardSheet, receipt } from './reveal.js';
+import { nuggetScene } from './nugget.js';
 import { cardTitle } from './cards.js';
 
 const CASTMAP = Object.fromEntries(CAST.map((c) => [c.id, c]));
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const ENV = { driveup: 0.75, barn: 0.75, container: 0.75, indoor: 0.6, cage: 0.45, vault: 0.5 };
-const OUTDOOR = new Set(['driveup', 'barn', 'container']);
+const ENV = { driveup: 0.75, barn: 0.75, container: 0.75, indoor: 0.6, cage: 0.45, vault: 0.5, night: 0.3, warehouse: 0.5, hangar: 0.8, estate: 0.7, freeport: 0.75 };
+const OUTDOOR = new Set(['driveup', 'barn', 'container', 'night', 'hangar', 'estate']);
 
 // nudge the 3D picture up so the bottom panel doesn't cover it (phones)
 export function syncShift() {
@@ -84,7 +85,9 @@ export async function auctionDay({ fac: baseFac, seed, entry = {}, onEnd }) {
   const heatK = entry.crowd === 'busy' ? 1.12 : entry.crowd === 'quiet' ? 0.88 : 1;
   const fac = { ...baseFac, heat: (baseFac.heat || 1) * heatK };
   const rumorAt = entry.rumor ? rng.int(0, 2) : -1;
-  const units = [0, 1, 2].map((i) => generateUnit(baseFac, seed * 31 + i * 977 + 5, i === rumorAt ? { theme: entry.rumor } : {}));
+  // your lucky charm nudges what's actually in there (not what anyone can see)
+  const genFac = { ...baseFac, luck: baseFac.luck * (CHARM_LUCK[S.upgrades.charm] || 1) };
+  const units = [0, 1, 2].map((i) => generateUnit(genFac, seed * 31 + i * 977 + 5, i === rumorAt ? { theme: entry.rumor } : {}));
   const day = { fac, entry, rng, won: 0, spent: 0, found: 0, results: [] };
 
   await fade(true);
@@ -170,7 +173,7 @@ async function runLot(day, lot, li) {
   lock.visible = false;
   await E.wait(0.2);
   sfx('door', slot.door.kind === 'roll' ? 1.4 : 0.9);
-  if (slot.door.kind !== 'roll') sfx('hinge');
+  if (slot.door.kind === 'swing' || slot.door.kind === 'vault') sfx('hinge');
   const peekPos = V(slot.x, (slot.floorY || 0) + 1.62, 1.55);
   const peekLook = V(slot.x, (slot.floorY || 0) + 0.75, -unit.size.d * 0.55 - 0.25);
   E.rig.to(peekPos, peekLook, 1.8, 52);
@@ -211,8 +214,16 @@ async function preview(day, lot) {
   const T = [20, 28, 36, 45][S.upgrades.time] || 20;
   const eye = S.upgrades.eye;
   const spotted = new Map();
-  const gutRng = new RNG(unit.seed + 77);
-  const gut = eye >= 3 ? [unit.trueValue * gutRng.range(0.6, 0.85), unit.trueValue * gutRng.range(1.15, 1.45)] : null;
+  // The appraiser's eye is a nudge, not x-ray vision. Guesses are noisy,
+  // stars get missed (and sometimes imagined), and the gut only knows what
+  // anyone at the door could see.
+  const eyeRng = new RNG(unit.seed + 77);
+  let gut = null;
+  if (eye >= 3) {
+    const est = streetEstimate(unit, day.fac, { skill: 0.5 }, eyeRng);
+    const bias = Math.exp(eyeRng.range(-0.6, 0.6));
+    gut = [est * bias * eyeRng.range(0.45, 0.7), est * bias * eyeRng.range(1.45, 2.0)];
+  }
   let left = T;
   let done = false;
   let aim = { x: E.w / 2, y: E.h * 0.45 };
@@ -234,7 +245,7 @@ async function preview(day, lot) {
   const render = () => {
     const list = [...spotted.values()];
     const lines = [];
-    if (gut) lines.push(`<li class="gut">Gut says ${moneyShort(gut[0])}–${moneyShort(gut[1])}</li>`);
+    if (gut) lines.push(spotted.size >= Math.ceil(totalProps * 0.4) ? `<li class="gut">Gut says ${moneyShort(gut[0])}–${moneyShort(gut[1])}. Maybe.</li>` : '<li class="gut">Gut\'s still making up its mind…</li>');
     for (const r of list.slice(-5).reverse()) lines.push(`<li class="${r.cls === 'hot' ? 'hot' : ''}">${r.note}</li>`);
     if (!list.length) lines.push('<li>Point your light at stuff…</li>');
     $('#panel .notes h4').textContent = `Your notes · spotted ${spotted.size} of ${totalProps}`;
@@ -249,16 +260,18 @@ async function preview(day, lot) {
     let html, note, cls = '';
     if (p.kind === 'loose') {
       const def = DEFS[p.item.def];
-      const est = eye >= 1 ? ` <small>~${moneyShort(eyeball(def))}</small>` : '';
-      const special = eye >= 2 && p.item.variant;
+      const guess = eyeball(def) * Math.exp(eyeRng.range(-0.6, 0.55));
+      const est = eye >= 1 ? ` <small>~${moneyShort(guess)}?</small>` : '';
+      // spot a real variant about half the time; now and then get fooled
+      const special = eye >= 2 && (p.item.variant ? eyeRng.chance(0.45) : def.v2 && eyeRng.chance(0.1));
       html = `${special ? '★ ' : ''}${esc(def.name)}${est}`;
-      note = `${special ? '★ ' : ''}${esc(def.name)}${eye >= 1 ? ' ~' + moneyShort(eyeball(def)) : ''}${special ? ' — looks special' : ''}`;
+      note = `${special ? '★ ' : ''}${esc(def.name)}${eye >= 1 ? ' ~' + moneyShort(guess) + '?' : ''}${special ? ' — might be special' : ''}`;
       if (special) cls = 'hot';
     } else {
       const lbl = p.label ? ` <span class="lbl">“${esc(p.label.replace('\n', ' '))}”</span>` : '';
       html = `${esc(p.name)}${lbl}${p.locked ? ' <small>locked</small>' : ''}`;
       note = `${esc(p.name)}${p.label ? ' “' + esc(p.label.replace('\n', ' ')) + '”' : ''}${p.locked ? ' — locked!' : ''}`;
-      if (eye >= 2 && p.label) cls = labelHint(p.label);
+      if (eye >= 2 && p.label) cls = eyeRng.chance(0.72) ? labelHint(p.label) : eyeRng.pick(['hot', 'cold', 'meh']);
       if (p.locked) cls = 'hot';
     }
     return { html, note, cls };
@@ -432,7 +445,9 @@ async function bidding(day, lot, bidIds, notes) {
           w.crowd.pose('auct', 'point', 0.6);
         } else {
           w.crowd.pose(ev.who, 'bid', 0.9);
-          bubble(head(ev.who), `<span class="marker">${money(ev.amount)}</span>`, '', 1.5);
+          const bd = S.upgrades.read ? auct?.bidders.find((x) => x.id === ev.who) : null;
+          const sweat = bd && ev.amount >= bd.max * 0.85;
+          bubble(head(ev.who), `<span class="marker">${money(ev.amount)}</span>${sweat ? '<small class="sweat">sweating</small>' : ''}`, '', sweat ? 2.2 : 1.5);
           sfx('bid', 0.8 + rng.range(-0.08, 0.08));
           w.crowd.lookAt('auct', ev.who);
         }
@@ -636,7 +651,7 @@ async function dig(day, lot, price) {
   const keep = (it) => {
     if (it.value < 10 && !it.special) {
       curb.n++;
-      curb.value += it.value;
+      curb.value += it.value * (S.upgrades.yard ? 3 : 1);
     } else kept.push(it);
     addFound(it);
   };
@@ -686,7 +701,20 @@ async function dig(day, lot, price) {
       await E.tween(0.35, (k) => { m.position.y = y0 + Math.sin(k * Math.PI) * 0.15; }, easeOut);
     }
     const anchorPos = existingMesh ? from.clone().setY(from.y + 0.3) : m.position.clone().setY(m.position.y + 0.12);
-    if (it.special === 'cards') {
+    if (it.special === 'sleeper') {
+      const envK = (ENV[w.fx.style] ?? 0.6) * 0.45;
+      await nuggetScene({
+        w, m, it, anchorPos,
+        mood: (k) => {
+          setAmbient(w, 0.42 * k);
+          E.setEnvIntensity(envK * Math.max(0.15, k));
+          setBulb(built.shell, true, 0.95 * Math.max(0.1, k));
+        },
+      });
+      S.stats.nuggets = (S.stats.nuggets || 0) + 1;
+      keep(it);
+      addFoundValue(it.value);
+    } else if (it.special === 'cards') {
       const choice = await revealItem(it, { headline: 'Cards!', buttons: [{ label: 'Flip through them', cls: 'primary', value: 'rip' }] });
       void choice;
       const res = await ripCards(it.cardList, { title: it.name, sub: plural(it.cardList.length, 'card') });
@@ -782,6 +810,7 @@ async function dig(day, lot, price) {
     const wp = built.group.localToWorld(V(rec.x, rec.top, rec.z));
     if (p.kind === 'loose') {
       await handleItem(p.item, wp, rec.mesh);
+      for (const it of rec.extra || []) await handleItem(it, wp.clone());
       await removeProp(rec);
     } else {
       if (p.locked) await crackSafe(rec);
@@ -789,7 +818,7 @@ async function dig(day, lot, price) {
       const open = rec.mesh.userData.open;
       if (open) await E.tween(fast ? 0.3 : 0.55, (k) => open(k), easeOut);
       await E.wait(fast ? 0.05 : 0.15);
-      const items = p.items.slice();
+      const items = [...p.items, ...(rec.extra || [])];
       for (const it of items) {
         await handleItem(it, wp.clone().setY(wp.y - 0.05));
       }

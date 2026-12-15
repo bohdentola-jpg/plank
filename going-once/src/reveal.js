@@ -16,7 +16,7 @@ function condLine(it) {
 }
 
 // Show one found item, big. buttons: [{label, cls, value}] Returns chosen value.
-export function revealItem(it, { buttons = null, headline = null, value = null } = {}) {
+export function revealItem(it, { buttons = null, headline = null, value = null, extraCls = '' } = {}) {
   const v = value ?? it.value;
   const tier = tierOf(v);
   sfx('reveal', tier);
@@ -45,7 +45,7 @@ export function revealItem(it, { buttons = null, headline = null, value = null }
         foot.appendChild(btn);
       }
       requestAnimationFrame(() => Stage.show($('.stage', s), it.model, it.mp));
-    }, { cls: 'reveal t' + tier, dismiss: !buttons || buttons.length === 1, onClose: () => {} });
+    }, { cls: 'reveal t' + tier + (extraCls ? ' ' + extraCls : ''), dismiss: !buttons || buttons.length === 1, onClose: () => {} });
     st.closed.then((val) => {
       Stage.hide();
       res(val ?? (buttons ? buttons[0].value : 'ok'));
@@ -174,12 +174,12 @@ export function ripCards(cards, { title = 'Cards', sub = '', sealed = false } = 
 }
 
 // show one card large (binder view)
-export function cardSheet(c, { buttons = [] } = {}) {
+export function cardSheet(c, { buttons = [], headline = null } = {}) {
   return new Promise((res) => {
     const st = modal((s) => {
-      s.innerHTML = `<div class="stage" style="width:min(300px,70vw,48vh);aspect-ratio:5/7;margin:0 auto;perspective:1000px"></div>
+      s.innerHTML = `${headline ? `<span class="tier" style="margin:0 0 10px">${esc(headline)}</span>` : ''}<div class="stage" style="width:min(300px,70vw,48vh);aspect-ratio:5/7;margin:0 auto;perspective:1000px"></div>
         <div class="name">${esc(cardTitle(c))}</div>
-        <div class="cond">${esc(rarityLabel(c))}${c.grade ? ' · ' + c.grade : ''} · ${esc(c.team)}</div>
+        <div class="cond">${esc(rarityLabel(c))}${c.grade ? ' · ' + (c.slab ? 'graded ' : '') + c.grade : ''} · ${esc(c.team)}</div>
         <div><span class="pricetag">${money(c.value)}</span></div><div class="foot"></div>`;
       const stg = $('.stage', s);
       const cd = el('div', 'card3d flipped');

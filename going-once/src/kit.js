@@ -197,7 +197,7 @@ export function own(x) {
 
 export function disposeTree(obj) {
   obj.traverse((o) => {
-    if (o.isMesh || o.isSprite) {
+    if (o.isMesh || o.isSprite || o.isPoints) {
       if (o.geometry?.userData?.own) o.geometry.dispose();
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       for (const m of mats) if (m?.userData?.own) { m.map?.userData?.own && m.map.dispose(); m.dispose(); }

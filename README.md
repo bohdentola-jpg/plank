@@ -114,8 +114,9 @@ node tools/shot.mjs "?gallery" g.png --wait 2500    # screenshot the anim galler
 QA URL modes: `?quick` jumps straight into a game, `?gallery` shows every animation
 clip on a grid of rigs (`&clips=run,sprint&camr=8&camy=2&ang=0.6` to frame shots).
 
-## Also in this repo: Going Twice
+## Also in this repo: Going Once
 
-[`going-twice/`](going-twice/) is a separate, smaller game: a 3D storage-unit auction
+[`going-once/`](going-once/) is a separate, smaller game: a 3D storage-unit auction
 game where you bid blind, dig through what you won and hope for a good card in the
-shoebox. It shares no code with VARSITY 27. See its own [README](going-twice/README.md).
+shoebox. It has eleven lots, a party mode for 2–6 players (same device or online),
+and shares no code with VARSITY 27. See its own [README](going-once/README.md).

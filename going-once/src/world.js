@@ -4,7 +4,7 @@ import { buildFacility } from './facilities.js';
 import { buildUnit, setBulb, SIZES } from './unit.js';
 import { buildModel } from './models.js';
 import { Person, CAST, AUCTIONEER } from './people.js';
-import { blob, mat, B, G, disposeTree } from './kit.js';
+import { blob, mat, basic, B, C, S, T, G, rod, disposeTree } from './kit.js';
 import { E } from './engine.js';
 import { RNG, clamp, damp, lerp } from './util.js';
 import * as TX from './tex.js';
@@ -206,7 +206,7 @@ export function setAmbient(w, k) {
 
 // ------------------------------------------------------------------ your unit
 // items: S.items. Returns { scene, fx, slot, shell, placed:[{mesh,item}], cam }
-export function buildHomeScene(fac, homeSize, items, cards, doorColor, seed = 5) {
+export function buildHomeScene(fac, homeSize, items, cards, doorColor, seed = 5, decor = {}) {
   const size = SIZES[homeSize.key];
   const unit = { seed: 4242, size, sizeKey: homeSize.key, props: [], number: '1' + String(homeSize.slots).padStart(2, '0') };
   const w = buildDayScene(fac, [unit], seed, { doorColor });
@@ -233,7 +233,7 @@ export function buildHomeScene(fac, homeSize, items, cards, doorColor, seed = 5)
   const LEVEL_Y = [0.1, 0.65, 1.2, 1.75];
   const slotsList = [];
   for (const sh of shelves) {
-    const m = buildModel('shelfunit', { w: sh.w, h: 1.8, d: 0.42, levels: 4 });
+    const m = buildModel('shelfunit', { w: sh.w, h: 1.8, d: 0.42, levels: 4, finish: decor.shelf || 'steel' });
     m.position.set(sh.x, 0, sh.z);
     m.rotation.y = sh.rot;
     g.add(m);
@@ -302,10 +302,81 @@ export function buildHomeScene(fac, homeSize, items, cards, doorColor, seed = 5)
     rowD = Math.max(rowD, fd);
   }
   for (const p of placed) p.mesh.traverse((o) => { o.userData.home = p; });
-  // a doormat with your name on it
-  const mat2 = B(0.9, 0.015, 0.5, mat('#ffffff', { map: TX.signTex('WELCOME', { bg: '#6a4a2a', fg: '#d8c49a', w: 256, h: 128, size: 50, key: 'mat' }), rough: 1 }), 0, 0, 0.35);
+  // a doormat with whatever you want on it
+  const word = (decor.mat || 'WELCOME').toUpperCase().slice(0, 14);
+  const mat2 = B(0.9, 0.015, 0.5, mat('#ffffff', { map: TX.signTex(word, { bg: '#6a4a2a', fg: '#d8c49a', w: 256, h: 128, size: word.length > 9 ? 30 : 50, key: 'mat' + word }), rough: 1 }), 0, 0, 0.35);
   g.add(mat2);
+  addDecor(g, decor, size, lot.built.shell);
   return { ...w, lot, placed, size };
+}
+
+// rug, lights and a mascot (see DECOR in state.js)
+function addDecor(g, decor, size, shell) {
+  const { w: W, d: D, h: Hh } = size;
+  if (decor.rug) {
+    const rw = Math.min(W - 0.4, 2.2), rd = Math.min(D * 0.45, 1.5);
+    const rug = new THREE.Mesh(new THREE.PlaneGeometry(rw, rd), mat('#ffffff', { map: TX.rugTex(decor.rug), rough: 0.95, transparent: decor.rug === 'braided', alphaTest: decor.rug === 'braided' ? 0.5 : 0 }));
+    rug.geometry.userData.own = true;
+    rug.rotation.x = -Math.PI / 2;
+    rug.position.set(0, 0.006, -D * 0.42);
+    rug.receiveShadow = true;
+    g.add(rug);
+  }
+  if (decor.lights === 'string') {
+    const cols = ['#ffd27a', '#ff8a6a', '#8ad8ff', '#a8ff9a', '#ffd27a'];
+    for (const z of [-D * 0.2, -D * 0.5, -D * 0.8]) {
+      const n = 9;
+      for (let i = 0; i <= n; i++) {
+        const t = i / n;
+        const x = -W / 2 + 0.08 + t * (W - 0.16);
+        const y = Hh - 0.08 - Math.sin(t * Math.PI) * 0.22;
+        g.add(S(0.022, basic(cols[i % cols.length]), x, y, z, 8, 6));
+      }
+      const wire = new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(-W / 2 + 0.08, Hh - 0.06, z), new THREE.Vector3(0, Hh - 0.52, z), new THREE.Vector3(W / 2 - 0.08, Hh - 0.06, z)), 20, 0.004, 4), mat('#1b1b1b'));
+      wire.geometry.userData.own = true;
+      g.add(wire);
+    }
+    const pl = new THREE.PointLight('#ffcf8a', 2.2, D + 2, 1.6);
+    pl.position.set(0, Hh - 0.4, -D * 0.5);
+    g.add(pl);
+  } else if (decor.lights === 'neon') {
+    const t = TX.neonTex('OPEN', '#ff4f6a', { size: 96 });
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.24), mat('#100c0c', { emissive: '#ffffff', emap: t, map: t, rough: 0.5 }));
+    sign.geometry.userData.own = true;
+    sign.position.set(0, Math.min(Hh - 0.25, 2.12), -D + 0.03);
+    g.add(sign);
+    const pl = new THREE.PointLight('#ff4f6a', 1.6, 3, 1.8);
+    pl.position.set(0, sign.position.y, -D + 0.5);
+    g.add(pl);
+  } else if (decor.lights === 'chandelier') {
+    const brass = mat('#c9a043', { rough: 0.28, metal: 1 });
+    const crystal = mat('#eef8ff', { rough: 0.02, metal: 0.2, transparent: true, opacity: 0.75 });
+    const ch = G(rod([0, 0, 0], [0, -0.35, 0], 0.008, brass), T(0.26, 0.012, brass, 0, -0.5, 0));
+    ch.children[1].rotation.x = Math.PI / 2;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      ch.add(rod([0, -0.36, 0], [Math.cos(a) * 0.26, -0.5, Math.sin(a) * 0.26], 0.006, brass), C(0.012, 0.012, 0.06, mat('#f4f1ea'), Math.cos(a) * 0.26, -0.5, Math.sin(a) * 0.26, 6), S(0.016, basic('#fff2c8'), Math.cos(a) * 0.26, -0.42, Math.sin(a) * 0.26, 6, 5));
+      const drop = new THREE.Mesh(new THREE.OctahedronGeometry(0.022), crystal);
+      drop.geometry.userData.own = true;
+      drop.scale.y = 1.8;
+      drop.position.set(Math.cos(a + 0.4) * 0.2, -0.6, Math.sin(a + 0.4) * 0.2);
+      ch.add(drop);
+    }
+    ch.position.set(0, Hh, -D * 0.45);
+    g.add(ch);
+    const pl = new THREE.PointLight('#ffe2b0', 3.2, D + 3, 1.5);
+    pl.position.set(0, Hh - 0.55, -D * 0.45);
+    g.add(pl);
+  }
+  if (decor.buddy) {
+    const m = buildModel(decor.buddy, { seed: 7 });
+    m.position.set(W / 2 - 0.28, 0, -0.32);
+    m.rotation.y = -0.6;
+    g.add(m);
+    const bl = blob(0.4, 0.4, 0.4);
+    bl.position.set(W / 2 - 0.28, 0.004, -0.32);
+    g.add(bl);
+  }
 }
 
 function fitInto(m, maxW, maxH, maxD) {

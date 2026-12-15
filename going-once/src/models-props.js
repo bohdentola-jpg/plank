@@ -910,12 +910,59 @@ PROPS.punchbag = () => {
 };
 
 PROPS.shelfunit = (p) => {
-  const steel = mat('#8b9096', { rough: 0.45, metal: 0.6 });
+  const fin = p.finish || 'steel';
+  const post = fin === 'oak' ? mat('#ffffff', { map: wood('#8a5a30', { planks: 2, key: 'oakpost' }), rough: 0.6 }) : fin === 'brass' ? mat('#c9a043', { rough: 0.28, metal: 1 }) : mat('#8b9096', { rough: 0.45, metal: 0.6 });
+  const board = fin === 'oak' ? mat('#ffffff', { map: wood('#a87444', { planks: 3, vertical: false, key: 'oakboard' }), rough: 0.55 }) : fin === 'brass' ? mat('#d6ecf2', { rough: 0.04, metal: 0.1, transparent: true, opacity: 0.38 }) : mat('#b8bcc0', { rough: 0.5, metal: 0.4 });
   const w = p.w || 1.2, h = p.h || 1.8, d = p.d || 0.45;
   const g = G();
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(B(0.035, h, 0.035, steel, sx * (w / 2 - 0.02), 0, sz * (d / 2 - 0.02)));
+  const pw = fin === 'oak' ? 0.05 : 0.035;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(B(pw, h, pw, post, sx * (w / 2 - 0.02), 0, sz * (d / 2 - 0.02)));
   const levels = p.levels || 4;
-  for (let i = 0; i < levels; i++) g.add(B(w, 0.025, d, mat('#b8bcc0', { rough: 0.5, metal: 0.4 }), 0, 0.1 + (i * (h - 0.15)) / (levels - 1), 0));
+  for (let i = 0; i < levels; i++) {
+    const y = 0.1 + (i * (h - 0.15)) / (levels - 1);
+    g.add(B(w, fin === 'oak' ? 0.03 : 0.025, d, board, 0, y, 0));
+    if (fin === 'brass') g.add(B(w, 0.012, 0.014, post, 0, y + 0.025, d / 2 - 0.01));
+  }
+  return g;
+};
+
+// ---- mascots for your unit
+PROPS.fern = () => {
+  const pot = lathe([[0, 0], [0.14, 0], [0.17, 0.26], [0.19, 0.28], [0.19, 0.31], [0, 0.31]], mat('#b0603a', { rough: 0.85 }));
+  const g = G(pot, C(0.17, 0.17, 0.02, mat('#3a2a1a', { rough: 1 }), 0, 0.29, 0, 14));
+  const leaf = mat('#4f7a32', { rough: 0.8, side: THREE.DoubleSide, flat: true });
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2;
+    const fr = extrude([[0, 0], [0.05, 0.25], [0, 0.55], [-0.05, 0.25]], 0.004, leaf, 0);
+    fr.position.set(0, 0.3, 0);
+    fr.rotation.set(0.5 + (i % 3) * 0.25, a, 0, 'YXZ');
+    g.add(fr);
+  }
+  return g;
+};
+PROPS.flamingo = () => {
+  const pink = mat('#f26fa0', { rough: 0.35 });
+  const body = S(0.12, pink, 0, 0.62, 0, 14, 10);
+  body.scale.set(1.5, 0.85, 0.8);
+  const neck = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0.14, 0.66, 0), new THREE.Vector3(0.22, 0.8, 0), new THREE.Vector3(0.12, 0.92, 0), new THREE.Vector3(0.2, 1.02, 0)]), 16, 0.025, 6), pink);
+  own(neck.geometry);
+  const head = S(0.045, pink, 0.21, 1.03, 0, 10, 8);
+  const beak = at(C(0.0, 0.025, 0.08, mat('#1b1b1b'), 0, 0, 0, 8), 0.27, 1.01, 0, 0, 0, -2.0);
+  const legM = mat('#1b1b1b', { rough: 0.5, metal: 0.4 });
+  return G(body, neck, head, beak, rod([0.0, 0.0, 0.03], [0.0, 0.56, 0.03], 0.006, legM), rod([0.02, 0.0, -0.03], [0.0, 0.56, -0.03], 0.006, legM));
+};
+PROPS.gnome = () => {
+  const red = mat('#c0392b', { rough: 0.5 }), blue = mat('#2350a0', { rough: 0.5 }), skin = mat('#f1c9a5', { rough: 0.6 }), white = mat('#f4f1ea', { rough: 0.7 });
+  const g = G(C(0.11, 0.13, 0.2, blue, 0, 0, 0, 14), C(0.09, 0.11, 0.06, mat('#3a2a1a'), 0, 0.2, 0, 14), S(0.075, skin, 0, 0.32, 0.01, 12, 10));
+  const beard = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.16, 12), white);
+  own(beard.geometry);
+  beard.rotation.x = Math.PI;
+  beard.position.set(0, 0.26, 0.04);
+  const hat = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.24, 14), red);
+  own(hat.geometry);
+  hat.position.set(0, 0.47, 0);
+  hat.rotation.z = 0.15;
+  g.add(beard, hat, S(0.02, mat('#e8a080'), 0, 0.32, 0.08, 8, 6));
   return g;
 };
 

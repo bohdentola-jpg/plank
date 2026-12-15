@@ -1,8 +1,8 @@
 // Your own unit, and everything you do between auctions.
 import * as THREE from 'three';
 import { E } from './engine.js';
-import { $, $$, el, esc, money, moneyShort, plural, clamp, RNG, isTouch } from './util.js';
-import { S, save, RUMORS, HOME_SIZES, UPGRADES, CATS, CAT_NAMES, rank, nextRank, netWorth, itemsValue, slotsUsed, slotCost, capacity, unlocked, rollDay, offerFor, isHot } from './state.js';
+import { $, $$, el, esc, money, moneyShort, plural, clamp, RNG, isTouch, niceRound } from './util.js';
+import { S, save, RUMORS, HOME_SIZES, UPGRADES, CATS, CAT_NAMES, DECOR, GRADE_FEE, rank, nextRank, netWorth, itemsValue, slotsUsed, slotCost, capacity, unlocked, rollDay, offerFor, isHot } from './state.js';
 import { FAC, FACILITIES } from './facilities.js';
 import { DEFS, tierOf, TIERS } from './items.js';
 import { SIZES } from './unit.js';
@@ -34,15 +34,29 @@ function buildScene() {
     disposeScene(H);
   }
   const hs = HOME_SIZES[S.home];
-  H = buildHomeScene(FAC.sunny, hs, S.items, S.cards, S.door, 5 + S.home);
+  const place = homePlace();
+  H = buildHomeScene(place, hs, S.items, S.cards, S.door, 5 + S.home, S.decor);
   E.setScene(H.scene);
-  E.setEnvIntensity(0.75);
+  E.setEnvIntensity(HOME_ENV[place.style] ?? 0.75);
   const s = H.lot.slot;
   const d = H.size.d, w = H.size.w;
-  const back = 3.6 + Math.max(w, d * 0.8) * 0.75;
-  E.rig.set(new THREE.Vector3(s.x + 0.9, 1.9, back), new THREE.Vector3(s.x, 0.95, -d * 0.42), 50);
+  let back = 3.6 + Math.max(w, d * 0.8) * 0.75;
+  let fov = 50;
+  // hallway places: stay inside the hall and go wider instead
+  const camZ = H.fx.cam?.z ?? 7;
+  if (camZ < 5) {
+    back = Math.min(back, camZ + 0.15);
+    fov = 62;
+  }
+  E.rig.set(new THREE.Vector3(s.x + 0.6, 1.9, back), new THREE.Vector3(s.x, 0.95, -d * 0.42), fov);
   E.rig.offYaw = E.rig.offPitch = 0;
   bindTaps();
+}
+
+const HOME_ENV = { driveup: 0.75, barn: 0.75, container: 0.75, indoor: 0.6, cage: 0.45, vault: 0.5, night: 0.35, warehouse: 0.5, hangar: 0.8, estate: 0.7, freeport: 0.75 };
+function homePlace() {
+  const f = FAC[S.decor?.place];
+  return f && unlocked(f) ? f : FAC.sunny;
 }
 
 function bindTaps() {
@@ -94,7 +108,7 @@ export async function goHome({ fromDay = null, fadeIn = true } = {}) {
   const msgs = fromDay ? endDay() : [];
   buildScene();
   ambience('outdoor');
-  topbar({ show: true, cash: S.cash, sub: hudSub(), ctx: `<b>Your unit</b>${esc(FAC.sunny.short)} · #${esc(H.lot.unit.number)}` });
+  topbar({ show: true, cash: S.cash, sub: hudSub(), ctx: `<b>Your unit</b>${esc(homePlace().short)} · #${esc(H.lot.unit.number)}` });
   homePanel();
   await fade(false);
   // the news
@@ -212,7 +226,7 @@ export function openBoard() {
       const sizes = Object.keys(f.sizes).map((k) => SIZES[k].label).join(', ');
       const fl = el('button', 'flyer' + (e.locked ? ' locked' : '') + (e.done ? ' done' : ''));
       fl.style.setProperty('--r', rots[i % rots.length] + 'deg');
-      fl.style.setProperty('--fc', f.style === 'vault' ? '#8a6a1f' : f.door === '#f2ede2' ? f.wall : f.door);
+      fl.style.setProperty('--fc', f.flyer || (f.style === 'vault' ? '#8a6a1f' : f.door === '#f2ede2' ? f.wall : f.door));
       if (e.locked) {
         fl.disabled = true;
         fl.innerHTML = `<div class="fname">${esc(f.short)}</div><div class="fblurb">${esc(f.blurb)}</div><div class="fmeta">Unlocks at ${money(f.unlock)} net worth</div>`;
@@ -464,7 +478,8 @@ export function openGear() {
   const st = modal((s) => {
     s.innerHTML = `<button class="icon x" aria-label="Close">${ICONS.close}</button><h2>Gear</h2><p class="muted">Better tools, better odds.</p><div class="list" style="margin-top:12px"></div>
       <h3>Your unit</h3><div class="unitbox"></div>
-      <h3>Door color</h3><div class="swatches"></div>`;
+      <h3>Door color</h3><div class="swatches"></div>
+      <h3>Make it yours</h3><div class="decor"></div>`;
     $('.x', s).onclick = () => st.close();
   }, { cls: 'wide', onClose: () => rebuildIfDirty() });
   render();
@@ -510,6 +525,7 @@ export function openGear() {
       afterChange();
       render();
     };
+    renderDecor($('.decor', s), render);
     const sw = $('.swatches', s);
     sw.innerHTML = '';
     for (const c of DOORS) {
@@ -525,6 +541,100 @@ export function openGear() {
       sw.appendChild(b);
     }
   }
+}
+
+// decor: buy once, then swap freely. Plus where your unit is and the doormat.
+function renderDecor(box, rerender) {
+  box.innerHTML = '';
+  const D = S.decor;
+  const row = (label, chips) => {
+    const r = el('div', 'drow');
+    r.innerHTML = `<span class="dlab">${esc(label)}</span><div class="chips"></div>`;
+    for (const c of chips) $('.chips', r).appendChild(c);
+    box.appendChild(r);
+  };
+  const chip = (text, sub, on, can, fn) => {
+    const b = el('button', 'chip2' + (on ? ' on' : ''), `${esc(text)}${sub ? `<small>${sub}</small>` : ''}`);
+    b.disabled = !can && !on;
+    b.onclick = fn;
+    return b;
+  };
+  for (const [cat, info] of Object.entries(DECOR)) {
+    const chips = [chip('None', '', !D[cat], true, () => { sfx('ui'); D[cat] = null; afterChange(); rerender(); })];
+    for (const it of info.list) {
+      const own = D.owned.includes(it.id);
+      chips.push(chip(it.name, own ? '' : money(it.price), D[cat] === it.id, own || S.cash >= it.price, () => {
+        if (!own) {
+          if (S.cash < it.price) return;
+          S.cash -= it.price;
+          D.owned.push(it.id);
+          sfx('cash');
+          toast(`Bought the <b>${esc(it.name.toLowerCase())}</b>.`, 'good', 2000);
+        } else sfx('ui');
+        D[cat] = it.id;
+        afterChange();
+        rerender();
+      }));
+    }
+    row(info.name, chips);
+  }
+  // where your unit is: any place you've unlocked
+  const places = FACILITIES.filter((f) => unlocked(f)).map((f) => chip(f.short, '', homePlace() === f, true, () => {
+    sfx('ui');
+    D.place = f.id;
+    toast(`Moved your stuff to <b>${esc(f.short)}</b>. Same rent.`, 'good', 2200);
+    afterChange();
+    rerender();
+  }));
+  row('Location', places);
+  const m = el('div', 'drow');
+  m.innerHTML = `<span class="dlab">Doormat</span><div class="chips"><input class="matin" maxlength="14" spellcheck="false" aria-label="Doormat text"><button class="chip2">Print it</button></div>`;
+  const inp = $('input', m);
+  inp.value = D.mat || 'WELCOME';
+  $('button', m).onclick = () => {
+    const v = inp.value.replace(/[^\w !?'&.-]/g, '').trim().toUpperCase().slice(0, 14) || 'WELCOME';
+    D.mat = v;
+    sfx('stamp');
+    toast(`New doormat: <b>${esc(v)}</b>`, 'good', 1800);
+    afterChange();
+    rerender();
+  };
+  box.appendChild(m);
+}
+
+// send a card off to be graded. Comes back slabbed, better or worse.
+const GRADES = [
+  { n: 10, label: 'GEM 10', m: 3 },
+  { n: 9, label: 'MINT 9', m: 1.7 },
+  { n: 8, label: 'NM-MT 8', m: 1.15 },
+  { n: 7, label: 'NM 7', m: 0.95 },
+  { n: 6, label: 'EX-MT 6', m: 0.8 },
+];
+const GRADE_ODDS = {
+  'GEM 10': [0.45, 0.4, 0.15, 0, 0],
+  'MINT 9': [0.15, 0.5, 0.3, 0.05, 0],
+  NM: [0.05, 0.25, 0.4, 0.2, 0.1],
+  EX: [0, 0.08, 0.27, 0.35, 0.3],
+};
+async function gradeCard(c) {
+  if (S.cash < GRADE_FEE) return toast('Not enough cash for grading.', 'bad', 2000);
+  S.cash -= GRADE_FEE;
+  const odds = GRADE_ODDS[c.grade] || GRADE_ODDS.EX;
+  const rng = new RNG((Date.now() % 1e9) + c.value * 7);
+  const g = rng.weighted(GRADES.map((x, i) => ({ ...x, w: odds[i] }))) || GRADES[3];
+  const prem = c.grade === 'GEM 10' ? 2.2 : c.grade === 'MINT 9' ? 1.4 : 1;
+  const before = c.value;
+  c.value = Math.max(1, niceRound((c.value / prem) * g.m));
+  c.grade = g.label;
+  c.slab = true;
+  save();
+  refreshTop();
+  homePanel();
+  const up = c.value >= before;
+  sfx(up ? 'reveal' : 'fail', up ? Math.min(4, g.n - 6) : 0);
+  if (g.n === 10) confetti(90);
+  await cardSheet(c, { buttons: [] , headline: `Graded ${g.label}` });
+  toast(`Came back <b>${esc(g.label)}</b>. ${up ? `Now worth ${money(c.value)}.` : `Worth ${money(c.value)} now. Ouch.`}`, up ? 'good' : 'bad', 3200);
 }
 
 // ------------------------------------------------------------------ collection
@@ -554,8 +664,11 @@ export function openCollection(tab = 'binder') {
         b.onclick = async () => {
           sfx('card');
           const offer = offerFor({ ...c, isCard: true, uid: c.id });
-          const v = await cardSheet(c, { buttons: [{ label: `Sell · ${money(offer)}`, cls: '', value: 'sell' }] });
+          const btns = [{ label: `Sell · ${money(offer)}`, cls: '', value: 'sell' }];
+          if (!c.slab && c.value >= 5) btns.unshift({ label: `Get it graded · ${money(GRADE_FEE)}`, cls: 'primary', value: 'grade' });
+          const v = await cardSheet(c, { buttons: btns });
           if (v === 'sell') sellCard(c, offer);
+          if (v === 'grade') await gradeCard(c);
           openCollection('binder');
         };
         g.appendChild(b);
@@ -603,7 +716,7 @@ export function openWorth() {
       <div class="row spread"><span>Stuff (appraised)</span><b>${money(itemsValue())}</b></div>
       <div class="row spread" style="border-top:2px dashed var(--ink);padding-top:6px"><span>Net worth</span><b>${money(netWorth())}</b></div>
     </div>
-    <p class="muted" style="margin-top:12px">${nr ? `${money(nr.at - netWorth())} more to make <b>${esc(nr.name)}</b>.` : 'You made it. Storage baron.'}</p>`);
+    <p class="muted" style="margin-top:12px">${nr ? `${money(nr.at - netWorth())} more to make <b>${esc(nr.name)}</b>.` : 'You made it. Storage legend.'}</p>`);
   $('#modal .x').onclick = () => closeModal();
 }
 

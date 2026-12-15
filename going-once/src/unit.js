@@ -34,6 +34,13 @@ export const THEMES = {
   office: { tags: { office: 5, tech: 2, books: 3, junk: 2 }, loose: ['chair', 'table', 'bookshelf'], cont: { filecab: 4, banker: 4 } },
   holiday: { tags: { holiday: 6, household: 2, junk: 2 }, loose: ['xmastree'], cont: { tote: 3 } },
   military: { tags: { military: 6, antique: 2, outdoor: 2 }, loose: [], cont: { footlocker: 6, duffel: 2, crate: 2 } },
+  aviation: { tags: { aviation: 6, military: 2, tools: 1.5, collector: 1 }, loose: ['propeller', 'radialengine', 'galleycart', 'motorcycle', 'generator'], cont: { crate: 3, footlocker: 2, toolchest: 1.5 } },
+  nautical: { tags: { nautical: 6, antique: 2, outdoor: 2, science: 1 }, loose: ['shipwheel', 'kayak', 'rug', 'painting'], cont: { trunk: 3, crate: 2, footlocker: 1.5 } },
+  science: { tags: { science: 6, antique: 2, books: 2, collector: 1 }, loose: ['bookshelf', 'gclock', 'table'], cont: { crate: 3, banker: 2, filecab: 1 } },
+  film: { tags: { film: 6, music: 2, retro: 2, collector: 2, fashion: 1 }, loose: ['movieposter', 'jukebox', 'mannequin', 'neon', 'painting'], cont: { trunk: 2.5, crate: 2, wardrobe: 1.5 } },
+  wine: { tags: { wine: 6, luxury: 2, kitchen: 1.5, antique: 1 }, loose: ['table', 'rug', 'gclock'], cont: { crate: 5, cardboard: 1 } },
+  gallery: { tags: { art: 6, luxury: 3, antique: 2 }, loose: ['painting', 'easel', 'stainedglass', 'movieposter', 'armor'], cont: { crate: 5, trunk: 1 }, looseMult: 1.3 },
+  estate: { tags: { antique: 4, luxury: 3, art: 2.5, books: 1.5, wine: 1.5, nautical: 0.8 }, loose: ['gclock', 'piano', 'rug', 'painting', 'stainedglass', 'armor', 'rocker'], cont: { trunk: 4, crate: 2, dresser: 1.5, wardrobe: 1 } },
 };
 
 function weightedKey(obj, rng, exclude) {
@@ -43,7 +50,7 @@ function weightedKey(obj, rng, exclude) {
 
 const LABELED = new Set(['cardboard', 'banker', 'tote', 'crate']);
 const SOFT = new Set(['bag', 'duffel', 'suitcase', 'dresser', 'nightstand', 'wardrobe']);
-const HOT_LABELS = { cards: 2.2, collector: 1.8, luxury: 1.9, antique: 1.5, music: 1.3, retro: 1.3, art: 1.4, military: 1.2, sports: 1.2, tools: 1.1 };
+const HOT_LABELS = { cards: 2.2, collector: 1.8, luxury: 1.9, antique: 1.5, music: 1.3, retro: 1.3, art: 1.4, military: 1.2, sports: 1.2, tools: 1.1, aviation: 1.5, nautical: 1.4, science: 1.4, film: 1.6, wine: 1.6 };
 const COLD_LABELS = { junk: 0.6, holiday: 0.6, household: 0.85, kitchen: 0.85, books: 0.7, office: 0.7, fashion: 0.9 };
 
 function dominantTag(items) {
@@ -69,6 +76,11 @@ function labelTag(label) {
     KITCHEN: 'kitchen', DISHES: 'kitchen', POTS: 'kitchen', CHINA: 'antique', 'KITCHEN 2': 'kitchen',
     BOOKS: 'books', READING: 'books', FILES: 'office', OFFICE: 'office', TAXES: 'office', ARCHIVE: 'office', RECORDS2: 'office',
     MISC: 'junk', STUFF: 'junk', JUNK: 'junk', '???': 'junk', 'SORT\nLATER': 'junk', MORE: 'junk',
+    HANGAR: 'aviation', FLIGHT: 'aviation', 'AIRCRAFT\nPARTS': 'aviation', PILOT: 'aviation',
+    BOAT: 'nautical', MARINA: 'nautical', 'SHIP\nSTUFF': 'nautical', NAUTICAL: 'nautical',
+    LAB: 'science', SPECIMENS: 'science', INSTRUMENTS: 'science',
+    FILM: 'film', PROPS: 'film', STUDIO: 'film', 'MOVIE\nSTUFF': 'film',
+    WINE: 'wine', CELLAR: 'wine', VINTAGE: 'wine',
   };
   return L[label] || 'household';
 }
@@ -252,7 +264,7 @@ export function generateUnit(fac, seed, opts = {}) {
 
 // cards are rolled up-front so a unit's worth is fixed the moment it exists
 function prepSpecial(it, rng) {
-  if (!it.special) return;
+  if (!it.special || it.special === 'sleeper') return;
   if (it.special === 'slab') {
     it.cardList = rollCards(1, 3, rng, 'star');
   } else {
@@ -315,6 +327,11 @@ const SHELL_STYLE = {
   barn: { wall: 'wood', wallC: '#7a5a3a', floor: 'dirt', ceil: '#4a3a2a' },
   cage: { wall: 'mesh', floor: 'concrete', floorC: '#85827a', ceil: null },
   vault: { wall: 'panel', wallC: '#cfc9bc', floor: 'dark', ceil: '#cfc9bc' },
+  night: { wall: 'corr', wallC: '#8e8c98', floor: 'concrete', floorC: '#7c7a80', ceil: '#4a4852' },
+  warehouse: { wall: 'brick', wallC: '#8a4632', floor: 'plank', floorC: '#6a4a30', ceil: '#3a3028' },
+  hangar: { wall: 'corr', wallC: '#b9bdc0', floor: 'concrete', floorC: '#a29e96', ceil: '#70747a' },
+  estate: { wall: 'stone', wallC: '#cdbfa2', floor: 'plank', floorC: '#7a5636', ceil: '#5a4430' },
+  freeport: { wall: 'panel', wallC: '#f1f1ee', floor: 'polished', floorC: '#d4d6d6', ceil: '#f4f4f2' },
 };
 
 function buildShell(unit, style, color) {
@@ -330,11 +347,22 @@ function buildShell(unit, style, color) {
     wallM = mat('#ffffff', { map: TX.wood(st.wallC, { planks: 6, vertical: false, key: 'shellw' }), rough: 0.9 });
   } else if (st.wall === 'panel') {
     wallM = mat('#ffffff', { map: TX.plaster(st.wallC, 'vaultin'), rough: 0.8 });
+  } else if (st.wall === 'brick' || st.wall === 'stone') {
+    // tile at a real scale: one texture per wall size
+    wallM = null;
   } else {
     wallM = mat('#ffffff', { map: TX.chainlink(), transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, rough: 0.4, metal: 0.6 });
   }
   const mkWall = (W, H) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(W, H), st.wall === 'mesh' ? wallM.clone() : wallM);
+    let wm = st.wall === 'mesh' ? wallM.clone() : wallM;
+    const geo = new THREE.PlaneGeometry(W, H);
+    if (!wm) {
+      const k = st.wall === 'brick' ? 1 : 1.2;
+      const uv = geo.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * W) / k, (uv.getY(i) * H) / k);
+      wm = mat('#ffffff', { map: st.wall === 'brick' ? TX.brick(st.wallC, 'in') : TX.stone(st.wallC, 'in'), rough: 0.9 });
+    }
+    const m = new THREE.Mesh(geo, wm);
     own(m.geometry);
     if (st.wall === 'mesh') {
       m.material.map = TX.chainlink().clone();
@@ -366,6 +394,8 @@ function buildShell(unit, style, color) {
   if (st.floor === 'ply') floorM = mat('#ffffff', { map: TX.wood('#a8845a', { planks: 5, vertical: true, key: 'ply' }), rough: 0.85 });
   else if (st.floor === 'dirt') floorM = mat('#ffffff', { map: TX.dirt(), rough: 1 });
   else if (st.floor === 'dark') floorM = mat('#2e2a27', { rough: 0.25, metal: 0.1 });
+  else if (st.floor === 'plank') floorM = mat('#ffffff', { map: TX.wood(st.floorC, { planks: 8, vertical: true, key: 'floorpl' }), rough: 0.7 });
+  else if (st.floor === 'polished') floorM = mat('#ffffff', { map: TX.marble('#ecebe6', 'unit'), rough: 0.15, metal: 0.05 });
   else floorM = mat('#ffffff', { map: TX.concrete(st.floorC, 'unit'), rough: 0.9 });
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(w, d + 0.3), floorM);
   own(floor.geometry);
@@ -406,8 +436,10 @@ function buildShell(unit, style, color) {
 
 const CELL = 0.1;
 
-const WALL_ITEMS = new Set(['mattress', 'painting', 'surfboard', 'ladder', 'skis', 'guitarcase', 'neon', 'bookshelf']);
-const FLOOR_ONLY = new Set(['sofa', 'armchair', 'table', 'piano', 'gclock', 'fridge', 'washer', 'arcade', 'pinball', 'jukebox', 'slot', 'barberchair', 'vending', 'armor', 'drumkit', 'weights', 'treadmill', 'exbike', 'punchbag', 'bike', 'kayak', 'motorcycle', 'tarpcar', 'mower', 'generator', 'wheelbarrow', 'tires', 'grill', 'floorlamp', 'rocker', 'mannequin', 'xmastree', 'dresser', 'nightstand', 'filecab', 'toolchest', 'wardrobe', 'safe', 'golfbag', 'dollhouse', 'rockinghorse', 'gumball', 'rug', 'chair', 'boxfan', 'amp', 'crt', 'flattv', 'trunk', 'footlocker']);
+const WALL_ITEMS = new Set(['mattress', 'painting', 'surfboard', 'ladder', 'skis', 'guitarcase', 'neon', 'bookshelf', 'propeller', 'shipwheel', 'movieposter', 'stainedglass', 'goldrecord']);
+const FLOOR_ONLY = new Set(['radialengine', 'galleycart', 'scooter', 'gaspump', 'easel', 'sofa', 'armchair', 'table', 'piano', 'gclock', 'fridge', 'washer', 'arcade', 'pinball', 'jukebox', 'slot', 'barberchair', 'vending', 'armor', 'drumkit', 'weights', 'treadmill', 'exbike', 'punchbag', 'bike', 'kayak', 'motorcycle', 'tarpcar', 'mower', 'generator', 'wheelbarrow', 'tires', 'grill', 'floorlamp', 'rocker', 'mannequin', 'xmastree', 'dresser', 'nightstand', 'filecab', 'toolchest', 'wardrobe', 'safe', 'golfbag', 'dollhouse', 'rockinghorse', 'gumball', 'rug', 'chair', 'boxfan', 'amp', 'crt', 'flattv', 'trunk', 'footlocker']);
+// the really big stuff never goes on top of anything, even when space is tight
+const BIG_FLOOR = new Set(['radialengine', 'galleycart', 'scooter', 'gaspump', 'easel', 'sofa', 'table', 'piano', 'gclock', 'fridge', 'washer', 'arcade', 'pinball', 'jukebox', 'vending', 'armor', 'drumkit', 'weights', 'treadmill', 'exbike', 'bike', 'kayak', 'motorcycle', 'tarpcar', 'mower', 'generator', 'dresser', 'wardrobe', 'filecab', 'toolchest', 'safe', 'slot', 'barberchair', 'xmastree', 'floorlamp', 'mannequin', 'rocker', 'golfbag', 'punchbag']);
 const STACKABLE = new Set(['cardboard', 'banker', 'tote', 'crate', 'footlocker', 'trunk', 'cooler', 'dresser', 'nightstand', 'table', 'suitcase', 'crt', 'amp', 'filecab', 'washer']);
 
 // Build the 3D unit: shell + every prop laid out. Returns { group, props, shell }
@@ -448,12 +480,13 @@ export function buildUnit(unit, style, color) {
   const built = unit.props.map((p, idx) => {
     const key = p.kind === 'loose' ? p.item.model : p.type;
     const mesh = buildModel(key, { ...(p.mp || {}), seed: (p.mp?.seed ?? idx) });
-    const bb = new THREE.Box3().setFromObject(mesh);
+    // precise: rotated parts (totes are 4-sided cylinders) would double their footprint otherwise
+    const bb = new THREE.Box3().setFromObject(mesh, true);
     const size = bb.getSize(new THREE.Vector3());
     const center = bb.getCenter(new THREE.Vector3());
     mesh.children[0].position.x -= center.x;
     mesh.children[0].position.z -= center.z;
-    return { p, key, mesh, fw: size.x + 0.02, fd: size.z + 0.02, fh: Math.max(0.05, bb.max.y), idx };
+    return { p, key, mesh, fw: size.x + 0.04, fd: size.z + 0.04, fh: Math.max(0.05, bb.max.y), idx, scale: 1 };
   });
   // order: wall items, big floor items, then the rest (stackers last)
   const order = built.slice().sort((a, b) => {
@@ -463,15 +496,18 @@ export function buildUnit(unit, style, color) {
     return b.fw * b.fd - a.fw * a.fd;
   });
 
-  const placed = [];
-  for (const b of order) {
+  // try to place one prop. relax=0: normal rules. relax=1: may use the strip by
+  // the door and stack floor things on flat tops. Returns true if it found room.
+  const tryPlace = (b, relax) => {
     const isWall = WALL_ITEMS.has(b.key);
-    const floorOnly = isWall || FLOOR_ONLY.has(b.key);
+    const floorOnly = relax ? isWall || BIG_FLOOR.has(b.key) : isWall || FLOOR_ONLY.has(b.key);
     const stackable = STACKABLE.has(b.key);
+    const keep = relax ? 0.06 : frontKeep;
     let best = null;
-    for (let t = 0; t < 46; t++) {
+    const tries = relax ? 140 : 46;
+    for (let t = 0; t < tries; t++) {
       let rot = 0;
-      let fw = b.fw, fd = b.fd;
+      let fw = b.fw * b.scale, fd = b.fd * b.scale;
       let x, z;
       if (isWall) {
         const wall = rng.weighted([{ k: 'back', w: 3 }, { k: 'left', w: d > 2 ? 1.5 : 0.3 }, { k: 'right', w: d > 2 ? 1.5 : 0.3 }]).k;
@@ -482,61 +518,83 @@ export function buildUnit(unit, style, color) {
           rot = wall === 'left' ? Math.PI / 2 : -Math.PI / 2;
           [fw, fd] = [fd, fw];
           x = wall === 'left' ? -w / 2 + fw / 2 + 0.03 : w / 2 - fw / 2 - 0.03;
-          z = rng.range(-d + fd / 2 + 0.05, -frontKeep - fd / 2);
+          z = rng.range(-d + fd / 2 + 0.05, -keep - fd / 2);
         }
       } else {
-        if (!['tarpcar', 'kayak', 'motorcycle'].includes(b.key) && rng.chance(0.3)) {
+        if (!['tarpcar', 'kayak', 'motorcycle'].includes(b.key) && rng.chance(relax ? 0.5 : 0.3)) {
           rot = rng.chance(0.5) ? Math.PI / 2 : -Math.PI / 2;
           [fw, fd] = [fd, fw];
         }
         if (['tarpcar', 'kayak'].includes(b.key) && fw > w - 0.1) continue;
         const xr = w / 2 - fw / 2 - 0.04;
         if (xr < 0) {
-          if (rot === 0 && b.fd < w - 0.08) {
+          if (rot === 0 && b.fd * b.scale < w - 0.08) {
             rot = Math.PI / 2;
             [fw, fd] = [fd, fw];
           } else continue;
         }
         x = rng.range(-(w / 2 - fw / 2 - 0.04), w / 2 - fw / 2 - 0.04);
         const zBack = -d + fd / 2 + 0.04;
-        let zFront = -frontKeep - fd / 2;
+        let zFront = -keep - fd / 2;
         if (zFront < zBack) zFront = zBack;
-        z = lerp(zBack, zFront, rng.next() ** 1.5);
+        z = lerp(zBack, zFront, relax ? rng.next() : rng.next() ** 1.5);
       }
       if (Math.abs(x) + fw / 2 > w / 2 + 0.001 || z - fd / 2 < -d - 0.001) continue;
       const c = cellsOf(x, z, fw, fd);
       const s = scan(c);
-      let base = s.mx;
+      const base = s.mx;
+      const fh = b.fh * b.scale;
       if (base > 0.01) {
         if (floorOnly) continue;
-        if (!s.st || s.mx - s.mn > 0.08 || base > 1.5 || base + b.fh > h - 0.12) continue;
+        if (!s.st || s.mx - s.mn > 0.08 || base > (relax ? 1.7 : 1.5) || base + fh > h - 0.12) continue;
       }
-      const score = base * 3 + (z - (-d)) * 0.35 + rng.next() * 0.5 + (isWall ? 0 : 0);
+      const score = base * 3 + (z - (-d)) * 0.35 + rng.next() * 0.5;
       if (!best || score < best.score) best = { x, z, base, rot, fw, fd, c, score };
     }
-    if (!best) {
-      b.skip = true;
-      continue;
-    }
-    commit(best.c, best.base + b.fh, stackable);
+    if (!best) return false;
+    commit(best.c, best.base + b.fh * b.scale, stackable);
     b.x = best.x;
     b.z = best.z;
     b.y = best.base;
-    b.rot = best.rot + (isWall ? 0 : rng.range(-0.07, 0.07));
+    b.rot = best.rot + (isWall ? 0 : rng.range(-0.05, 0.05));
     b.fw = best.fw;
     b.fd = best.fd;
+    return true;
+  };
+
+  const placed = [];
+  const left = [];
+  for (const b of order) {
+    if (tryPlace(b, 0)) placed.push(b);
+    else left.push(b);
+  }
+  // what didn't fit: use the strip by the door, stack it, or shrink it a touch.
+  // Never just drop it somewhere — that's how boxes ended up inside each other.
+  let fallbacks = 0;
+  for (const b of left) {
+    let ok = false;
+    for (const sc of [1, 0.88, 0.76, 0.64]) {
+      b.scale = sc;
+      if (tryPlace(b, 1)) { ok = true; break; }
+    }
+    if (!ok) {
+      // truly no room: leave it out of the picture but keep it in the unit,
+      // tucked into the nearest container so the dig still finds it
+      b.hidden = true;
+      fallbacks++;
+      continue;
+    }
+    if (b.scale < 1) {
+      b.mesh.scale.setScalar(b.scale);
+      b.fh *= b.scale;
+    }
     placed.push(b);
   }
-
-  // anything we couldn't fit gets squeezed near the front (rare)
-  for (const b of order) {
-    if (!b.skip) continue;
-    b.x = rng.range(-w / 2 + 0.3, w / 2 - 0.3);
-    b.z = rng.range(-frontKeep - 0.2, -0.3);
-    b.y = 0;
-    b.rot = rng.range(-0.4, 0.4);
-    b.skip = false;
-    placed.push(b);
+  // anything left over rides along inside a container that did make it
+  // (kept on this build only, so the unit's own data never changes)
+  for (const b of left.filter((x) => x.hidden)) {
+    const host = placed.find((q) => q.p.kind === 'container' && !q.p.locked) || placed[0];
+    if (host) (host.extra ||= []).push(...(b.p.kind === 'loose' ? [b.p.item] : b.p.items));
   }
 
   const props = [];
@@ -556,7 +614,7 @@ export function buildUnit(unit, style, color) {
     props.push(rec);
   }
   linkSupports(props);
-  return { group, props, shell };
+  return { group, props, shell, fallbacks };
 }
 
 function overlap(a, b) {
