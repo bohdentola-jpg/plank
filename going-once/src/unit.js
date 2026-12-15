@@ -1,7 +1,7 @@
 // Storage unit: what's inside (data), and how it looks (3D shell + layout).
 import * as THREE from 'three';
 import { RNG, clamp, lerp, niceRound } from './util.js';
-import { DEFS, SMALL, BIG, CONTAINERS, pickDef, rollItem, labelFor, genericLabel, eyeball, tierOf } from './items.js';
+import { DEFS, SMALL, BIG, CONTAINERS, pickDef, rollItem, rareOdds, labelFor, genericLabel, eyeball, tierOf } from './items.js';
 import { rollCards, sealedValue } from './cards.js';
 import { buildModel } from './models.js';
 import { mat, B, C, S, G, plane, blob, own } from './kit.js';
@@ -227,7 +227,7 @@ export function generateUnit(fac, seed, opts = {}) {
   }
 
   // the occasional sleeper: one item rerolled with much better odds
-  if (rng.chance(0.045 * luck)) {
+  if (rng.chance(0.045 * rareOdds(luck))) {
     const cs = props.filter((p) => p.kind === 'container' && p.items.length);
     if (cs.length) {
       const p = rng.pick(cs);
@@ -301,7 +301,7 @@ export function streetEstimate(u, fac, bidder, rng) {
   for (const p of u.props) {
     if (p.kind === 'loose') {
       const def = DEFS[p.item.def];
-      let v = eyeball(def);
+      let v = eyeball(def, fac.wealth);
       if (p.item.variant) v = lerp(v, p.item.value, skill * 0.35);
       if (def.tags.some((t) => likes.has(t))) v *= 1.25;
       est += v * rng.range(0.7, 1.3);

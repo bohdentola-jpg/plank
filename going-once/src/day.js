@@ -260,7 +260,7 @@ async function preview(day, lot) {
     let html, note, cls = '';
     if (p.kind === 'loose') {
       const def = DEFS[p.item.def];
-      const guess = eyeball(def) * Math.exp(eyeRng.range(-0.6, 0.55));
+      const guess = eyeball(def, day.fac.wealth) * Math.exp(eyeRng.range(-0.6, 0.55));
       const est = eye >= 1 ? ` <small>~${moneyShort(guess)}?</small>` : '';
       // spot a real variant about half the time; now and then get fooled
       const special = eye >= 2 && (p.item.variant ? eyeRng.chance(0.45) : def.v2 && eyeRng.chance(0.1));
@@ -754,7 +754,10 @@ async function dig(day, lot, price) {
       addFoundValue(card.value);
     } else {
       const tier = tierOf(it.value);
-      if (tier >= 3 || (tier >= 2 && !fast)) {
+      // what deserves a close look depends on what you paid: a $60 lamp is a find in a
+      // $300 unit, not in a $30,000 one. Jackpots always get the full treatment.
+      const bar = Math.max(50, price * 0.06);
+      if (tier >= 4 || (it.value >= bar && (tier >= 3 || !fast))) {
         await revealItem(it);
       } else {
         floatText(anchorPos, `+${money(it.value)}<small>${esc(it.name)}</small>`);

@@ -38,7 +38,7 @@ const RAW = [
   ['paperbacks', 'Paperback novels', 'books household', [2, 10], 's', 'books', 10, { notes: ['Lots of dog-eared mysteries.'] }],
   ['textbooks', 'Old textbooks', 'books office junk', [1, 6], 's', 'books', 6, { notes: ['Calculus, 4th edition. Never opened.'] }],
   ['phonebooks', 'Stack of phone books', 'junk books', [0.5, 2], 's', 'books', 4],
-  ['vhs', 'Box of VHS tapes', 'retro household', [2, 14], 's', 'vhs', 9, { notes: ['Mostly taped-over game shows.'], mp: (r) => ({ seed: r.int(1, 999) }) }],
+  ['vhs', 'Box of VHS tapes', 'retro household film', [2, 14], 's', 'vhs', 9, { notes: ['Mostly taped-over game shows.'], mp: (r) => ({ seed: r.int(1, 999) }) }],
   ['pots', 'Pots and pans', 'kitchen', [5, 25], 's', 'pot', 9],
   ['mugs', 'Coffee mugs', 'kitchen junk', [1, 6], 's', 'mug', 8, { notes: ['"World\'s Okayest Dad."'] }],
   ['ornaments', 'Christmas ornaments', 'holiday', [5, 30], 's', 'ornaments', 7],
@@ -51,7 +51,7 @@ const RAW = [
   ['puzzle', 'Jigsaw puzzles', 'household junk', [1, 8], 's', 'boardgame', 5, { mp: (r) => ({ seed: r.int(1, 999), title: 'PUZZLE 1000' }) }],
   ['teddy', 'Stuffed animals', 'kids toys junk', [1, 8], 's', 'teddy', 8, { v2: [{ p: 0.02, name: 'Mohair teddy bear, 1920s', v: [300, 1500], note: 'Glass eyes, stitched nose. Collectors fight over these.' }] }],
   ['cassettes', 'Cassette tapes', 'music retro', [1, 6], 's', 'cassette', 8, { v2: [{ p: 0.006, name: 'Unreleased demo tape', v: [300, 1200], note: 'Hand-labeled. A local band that got famous later.' }] }],
-  ['dvds', 'DVD box sets', 'tech household', [2, 12], 's', 'dvd', 6, { mp: (r) => ({ seed: r.int(1, 999) }) }],
+  ['dvds', 'DVD box sets', 'tech household film', [2, 12], 's', 'dvd', 6, { mp: (r) => ({ seed: r.int(1, 999) }) }],
   ['letters', 'Bundle of old letters', 'household antique', [1, 10], 's', 'letters', 5, { v2: [{ p: 0.03, name: '1860s letters, wax seals intact', v: [400, 2500], note: 'Historians will want these.' }], notes: ['"My dearest Ruth…" You put them down.'] }],
   ['photoalbum', 'Photo albums', 'household', [1, 5], 's', 'photoalbum', 6, { notes: ['Somebody\'s whole life in here. You feel weird.'] }],
   ['speakers', 'Bookshelf speakers', 'music tech', [20, 120], 'm', 'speaker', 4],
@@ -70,7 +70,7 @@ const RAW = [
   ['radio', 'Tabletop radio', 'retro antique music', [20, 90], 's', 'radio', 4, { v2: [{ p: 0.08, name: 'Art deco radio, 1938', v: [300, 900], note: 'Bakelite, still hums when you plug it in.' }] }],
   ['typewriter', 'Typewriter', 'retro office antique', [30, 150], 'm', 'typewriter', 4, { v2: [{ p: 0.1, name: 'Portable typewriter, 1930s', v: [300, 700], note: 'Writers pay real money for these.' }] }],
   ['sewing', 'Sewing machine', 'household antique', [20, 120], 'm', 'sewing', 4, { v2: [{ p: 0.08, name: 'Gilded treadle sewing machine', v: [250, 600], note: 'The gold decals are perfect.' }] }],
-  ['globe', 'Desk globe', 'office antique', [15, 80], 's', 'globe', 4, { notes: ['Several of these countries no longer exist.'] }],
+  ['globe', 'Desk globe', 'office antique science', [15, 80], 's', 'globe', 4, { notes: ['Several of these countries no longer exist.'] }],
   ['perfume', 'Perfume bottles', 'fashion', [5, 40], 's', 'perfume', 4, { v2: [{ p: 0.05, name: 'Unopened vintage perfume', v: [150, 600] }] }],
   ['handbag', 'Handbag', 'fashion', [10, 60], 's', 'handbag', 5, { v2: [{ p: 0.06, name: 'Designer handbag, authentic', v: [900, 4500], note: 'Serial tag checks out. Somebody splurged.' }] }],
   ['jewelrybox', 'Jewelry box', 'fashion household luxury', [10, 60], 's', 'jewelrybox', 4, { v2: [{ p: 0.07, name: 'Jewelry box with a gold brooch', v: [400, 1600] }] }],
@@ -153,64 +153,74 @@ const RAW = [
   ['hammer', 'Hammer', 'tools', [3, 15], 's', 'hammer', 6],
 
   // ---- outdoors
-  ['fishingrod', 'Fishing rod', 'outdoor', [10, 80], 'm', 'fishingrod', 4],
-  ['tacklebox', 'Tackle box', 'outdoor', [10, 60], 's', 'tacklebox', 4, { v2: [{ p: 0.08, name: 'Tackle box of antique lures', v: [300, 1500], note: 'Hand-painted wooden lures. Collectors bite.' }] }],
-  ['lantern', 'Camping lantern', 'outdoor antique', [5, 30], 's', 'lantern', 4],
+  ['fishingrod', 'Fishing rod', 'outdoor nautical', [10, 80], 'm', 'fishingrod', 4],
+  ['tacklebox', 'Tackle box', 'outdoor nautical', [10, 60], 's', 'tacklebox', 4, { v2: [{ p: 0.08, name: 'Tackle box of antique lures', v: [300, 1500], note: 'Hand-painted wooden lures. Collectors bite.' }] }],
+  ['lantern', 'Camping lantern', 'outdoor antique nautical', [5, 30], 's', 'lantern', 4],
   ['tent', 'Tent', 'outdoor', [15, 80], 's', 'tent', 4],
-  ['poster', 'Rolled poster', 'retro music art', [5, 40], 's', 'poster', 4, { mp: (r) => ({ seed: r.int(1, 999) }), v2: [{ p: 0.05, name: 'Original concert poster', v: [400, 2500] }] }],
+  ['poster', 'Rolled poster', 'retro music art film', [5, 40], 's', 'poster', 4, { mp: (r) => ({ seed: r.int(1, 999) }), v2: [{ p: 0.05, name: 'Original concert poster', v: [400, 2500] }] }],
   ['smallpainting', 'Small painting', 'art household', [5, 60], 's', 'smallpainting', 4, { mp: (r) => ({ seed: r.int(1, 9999), art: r.pick(['landscape', 'abstract', 'portrait']) }), v2: [{ p: 0.06, name: 'Signed regional painting', v: [600, 4000], mp: { fancy: true, art: 'landscape' } }, { p: 0.004, name: 'Lost study by a famous painter', v: [30000, 120000], mp: { fancy: true, art: 'masterpiece' }, note: 'There\'s a catalogue number on the back. Call someone.' }] }],
+
+  // ---- the everyday side of the themed units: most of a boat unit is rope, not sextants
+  ['rope', 'Coil of boat rope', 'nautical junk', [2, 12], 's', 'rope', 5, { notes: ['Smells like the harbor. It always will.'] }],
+  ['lifejackets', 'Life jackets', 'nautical outdoor junk', [3, 15], 's', 'clothes', 4, { mp: { c: '#e8641c', n: 3 } }],
+  ['flightmanuals', 'Flight manuals', 'aviation books junk', [1, 10], 's', 'books', 5, { notes: ['Checklists, all of them dog-eared.'] }],
+  ['headset', 'Pilot headset', 'aviation tech', [15, 80], 's', 'headphones', 3],
+  ['sciencebooks', 'Science textbooks', 'science books junk', [1, 8], 's', 'books', 5, { notes: ['Somebody highlighted every single line.'] }],
+  ['moviemags', 'Movie magazines', 'film books junk', [1, 6], 's', 'comic', 4, { mp: (r) => ({ seed: r.int(1, 999) }), notes: ['Every star on the covers is a grandparent now.'] }],
+  ['emptywine', 'Empty wine bottle', 'wine junk', [0.5, 3], 's', 'winebottle', 5, { notes: ['Empty. Somebody had a good decade.'] }],
+  ['prints', 'Framed art prints', 'art household', [5, 35], 's', 'smallpainting', 4, { mp: (r) => ({ seed: r.int(1, 999), art: r.pick(['abstract', 'landscape']) }), notes: ['Prints. The frame is worth more than the art.'] }],
 
   // ---- rarer finds (mostly show up at the fancier places)
   // aviation
-  ['flightjacket', 'Leather flight jacket', 'aviation fashion', [80, 400], 's', 'flightjacket', 1.2, { v2: [{ p: 0.06, name: 'WWII flight jacket, squadron patch', v: [2500, 9000], note: 'Hand-painted bomber art on the back. Museums call about these.' }] }],
-  ['flightwatch', 'Pilot\'s chronograph', 'aviation luxury', [400, 1500], 's', 'watch', 0.6, { mp: { face: '#111214', leather: true }, v2: [{ p: 0.06, name: 'Military-issue pilot watch, 1944', v: [6000, 22000], note: 'Case-back engraving matches the service records.' }] }],
-  ['altimeter', 'Cockpit gauge', 'aviation collector', [80, 500], 's', 'gauge', 1, { v2: [{ p: 0.05, name: 'Gauge from a record-setting racer', v: [2000, 7000], mp: { brass: true } }] }],
-  ['goggles', 'Flying goggles', 'aviation antique', [60, 300], 's', 'goggles', 1, { v2: [{ p: 0.04, name: 'Goggles worn on a transatlantic flight', v: [800, 3500], note: 'There\'s a newspaper clipping folded in the case.' }] }],
-  ['modelplane', 'Model airplane', 'aviation toys collector', [20, 150], 's', 'modelplane', 1.6, { v2: [{ p: 0.06, name: 'Airline desk model, factory issue', v: [600, 2500], mp: { c: '#d0d4d8' } }] }],
+  ['flightjacket', 'Leather flight jacket', 'aviation fashion', [40, 250], 's', 'flightjacket', 0.8, { v2: [{ p: 0.04, name: 'WWII flight jacket, squadron patch', v: [2500, 9000], note: 'Hand-painted bomber art on the back. Museums call about these.' }] }],
+  ['flightwatch', 'Pilot\'s chronograph', 'aviation luxury', [150, 700], 's', 'watch', 0.4, { mp: { face: '#111214', leather: true }, v2: [{ p: 0.04, name: 'Military-issue pilot watch, 1944', v: [6000, 22000], note: 'Case-back engraving matches the service records.' }] }],
+  ['altimeter', 'Cockpit gauge', 'aviation collector', [30, 200], 's', 'gauge', 0.8, { v2: [{ p: 0.04, name: 'Gauge from a record-setting racer', v: [2000, 7000], mp: { brass: true } }] }],
+  ['goggles', 'Flying goggles', 'aviation antique', [20, 120], 's', 'goggles', 0.8, { v2: [{ p: 0.04, name: 'Goggles worn on a transatlantic flight', v: [800, 3500], note: 'There\'s a newspaper clipping folded in the case.' }] }],
+  ['modelplane', 'Model airplane', 'aviation toys', [20, 150], 's', 'modelplane', 1.2, { v2: [{ p: 0.04, name: 'Airline desk model, factory issue', v: [600, 2500], mp: { c: '#d0d4d8' } }] }],
   // nautical
-  ['compass', 'Brass compass', 'nautical antique', [60, 400], 's', 'compass', 1.2, { v2: [{ p: 0.06, name: 'Binnacle compass, 1890s', v: [1500, 5000] }] }],
-  ['sextant', 'Sextant', 'nautical science antique', [300, 1500], 's', 'sextant', 0.6, { v2: [{ p: 0.06, name: 'Navigator\'s sextant with papers', v: [4000, 12000], note: 'Used to cross the Pacific. The logbook is in the case.' }] }],
-  ['shipbottle', 'Ship in a bottle', 'nautical household antique', [20, 150], 's', 'shipbottle', 1.4, { v2: [{ p: 0.05, name: 'Sailor-made ship in a bottle, 1880s', v: [500, 2000] }] }],
-  ['divinghelmet', 'Brass diving helmet', 'nautical antique collector', [1500, 6000], 'm', 'divinghelmet', 0.35, { notes: ['Heavy as a bowling ball. Two bowling balls.'], v2: [{ p: 0.1, name: 'Navy diving helmet, matching numbers', v: [12000, 30000] }] }],
-  ['telescope', 'Brass telescope', 'nautical science antique', [150, 800], 's', 'telescope', 0.9, { v2: [{ p: 0.06, name: 'Captain\'s telescope, engraved', v: [2500, 8000] }] }],
+  ['compass', 'Brass compass', 'nautical antique', [25, 150], 's', 'compass', 1.0, { v2: [{ p: 0.04, name: 'Binnacle compass, 1890s', v: [1500, 5000] }] }],
+  ['sextant', 'Sextant', 'nautical science antique', [150, 800], 's', 'sextant', 0.35, { v2: [{ p: 0.04, name: 'Navigator\'s sextant with papers', v: [4000, 12000], note: 'Used to cross the Pacific. The logbook is in the case.' }] }],
+  ['shipbottle', 'Ship in a bottle', 'nautical antique', [15, 90], 's', 'shipbottle', 1.0, { v2: [{ p: 0.04, name: 'Sailor-made ship in a bottle, 1880s', v: [500, 2000] }] }],
+  ['divinghelmet', 'Brass diving helmet', 'nautical antique', [800, 3000], 'm', 'divinghelmet', 0.15, { notes: ['Heavy as a bowling ball. Two bowling balls.'], v2: [{ p: 0.06, name: 'Navy diving helmet, matching numbers', v: [12000, 30000] }] }],
+  ['telescope', 'Brass telescope', 'nautical science antique', [60, 350], 's', 'telescope', 0.6, { v2: [{ p: 0.04, name: 'Captain\'s telescope, engraved', v: [2500, 8000] }] }],
   // science
-  ['microscope', 'Brass microscope', 'science antique', [150, 900], 's', 'microscope', 0.8, { v2: [{ p: 0.06, name: 'Victorian microscope with slides', v: [3000, 9000] }] }],
-  ['orrery', 'Orrery', 'science antique luxury', [800, 4000], 'm', 'orrery', 0.3, { notes: ['A little clockwork solar system. It still turns.'], v2: [{ p: 0.08, name: 'Clockwork orrery, 1800s', v: [15000, 45000] }] }],
-  ['trilobite', 'Trilobite fossil', 'science collector', [80, 600], 's', 'trilobite', 1, { v2: [{ p: 0.06, name: 'Museum-grade trilobite plate', v: [2000, 8000] }] }],
-  ['geode', 'Amethyst geode', 'science household', [40, 400], 's', 'geode', 1.4, { v2: [{ p: 0.05, name: 'Gem-grade amethyst geode', v: [1500, 5000], mp: { c: '#9a3ad8' } }] }],
-  ['patch', 'Space mission patch', 'science collector', [30, 200], 's', 'patch', 1, { v2: [{ p: 0.03, name: 'Patch flown on a lunar mission', v: [8000, 30000], note: 'Comes with a signed letter. It went to the moon and back.' }] }],
+  ['microscope', 'Brass microscope', 'science antique', [40, 250], 's', 'microscope', 0.7, { v2: [{ p: 0.04, name: 'Victorian microscope with slides', v: [3000, 9000] }] }],
+  ['orrery', 'Orrery', 'science antique luxury', [400, 2000], 'm', 'orrery', 0.15, { notes: ['A little clockwork solar system. It still turns.'], v2: [{ p: 0.05, name: 'Clockwork orrery, 1800s', v: [15000, 45000] }] }],
+  ['trilobite', 'Trilobite fossil', 'science collector', [30, 200], 's', 'trilobite', 0.8, { v2: [{ p: 0.04, name: 'Museum-grade trilobite plate', v: [2000, 8000] }] }],
+  ['geode', 'Amethyst geode', 'science kids', [10, 80], 's', 'geode', 1.4, { v2: [{ p: 0.03, name: 'Gem-grade amethyst geode', v: [600, 2500], mp: { c: '#9a3ad8' } }] }],
+  ['patch', 'Space mission patch', 'science collector', [10, 60], 's', 'patch', 1.0, { v2: [{ p: 0.02, name: 'Patch flown on a lunar mission', v: [8000, 30000], note: 'Comes with a signed letter. It went to the moon and back.' }] }],
   // film
-  ['filmreel', 'Film reels in cans', 'film retro', [10, 80], 's', 'filmcans', 1.6, { v2: [{ p: 0.02, name: 'Lost silent film reels', v: [5000, 40000], note: 'Nobody has seen this movie since 1927. Until now.' }] }],
-  ['clapper', 'Clapperboard', 'film collector', [30, 200], 's', 'clapper', 1, { v2: [{ p: 0.05, name: 'Clapperboard from a famous production', v: [3000, 10000] }] }],
-  ['filmcamera', 'Movie camera', 'film tech antique', [200, 1200], 'm', 'filmcamera', 0.6, { v2: [{ p: 0.05, name: 'Studio cine camera, 1930s', v: [6000, 20000] }] }],
-  ['statuette', 'Gold award statuette', 'film luxury', [100, 800], 's', 'statuette', 0.6, { notes: ['Best Supporting Something.'], v2: [{ p: 0.03, name: 'Real film-academy statuette', v: [50000, 200000], note: 'The engraving is real. Someone is going to want this back.' }] }],
-  ['prophelmet', 'Movie prop helmet', 'film collector toys', [100, 600], 's', 'prophelmet', 0.7, { v2: [{ p: 0.04, name: 'Screen-used hero helmet', v: [15000, 60000], note: 'Scuffs match the stills. Fans will lose their minds.' }] }],
+  ['filmreel', 'Film reels in cans', 'film retro', [10, 80], 's', 'filmcans', 1.6, { v2: [{ p: 0.015, name: 'Lost silent film reels', v: [5000, 40000], note: 'Nobody has seen this movie since 1927. Until now.' }] }],
+  ['clapper', 'Clapperboard', 'film collector', [15, 90], 's', 'clapper', 1.0, { v2: [{ p: 0.03, name: 'Clapperboard from a famous production', v: [3000, 10000] }] }],
+  ['filmcamera', 'Movie camera', 'film antique', [80, 500], 'm', 'filmcamera', 0.5, { v2: [{ p: 0.04, name: 'Studio cine camera, 1930s', v: [6000, 20000] }] }],
+  ['statuette', 'Gold award statuette', 'film luxury', [40, 300], 's', 'statuette', 0.4, { notes: ['Best Supporting Something.'], v2: [{ p: 0.015, name: 'Real film-academy statuette', v: [50000, 200000], note: 'The engraving is real. Someone is going to want this back.' }] }],
+  ['prophelmet', 'Movie prop helmet', 'film collector', [60, 300], 's', 'prophelmet', 0.5, { v2: [{ p: 0.03, name: 'Screen-used hero helmet', v: [15000, 60000], note: 'Scuffs match the stills. Fans will lose their minds.' }] }],
   // wine
-  ['wine', 'Bottle of wine', 'wine kitchen', [10, 80], 's', 'winebottle', 2, { v2: [{ p: 0.04, name: 'First-growth Bordeaux, 1961', v: [3000, 15000], note: 'The cork is perfect. Do NOT drink this.' }] }],
-  ['winecase', 'Case of wine', 'wine luxury', [200, 1500], 'm', 'winecase', 0.6, { v2: [{ p: 0.06, name: 'Case of cult cabernet', v: [8000, 30000] }] }],
-  ['whiskey', 'Old whiskey bottle', 'wine collector', [30, 300], 's', 'whiskey', 1.2, { v2: [{ p: 0.04, name: 'Prohibition-era bourbon, sealed', v: [4000, 18000], note: 'Tax stamp from 1917. It survived Prohibition in a crawlspace.' }] }],
+  ['wine', 'Bottle of wine', 'wine', [8, 60], 's', 'winebottle', 2.0, { v2: [{ p: 0.03, name: 'First-growth Bordeaux, 1961', v: [3000, 15000], note: 'The cork is perfect. Do NOT drink this.' }] }],
+  ['winecase', 'Case of wine', 'wine luxury', [150, 900], 'm', 'winecase', 0.35, { v2: [{ p: 0.04, name: 'Case of cult cabernet', v: [8000, 30000] }] }],
+  ['whiskey', 'Old whiskey bottle', 'wine collector', [20, 150], 's', 'whiskey', 1.0, { v2: [{ p: 0.03, name: 'Prohibition-era bourbon, sealed', v: [4000, 18000], note: 'Tax stamp from 1917. It survived Prohibition in a crawlspace.' }] }],
   // art + fancy
-  ['bronze', 'Bronze sculpture', 'art luxury', [300, 2000], 'm', 'bronze', 0.5, { v2: [{ p: 0.06, name: 'Signed bronze by a listed sculptor', v: [15000, 80000], note: 'Foundry stamp on the base. Numbered 3 of 8.' }] }],
-  ['icon', 'Gilded icon', 'art antique', [300, 1500], 's', 'icon', 0.6, { v2: [{ p: 0.06, name: 'Icon with real gold leaf, 1700s', v: [6000, 25000] }] }],
-  ['glasslamp', 'Leaded glass lamp', 'household antique art', [150, 900], 'm', 'glasslamp', 0.8, { v2: [{ p: 0.04, name: 'Signed leaded-glass lamp', v: [8000, 40000], note: 'The signature\'s on the bronze base. Every piece of glass is original.' }] }],
-  ['tiara', 'Tiara', 'luxury fashion antique', [800, 6000], 's', 'tiara', 0.25, { v2: [{ p: 0.06, name: 'Diamond tiara, 1910', v: [40000, 180000], note: 'Platinum, old-cut diamonds. Royals wore things like this.' }] }],
-  ['diamonds', 'Diamond necklace', 'luxury fashion', [2000, 12000], 's', 'necklace', 0.25, { mp: { gem: '#eef8ff', silver: true }, v2: [{ p: 0.05, name: 'Necklace from a royal estate', v: [60000, 250000] }] }],
-  ['cufflinks', 'Gold cufflinks', 'luxury fashion', [100, 800], 's', 'cufflinks', 1, { v2: [{ p: 0.06, name: 'Sapphire cufflinks, signed', v: [1500, 5000] }] }],
-  ['luxwatch', 'Platinum watch', 'luxury', [3000, 15000], 's', 'watch', 0.25, { mp: { face: '#1d3557' }, v2: [{ p: 0.05, name: 'Perpetual calendar watch, one of twelve', v: [60000, 300000], note: 'Twelve made. This is number seven.' }] }],
-  ['silverbar', 'Silver bars', 'luxury', [600, 1600], 's', 'silverbar', 0.45],
-  ['goldcoins', 'Roll of gold coins', 'luxury collector', [5000, 15000], 's', 'coinroll', 0.2, { v2: [{ p: 0.08, name: 'Shipwreck gold coins', v: [30000, 120000], note: 'Salt-crusted. Pulled off the ocean floor in the 70s.' }] }],
-  ['pen', 'Fountain pen', 'luxury office', [40, 400], 's', 'pen', 1, { v2: [{ p: 0.05, name: 'Limited-edition gold fountain pen', v: [2000, 8000] }] }],
-  ['snuffbox', 'Enamel snuff box', 'antique luxury', [200, 1500], 's', 'snuffbox', 0.5, { v2: [{ p: 0.05, name: 'Jeweled gold snuff box', v: [15000, 60000] }] }],
-  ['humidor', 'Humidor of cigars', 'luxury', [100, 900], 's', 'humidor', 0.8, { v2: [{ p: 0.06, name: 'Pre-embargo cigars, sealed box', v: [4000, 15000] }] }],
+  ['bronze', 'Bronze sculpture', 'art luxury', [150, 900], 'm', 'bronze', 0.35, { v2: [{ p: 0.04, name: 'Signed bronze by a listed sculptor', v: [15000, 80000], note: 'Foundry stamp on the base. Numbered 3 of 8.' }] }],
+  ['icon', 'Gilded icon', 'art antique', [100, 600], 's', 'icon', 0.4, { v2: [{ p: 0.04, name: 'Icon with real gold leaf, 1700s', v: [6000, 25000] }] }],
+  ['glasslamp', 'Leaded glass lamp', 'antique art', [80, 400], 'm', 'glasslamp', 0.5, { v2: [{ p: 0.03, name: 'Signed leaded-glass lamp', v: [8000, 40000], note: 'The signature\'s on the bronze base. Every piece of glass is original.' }] }],
+  ['tiara', 'Tiara', 'luxury fashion antique', [400, 2500], 's', 'tiara', 0.15, { v2: [{ p: 0.04, name: 'Diamond tiara, 1910', v: [40000, 180000], note: 'Platinum, old-cut diamonds. Royals wore things like this.' }] }],
+  ['diamonds', 'Diamond necklace', 'luxury fashion', [1000, 5000], 's', 'necklace', 0.12, { mp: { gem: '#eef8ff', silver: true }, v2: [{ p: 0.03, name: 'Necklace from a royal estate', v: [60000, 250000] }] }],
+  ['cufflinks', 'Gold cufflinks', 'luxury fashion', [40, 300], 's', 'cufflinks', 0.8, { v2: [{ p: 0.04, name: 'Sapphire cufflinks, signed', v: [1500, 5000] }] }],
+  ['luxwatch', 'Platinum watch', 'luxury', [1500, 6000], 's', 'watch', 0.12, { mp: { face: '#1d3557' }, v2: [{ p: 0.03, name: 'Perpetual calendar watch, one of twelve', v: [60000, 300000], note: 'Twelve made. This is number seven.' }] }],
+  ['silverbar', 'Silver bars', 'luxury', [300, 900], 's', 'silverbar', 0.3],
+  ['goldcoins', 'Roll of gold coins', 'luxury collector', [2000, 6000], 's', 'coinroll', 0.1, { v2: [{ p: 0.05, name: 'Shipwreck gold coins', v: [30000, 120000], note: 'Salt-crusted. Pulled off the ocean floor in the 70s.' }] }],
+  ['pen', 'Fountain pen', 'luxury', [20, 200], 's', 'pen', 0.8, { v2: [{ p: 0.03, name: 'Limited-edition gold fountain pen', v: [2000, 8000] }] }],
+  ['snuffbox', 'Enamel snuff box', 'antique luxury', [100, 600], 's', 'snuffbox', 0.4, { v2: [{ p: 0.04, name: 'Jeweled gold snuff box', v: [15000, 60000] }] }],
+  ['humidor', 'Humidor of cigars', 'luxury', [60, 400], 's', 'humidor', 0.6, { v2: [{ p: 0.04, name: 'Pre-embargo cigars, sealed box', v: [4000, 15000] }] }],
   // sports + collectibles
-  ['autographs', 'Autograph book', 'collector sports music', [20, 200], 's', 'book', 1.2, { mp: { c: '#2a4a3a', gilt: true }, v2: [{ p: 0.03, name: 'Autograph book: the whole 1927 lineup', v: [15000, 60000], note: 'Every signature on one page. Signed in the dugout.' }] }],
-  ['champring', 'Championship ring', 'sports luxury', [800, 5000], 's', 'ring', 0.35, { mp: { gem: '#e0b64a' }, v2: [{ p: 0.05, name: 'Players\' championship ring', v: [20000, 90000] }] }],
-  ['ticket', 'Ticket stub', 'sports collector', [5, 60], 's', 'ticket', 2, { v2: [{ p: 0.03, name: 'Full ticket from a perfect game', v: [2000, 9000], note: 'Never torn. Somebody stayed home that day.' }] }],
-  ['gradedgame', 'Graded video game', 'retro collector', [300, 3000], 's', 'gradedgame', 0.5, { v2: [{ p: 0.06, name: 'Sealed first-print game, graded 9.8', v: [20000, 100000], mp: { grade: '9.8' } }] }],
-  ['firstedition', 'First edition book', 'books collector antique', [50, 600], 's', 'book', 1.1, { mp: { c: '#5a2a1a', gilt: true, d: 0.05 }, v2: [{ p: 0.04, name: 'Signed first edition', v: [8000, 40000], note: 'Signed to the author\'s editor. In the dust jacket.' }] }],
+  ['autographs', 'Autograph book', 'collector sports', [10, 120], 's', 'book', 1.0, { mp: { c: '#2a4a3a', gilt: true }, v2: [{ p: 0.02, name: 'Autograph book: the whole 1927 lineup', v: [15000, 60000], note: 'Every signature on one page. Signed in the dugout.' }] }],
+  ['champring', 'Championship ring', 'sports luxury', [400, 2000], 's', 'ring', 0.15, { mp: { gem: '#e0b64a' }, v2: [{ p: 0.03, name: 'Players\' championship ring', v: [20000, 90000] }] }],
+  ['ticket', 'Ticket stub', 'sports collector', [5, 60], 's', 'ticket', 1.5, { v2: [{ p: 0.02, name: 'Full ticket from a perfect game', v: [2000, 9000], note: 'Never torn. Somebody stayed home that day.' }] }],
+  ['gradedgame', 'Graded video game', 'retro collector', [150, 1200], 's', 'gradedgame', 0.3, { v2: [{ p: 0.04, name: 'Sealed first-print game, graded 9.8', v: [20000, 100000], mp: { grade: '9.8' } }] }],
+  ['firstedition', 'First edition book', 'books collector antique', [30, 300], 's', 'book', 0.8, { mp: { c: '#5a2a1a', gilt: true, d: 0.05 }, v2: [{ p: 0.03, name: 'Signed first edition', v: [8000, 40000], note: 'Signed to the author\'s editor. In the dust jacket.' }] }],
   // music
-  ['saxophone', 'Saxophone', 'music', [300, 1500], 'm', 'saxophone', 0.8, { v2: [{ p: 0.05, name: 'Vintage Paris-made saxophone', v: [5000, 15000], note: 'Original lacquer. Jazz players will fight over it.' }] }],
-  ['sequins', 'Sequined stage outfit', 'music fashion', [100, 600], 's', 'sequin', 0.6, { v2: [{ p: 0.04, name: 'Stage-worn jumpsuit', v: [20000, 80000], note: 'Rhinestones, cape, the works. There are photos of the show.' }] }],
+  ['saxophone', 'Saxophone', 'music', [150, 800], 'm', 'saxophone', 0.6, { v2: [{ p: 0.04, name: 'Vintage Paris-made saxophone', v: [5000, 15000], note: 'Original lacquer. Jazz players will fight over it.' }] }],
+  ['sequins', 'Sequined stage outfit', 'music fashion', [40, 250], 's', 'sequin', 0.5, { v2: [{ p: 0.02, name: 'Stage-worn jumpsuit', v: [20000, 80000], note: 'Rhinestones, cape, the works. There are photos of the show.' }] }],
   // the doorstop. Never rolled by weight: one item in ten thousand turns into it.
   ['doorstop', 'Painted doorstop', 'junk household', [0.5, 2], 's', 'doorstop', 0, { special: 'sleeper', notes: ['Heavy little lump of concrete. Somebody painted it gray.'] }],
 ];
@@ -266,16 +276,16 @@ const LOOSE = [
   ['dollhouse', 'Dollhouse', 'toys kids', [30, 200], 'l', 'dollhouse', 1.5],
   ['rockinghorse', 'Rocking horse', 'toys antique', [30, 250], 'l', 'rockinghorse', 1.5],
   ['boxfan', 'Box fan', 'household junk', [5, 15], 'm', 'boxfan', 3],
-  ['propeller', 'Wooden propeller', 'aviation antique', [600, 3000], 'l', 'propeller', 0.5, { v2: [{ p: 0.08, name: 'Propeller from a 1920s biplane', v: [8000, 25000], note: 'Laminated mahogany. The maker\'s decal is still there.' }] }],
-  ['radialengine', 'Radial airplane engine', 'aviation collector', [4000, 15000], 'l', 'radialengine', 0.25, { notes: ['Nine cylinders and a lot of opinions about oil.'], v2: [{ p: 0.1, name: 'Engine from a famous racing plane', v: [30000, 90000] }] }],
-  ['galleycart', 'Airline galley cart', 'aviation retro', [300, 1200], 'l', 'galleycart', 0.8],
-  ['shipwheel', 'Ship\'s wheel', 'nautical antique', [200, 1200], 'l', 'shipwheel', 0.7, { v2: [{ p: 0.06, name: 'Steamship wheel with brass hub', v: [3000, 12000] }] }],
-  ['movieposter', 'Framed movie poster', 'film art retro', [60, 400], 'l', 'movieposter', 1.2, { mp: (r) => ({ seed: r.int(1, 999) }), v2: [{ p: 0.05, name: 'Original one-sheet, first release', v: [4000, 20000], mp: { fancy: true } }] }],
-  ['stainedglass', 'Stained glass window', 'art antique', [300, 2000], 'l', 'stainedglass', 0.6, { mp: (r) => ({ seed: r.int(1, 999) }), v2: [{ p: 0.04, name: 'Studio-made church window panel', v: [12000, 50000] }] }],
+  ['propeller', 'Wooden propeller', 'aviation antique', [300, 1500], 'l', 'propeller', 0.4, { v2: [{ p: 0.05, name: 'Propeller from a 1920s biplane', v: [8000, 25000], note: 'Laminated mahogany. The maker\'s decal is still there.' }] }],
+  ['radialengine', 'Radial airplane engine', 'aviation', [2000, 8000], 'l', 'radialengine', 0.15, { notes: ['Nine cylinders and a lot of opinions about oil.'], v2: [{ p: 0.06, name: 'Engine from a famous racing plane', v: [30000, 90000] }] }],
+  ['galleycart', 'Airline galley cart', 'aviation retro', [80, 400], 'l', 'galleycart', 0.6],
+  ['shipwheel', 'Ship\'s wheel', 'nautical antique', [100, 600], 'l', 'shipwheel', 0.6, { v2: [{ p: 0.04, name: 'Steamship wheel with brass hub', v: [3000, 12000] }] }],
+  ['movieposter', 'Framed movie poster', 'film art retro', [30, 200], 'l', 'movieposter', 1.0, { mp: (r) => ({ seed: r.int(1, 999) }), v2: [{ p: 0.03, name: 'Original one-sheet, first release', v: [4000, 20000], mp: { fancy: true } }] }],
+  ['stainedglass', 'Stained glass window', 'art antique', [150, 900], 'l', 'stainedglass', 0.4, { mp: (r) => ({ seed: r.int(1, 999) }), v2: [{ p: 0.03, name: 'Studio-made church window panel', v: [12000, 50000] }] }],
   ['easel', 'Easel with a painting', 'art', [50, 300], 'l', 'easel', 0.8, { mp: (r) => ({ seed: r.int(1, 9999), art: r.pick(['abstract', 'landscape', 'portrait']) }), v2: [{ p: 0.03, name: 'Unfinished canvas by a famous painter', v: [20000, 120000], mp: { art: 'masterpiece' }, note: 'Never finished. Never shown. Never mind — it\'s yours.' }] }],
-  ['goldrecord', 'Framed gold record', 'music collector', [200, 1500], 'l', 'goldrecord', 0.6, { v2: [{ p: 0.06, name: 'Gold record awarded to the band', v: [8000, 25000] }] }],
-  ['scooter', 'Vintage scooter', 'vehicles retro garage', [800, 4000], 'x', 'scooter', 0.4, { v2: [{ p: 0.1, name: 'Italian scooter, 1958, restored', v: [6000, 15000] }] }],
-  ['gaspump', 'Old gas pump', 'retro garage collector', [800, 4000], 'l', 'gaspump', 0.4, { v2: [{ p: 0.1, name: 'Porcelain gas pump, 1940s', v: [6000, 18000] }] }],
+  ['goldrecord', 'Framed gold record', 'music collector', [100, 600], 'l', 'goldrecord', 0.4, { v2: [{ p: 0.04, name: 'Gold record awarded to the band', v: [8000, 25000] }] }],
+  ['scooter', 'Vintage scooter', 'vehicles retro garage', [300, 1500], 'x', 'scooter', 0.25, { v2: [{ p: 0.06, name: 'Italian scooter, 1958, restored', v: [6000, 15000] }] }],
+  ['gaspump', 'Old gas pump', 'retro garage', [300, 1500], 'l', 'gaspump', 0.25, { v2: [{ p: 0.06, name: 'Porcelain gas pump, 1940s', v: [6000, 18000] }] }],
 ];
 
 function parse(row, loose) {
@@ -377,6 +387,19 @@ export function pickDef(pool, tagWeights, rng, filter) {
 }
 
 let uidN = 0;
+
+// A place's luck helps, but rare stays rare: the odds of a rare version grow slowly with it.
+export function rareOdds(luck) {
+  return 0.85 + (luck - 1) * 0.45;
+}
+// Rich people's fine things are worth more. Their extension cords aren't.
+const FINE = new Set(['luxury', 'art', 'antique', 'collector', 'wine']);
+function wealthMul(def, wealth) {
+  if (wealth <= 1) return wealth;
+  if (def.tags.includes('junk')) return 1 + (wealth - 1) * 0.15;
+  if (def.tags.some((t) => FINE.has(t))) return wealth;
+  return 1 + (wealth - 1) * 0.45;
+}
 // One small thing in ten thousand is secretly the doorstop. (?qa&nugget raises it.)
 export const SLEEPER = { odds: 1 / 10000, value: 1000000, name: 'The Doorstop Nugget' };
 
@@ -399,7 +422,7 @@ export function rollItem(def, rng, { luck = 1, wealth = 1 } = {}) {
   let v = def.v;
   if (def.v2) {
     for (const vr of def.v2) {
-      if (rng.chance(vr.p * luck)) {
+      if (rng.chance(vr.p * rareOdds(luck))) {
         inst.name = vr.name;
         inst.variant = vr.name;
         v = vr.v;
@@ -425,7 +448,7 @@ export function rollItem(def, rng, { luck = 1, wealth = 1 } = {}) {
   const cond = rng.weighted(CONDITIONS);
   inst.cond = cond.name;
   // variants hold their value anywhere; the very richest places still push them up a bit
-  const vMul = inst.variant ? (wealth > 2 ? Math.sqrt(wealth / 2) : 1) : wealth;
+  const vMul = inst.variant ? (wealth > 2 ? Math.pow(wealth / 2, 0.75) : 1) : wealthMul(def, wealth);
   let base = rng.skew(v[0], v[1], 2.2) * cond.m * vMul;
   inst.value = base < 10 ? Math.max(0.5, Math.round(base * 2) / 2) : niceRound(base);
   return inst;
@@ -435,7 +458,9 @@ export function tierName(v) {
   return TIERS[tierOf(v)].name;
 }
 
-// average value of a def ignoring variants (used by bidders to "eyeball" loose items)
-export function eyeball(def) {
-  return (def.v[0] + def.v[1]) * 0.4;
+// average value of a def ignoring variants (used by bidders to "eyeball" loose items).
+// The regulars lowball big stuff at the old lots (that's where the deals are); past the
+// Vault they know a hangar's propeller isn't a garage-sale propeller.
+export function eyeball(def, wealth = 1) {
+  return (def.v[0] + def.v[1]) * 0.4 * wealthMul(def, Math.max(1, wealth / 2));
 }

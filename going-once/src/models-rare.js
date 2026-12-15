@@ -553,6 +553,15 @@ RARE.geode = (p, rng) => {
 RARE.patch = () => G(Cc(0.06, 0.06, 0.006, mat('#ffffff', { map: patchTex(), rough: 0.95 }), 0, 0.003, 0, 28), top(0.12, 0.12, patchTex(), 0.0065, 0.95, { transparent: true, alphaTest: 0.5 }));
 
 // ------------------------------------------------------------ film
+// a coil of rope: stacked loops and a loose end
+RARE.rope = () => {
+  const m = mat('#c9b07a', { rough: 0.95 });
+  const g = G();
+  for (let i = 0; i < 4; i++) g.add(at(T(0.13 - i * 0.004, 0.018, m, 0, 0, 0, Math.PI * 2, 8, 28), (i % 2) * 0.006, 0.018 + i * 0.03, 0, Math.PI / 2, 0, 0));
+  g.add(rod([0.12, 0.02, 0.02], [0.26, 0.018, 0.1], 0.016, m));
+  return g;
+};
+
 RARE.filmcans = (p, rng) => {
   const g = G();
   const n = p.n || rng.int(3, 5);

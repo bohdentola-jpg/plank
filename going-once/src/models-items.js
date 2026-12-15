@@ -474,7 +474,7 @@ ITEMS.clothes = (p, rng) => {
   let y = 0;
   for (let i = 0; i < (p.n || 4); i++) {
     const h = rng.range(0.03, 0.05);
-    const b = RB(0.32, h, 0.26, 0.015, mat('#ffffff', { map: fabric(rng.pick(['#4a5a7a', '#7a2a2a', '#d8d0c0', '#2a2a2a', '#5a7a4a', '#c9a04a']), { pattern: rng.pick(['plain', 'plain', 'plaid', 'stripe']) }), rough: 1 }));
+    const b = RB(0.32, h, 0.26, 0.015, p.c ? mat(p.c, { rough: 0.9 }) : mat('#ffffff', { map: fabric(rng.pick(['#4a5a7a', '#7a2a2a', '#d8d0c0', '#2a2a2a', '#5a7a4a', '#c9a04a']), { pattern: rng.pick(['plain', 'plain', 'plaid', 'stripe']) }), rough: 1 }));
     b.position.set(rng.range(-0.015, 0.015), y, rng.range(-0.015, 0.015));
     b.rotation.y = rng.range(-0.08, 0.08);
     g.add(b);
