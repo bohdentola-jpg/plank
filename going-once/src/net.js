@@ -7,10 +7,10 @@ function loadPeer() {
     loading = new Promise((res, rej) => {
       const s = document.createElement('script');
       s.src = 'vendor/peerjs.min.js';
-      s.onload = () => (window.Peer ? res(window.Peer) : rej(new Error('Could not load the network code.')));
+      s.onload = () => (window.Peer ? res(window.Peer) : rej(new Error('Online play isn\'t available here. Same-device mode works anywhere.')));
       s.onerror = () => {
         loading = null;
-        rej(new Error('Could not load the network code.'));
+        rej(new Error('Online play isn\'t available here. Same-device mode works anywhere.'));
       };
       document.head.appendChild(s);
     });
