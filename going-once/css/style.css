@@ -607,6 +607,14 @@ body.party #cash { visibility: hidden; }
 .mfrace .mfpay .lose { color: #ff9a8a; }
 .mfrace .foot .btn.big { width: 100%; }
 .mfrace .mfhelp { color: #8a94aa; font-size: 12.5px; text-align: center; }
+@media (max-height: 520px) {
+  .mfrace .mflogo b { font-size: 28px; }
+  .mfrace .mflogo i { height: 6px; }
+  .mfrace .mflogo span { font-size: 12px; letter-spacing: 7px; }
+  .mfrace .mft { font-size: 21px; margin-top: 6px; }
+  .mfrace .mfb { font-size: 13px; }
+  .mfrace .mfh { margin: 8px 0 4px; }
+}
 
 /* the race frame */
 #race { position: fixed; inset: 0; z-index: 90; background: #000; animation: fadein .3s; }
