@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="theme-color" content="#000000" />
+<title>HARD COUNT — 7-on-7 Football (phone)</title>
+<link rel="stylesheet" href="style.css" />
+<!-- the phone version: touch controls over the picture (src/mobile/touch.js);
+     tools/build-mobile.mjs packs this into one file, dist/hardcount-mobile.html -->
+<script>window.HC_MOBILE = true;</script>
+<script type="importmap">
+{ "imports": { "three": "../vendor/three.module.js" } }
+</script>
+</head>
+<body>
+<div id="room">
+  <div id="tv-screen">
+    <canvas id="screen"></canvas>
+    <div id="tv-glass"></div>
+  </div>
+  <div id="room-hint">tap to turn on the tv</div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

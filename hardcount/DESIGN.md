@@ -47,6 +47,8 @@ build step, no art or audio files: everything is generated in code.
 ```
 hardcount/
   index.html, style.css     the bare picture tube
+  mobile.html               the same game with the phone's touch controls (src/mobile/)
+  dist/hardcount-mobile.html  the phone version bundled into one file (tools/build-mobile.mjs)
   src/main.js               loop, screen manager, transitions, auto quality
   src/core/                 renderer, input, ui, font, menu, settings, util, envmap
   src/audio/                audio core, sfx, crowd, music engine + themes, voice
@@ -63,8 +65,10 @@ hardcount/
   src/screens/              boot, huddle (main menu), cointoss (Free Play setup), match,
                             options, records (Hall of Fame), practice, playbook, career,
                             QA screens (gallery, venueview, logosheet, soundboard, sim2d)
+  src/mobile/               the phone: touch overlay (touch.js) and play-call cards (playcall.js)
   tools/                    simgame.mjs / playbench.mjs (headless sim), drive.mjs (drive
-                            the real game in Chromium, virtual DualSense), shot.mjs
+                            the real game in Chromium, virtual DualSense), shot.mjs,
+                            build-mobile.mjs (the one-file phone build)
 ```
 
 ## Units and coordinates
@@ -298,6 +302,39 @@ halftime / final) with `replay` and `pause` on top.
 - The bug and the boards show `m.scoreShown()`: a score's points go up at the
   whistle (unless a flag is down), though the sim only adds them when the
   play is applied, after the celebration and the replay.
+
+## The phone — `src/mobile/`
+
+`game.mobile` is on when the page sets `window.HC_MOBILE` (`mobile.html`, the
+built file) or the URL has `mobile=1`. Then `main.js` starts
+`src/mobile/touch.js`, a DOM overlay over the tube. A phone starts at 480
+lines (first run only, so a changed setting sticks), and its players drop to
+the low-detail model nearer the camera (`lodFar` 20 m, not 48).
+
+- Input: `input.enableTouch()` returns a virtual pad `{ lx, ly, r2, held, taps,
+  flick, menu }` that `input.update()` merges into player 1 like a third
+  controller (`held` buttons are down, `taps` are down for one frame, `menu`
+  are menu edges, `flick` is a right-stick flick). Nothing downstream knows it's a
+  phone. `input.device` reads `'touch'`, so prompts use the pad's glyphs.
+- Every frame the overlay asks the screen what to show. `MatchScreen.touchHud()`
+  returns `{ mode, action, chips, badges, choice, call, stick }`: `mode` is 'play'
+  (the stick and the ACTION button), 'menu' (d-pad and ✕ ◯ □ △ for menus, pause,
+  manual replays) or 'none'. `action` is the one context button `{ label, btn }`,
+  with `chips` beside it. `btn` is a pad button, `'juke'` (a flick to the side
+  the stick leans) or `'flick:up'` (the hit stick). Every other screen gets the
+  menu pad (none on the boot screen, where a tap anywhere turns the TV on).
+- Receivers: `touchBadges()` numbers them 1–4 left to right as the play lines
+  up, fixed for the play. The overlay places each number over his head by
+  inverting the tube's barrel curvature (`uiToClient`). A tap presses his
+  button, so it throws a touch pass, and a hold throws a bullet.
+- Play calling: while `touchHud().call` holds a wristband, `src/mobile/playcall.js`
+  draws its plays as cards (the same play art) and calling one sets `wb.done`
+  exactly as the pad would. On a phone the canvas HUD leaves out what the
+  overlay shows: the wristband, the button legends and the two-way choice rows.
+- One file: `tools/build-mobile.mjs` bundles `src/main.js` and three.js with
+  esbuild into one classic script inside `dist/hardcount-mobile.html`, with the
+  CSS inline, so it runs from `file://`. Keep every import statically resolvable
+  (dynamic `import()` with literal paths is fine) and load nothing at run time.
 
 ## Practice — `src/match/practice.js`
 

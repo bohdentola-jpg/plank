@@ -194,7 +194,8 @@ const BTN_KEY = {
 };
 
 export function usingPad() {
-  return input.device === 'pad' || (input.padConnected && input.device !== 'keyboard' && input.device !== 'mouse');
+  // (a phone's touch controls are a pad: ✕ ◯ □ △ on the screen)
+  return input.device === 'pad' || input.device === 'touch' || (input.padConnected && input.device !== 'keyboard' && input.device !== 'mouse');
 }
 /** Button glyphs for one player's prompts: the keyboard is player one's, so player two only ever has a pad. */
 export function usingPadFor(pl) { return (pl && pl.index > 0) || usingPad(); }

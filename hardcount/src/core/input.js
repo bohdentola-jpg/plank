@@ -17,6 +17,10 @@
 //   K or SPACE = ✕ · L = ◯ · J = □ · I = △ (the face buttons as a diamond)
 //   Q = L1 · E = R1 · Z = L2 · SHIFT = R2 · R = CREATE · ESC/P = OPTIONS ·
 //   T = touchpad · C = L3 · V = R3 · 1-4 also = ✕ □ ◯ △ (receivers)
+//
+// On a phone the touch controls (src/mobile/touch.js) are a third source:
+// input.enableTouch() gives them a virtual pad that merges into player one
+// like the keyboard does (stick, held buttons, taps, flicks).
 import { clamp } from './util.js';
 
 export const BUTTONS = [
@@ -120,6 +124,7 @@ class Input {
     this.enabled = true;
     this.settingsRumble = true;
     this._kbRs = { x: 0, y: 0 };
+    this.touch = null;
 
     window.addEventListener('keydown', (e) => {
       if (e.repeat) { if (KEY_MENU[e.code] || KEY_BTN[e.code]) e.preventDefault(); return; }
@@ -136,19 +141,30 @@ class Input {
   get p1() { return this.players[0]; }
   get p2() { return this.players[1]; }
 
+  /**
+   * The phone's controls as a virtual pad on player one: lx/ly the stick, r2 sprint,
+   * held the buttons a finger is on, taps the ones pressed since the last frame (each
+   * counts at least one frame down, so a quick tap is never lost), flick a right-stick
+   * flick, menu extra menu actions.
+   */
+  enableTouch() {
+    if (!this.touch) this.touch = { lx: 0, ly: 0, r2: 0, held: new Set(), taps: [], flick: null, menu: [] };
+    return this.touch;
+  }
+
   bindMouse(canvas, mapFn) {
     canvas.addEventListener('pointermove', (e) => {
       const p = mapFn(e.clientX, e.clientY);
       if (this.mouse.down) { this._dxAcc += p.x - this.mouse.x; this._dyAcc += p.y - this.mouse.y; }
       this.mouse.x = p.x; this.mouse.y = p.y; this.mouse.moved = true;
-      this.device = 'mouse';
+      this.device = e.pointerType === 'touch' ? 'touch' : 'mouse';
     });
     canvas.addEventListener('pointerdown', (e) => {
       const p = mapFn(e.clientX, e.clientY);
       this.mouse.x = p.x; this.mouse.y = p.y;
       this.mouse.down = true;
       this._click = true;
-      this.device = 'mouse';
+      this.device = e.pointerType === 'touch' ? 'touch' : 'mouse';
     });
     window.addEventListener('pointerup', () => { this.mouse.down = false; });
     canvas.addEventListener('wheel', (e) => { this.mouse.wheel += Math.sign(e.deltaY); e.preventDefault(); }, { passive: false });
@@ -239,6 +255,16 @@ class Input {
       if (acts) for (const a of acts) this.edges.add(a);
       this.edges.add('any');
     }
+    // touch: a tapped button makes the menu edge its pad button would
+    const T = this.touch;
+    if (T) {
+      for (const name of T.taps) {
+        const acts = PAD_MENU[BI[name]];
+        if (acts) for (const a of acts) this.edges.add(a);
+        this.edges.add('any');
+      }
+      for (const a of T.menu) this.edges.add(a);
+    }
 
     // ---- per-player play state
     const k = this.keys;
@@ -270,6 +296,12 @@ class Input {
         if (ax || ay) { rx = ax; ry = ay; }
         if (k.has('ShiftLeft') || k.has('ShiftRight')) r2 = 1;
         if (k.has('KeyZ')) l2 = 1;
+        if (T) {
+          for (const name of T.held) b[BI[name]] = true;
+          for (const name of T.taps) b[BI[name]] = true;
+          if (T.lx || T.ly) { lx = T.lx; ly = T.ly; }
+          if (T.r2 > r2) r2 = T.r2;
+        }
       }
       // the d-pad also moves when the stick is idle (menus, pre-snap)
       if (!lx && !ly) {
@@ -298,8 +330,10 @@ class Input {
           }
         } else if (pl._rsT > 0.25) pl._rsCentered = false;
       }
+      if (idx === 0 && T?.flick) pl.flick = T.flick;
     });
     this._pendingKeys.length = 0;
+    if (T) { T.taps.length = 0; T.menu.length = 0; T.flick = null; }
 
     // ---- menu directions: left stick + d-pad + keys with auto-repeat
     const p1 = this.players[0], p2 = this.players[1];

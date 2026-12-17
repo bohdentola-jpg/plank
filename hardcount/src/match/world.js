@@ -329,7 +329,7 @@ export class MatchWorld {
       // level of detail by distance
       if (cam) {
         const d = cam.position.distanceTo(rec.model.group.position);
-        const want = d > 48 ? 'low' : 'high';
+        const want = d > (this.opts.lodFar || 48) ? 'low' : 'high';
         if (want !== rec.lod) { rec.lod = want; try { rec.model.setLod?.(want); } catch { /* */ } }
       }
     }

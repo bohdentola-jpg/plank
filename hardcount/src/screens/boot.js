@@ -14,7 +14,7 @@ registerScreen('boot', () => {
   return {
     enter() {
       game.renderer.power = 0;
-      if (hint) hint.textContent = 'press any button to turn on the tv';
+      if (hint) hint.textContent = game.mobile ? 'tap to turn on the tv' : 'press any button to turn on the tv';
     },
     exit() {
       if (hint) hint.textContent = '';

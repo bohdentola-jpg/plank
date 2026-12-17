@@ -85,7 +85,11 @@ class MatchScreen {
     });
     const m = this.m;
     // the 3D world
-    this.world = new MatchWorld(game.renderer, m, { venue: venueId, time: q.time, weather: q.weather, wind: m.wind, quality: game.renderer.internalLines <= 480 ? 'low' : 'high' });
+    this.world = new MatchWorld(game.renderer, m, {
+      venue: venueId, time: q.time, weather: q.weather, wind: m.wind, quality: game.renderer.internalLines <= 480 ? 'low' : 'high',
+      // a phone animates the full hands and faces only up close
+      lodFar: game.mobile ? 20 : 48,
+    });
     await this.world.build();
     game.renderer.setPost(this.world.post || {}, true);
     this.quietCrowd = practice;
@@ -363,6 +367,7 @@ class MatchScreen {
   }
 
   choiceRow(ctx, items, y, pl = null) {
+    if (game.mobile) return;   // (a phone puts big buttons for these over the picture)
     let total = 0;
     const widths = items.map(([, l]) => vWidth(l, 20) + 60);
     for (const w of widths) total += w;
@@ -1185,6 +1190,100 @@ class MatchScreen {
     }
   }
 
+  /**
+   * What a phone's touch controls show right now (src/mobile/touch.js asks every frame):
+   *   mode 'play' (the stick and the action button) | 'menu' (a pad for menus) | 'none'
+   *   action { label, btn } the one context button, chips more buttons beside it,
+   *   badges the receivers' numbers { n, btn, x, y (UI canvas), open, live },
+   *   choice a two-way question [{ label, btn }], call the wristband to call a play off,
+   *   stick whether the stick drives anything. A btn is a pad button, or 'juke' / 'flick:up'.
+   */
+  touchHud() {
+    const m = this.m, side = this.userSide;
+    const out = { mode: 'play', action: null, chips: [], badges: [], choice: null, call: null, stick: false };
+    if (!m || !this.world?.ready || !side) return { ...out, mode: 'none' };
+    const btn = (label, b) => ({ label, btn: b });
+    switch (this.stage) {
+      case 'intro': out.action = btn('SKIP', 'cross'); return out;
+      case 'toss': {
+        const T = this.toss;
+        if (T?.step === 'call' && this.users.away === 0 && !m.lock) out.choice = [btn('HEADS', 'cross'), btn('TAILS', 'circle')];
+        if (T?.step === 'result' && T.t > 0.6 && T.winner && this.users[T.winner] === 0 && !m.lock) out.choice = [btn('RECEIVE', 'cross'), btn('KICK', 'circle')];
+        return out;
+      }
+      case 'replay': if (this.viewer?.auto) out.action = btn('SKIP', 'cross'); else out.mode = 'menu'; return out;
+      case 'pause': out.mode = 'menu'; return out;
+      default: break;
+    }
+    if (m.phase === 'halftime' || m.phase === 'final') {
+      if ((this.breakT || 0) > (m.phase === 'final' ? 2 : 1)) out.action = btn(m.phase === 'final' ? 'CONTINUE' : 'SECOND HALF', 'cross');
+      return out;
+    }
+    if (m.phase === 'penalty' && m.pendingPenalty?.beneficiary === side) { out.choice = [btn('ACCEPT', 'cross'), btn('DECLINE', 'circle')]; return out; }
+    const wb = this.wbs.find((w) => w.pl === input.p1 && !w.applied);
+    if (this.calls && wb) { out.call = wb; return out; }
+    if (m.phase === 'presnap' && !this.walk) {
+      if (this.kick && this.kick.side === side) {
+        const st = this.kick.meter.state;
+        out.action = btn(st === 'aim' ? 'KICK' : st === 'power' ? 'POWER' : 'ACCURACY', 'cross');
+        out.stick = st === 'aim';
+      } else if (side === m.offSide && m.userSnaps()) out.action = btn('SNAP', 'cross');
+      else if (side === m.defSide && !m.lock) { out.action = btn('SWITCH', 'circle'); out.stick = true; }
+      out.badges = this.touchBadges(false);
+      return out;
+    }
+    if (m.phase !== 'live') return out;
+    const u = m.userEnt[side], b = m.ball;
+    if (!u) return out;
+    out.stick = true;
+    const dist = (e) => Math.hypot(e.x - u.x, e.z - u.z);
+    if (b.carrier === u) {
+      out.badges = this.touchBadges(true);
+      if (out.badges.length) { out.action = btn('THROW AWAY', 'r3'); return out; }
+      if (u === m.qb && m.playKind === 'option' && !m.optionDone) { out.action = btn('PITCH', 'l1'); return out; }
+      if (u.mem.caughtInEZ && !u.mem.leftEZ && m.field.inOwnEndZone(u.z, m.dirFor(u))) out.action = btn('TAKE A KNEE', 'triangle');
+      else out.action = btn('JUKE', 'juke');
+      out.chips = [btn('SPIN', 'circle'), btn('STIFF ARM', 'square'), btn('HURDLE', 'triangle')];
+      return out;
+    }
+    if (b.state === 'air' && b.kicked && (u.asg?.type === 'returner' || u.asg?.type === 'puntReturner')) { out.action = btn('FAIR CATCH', 'triangle'); return out; }
+    if (b.state === 'air' && (b.kind === 'pass' || b.kind === 'lateral' || b.kind === 'tip')) {
+      if (b.lastTeam === side) { if (b.target === u) out.action = btn('CATCH', 'triangle'); return out; }
+      const tp = b.targetPt || b;
+      const near = Math.hypot(tp.x - u.x, tp.z - u.z) < 9;
+      out.action = near ? btn('SWAT', 'triangle') : btn('SWITCH', 'circle');
+      if (near) out.chips = [btn('SWITCH', 'circle')];
+      return out;
+    }
+    const c = b.carrier;
+    if (c && c.side !== side) {
+      if (dist(c) < 4) { out.action = btn('TACKLE', 'cross'); out.chips = [btn('HIT STICK', 'flick:up'), btn('STRIP', 'square'), btn('SWITCH', 'circle')]; } else out.action = btn('SWITCH', 'circle');
+    } else if (side === m.defSide) out.action = btn('SWITCH', 'circle');
+    return out;
+  }
+
+  /**
+   * The receivers' numbers for the touch controls: 1 … 4 left to right as the play
+   * lines up, fixed for the play (so a number never jumps to another man mid-route).
+   */
+  touchBadges(live) {
+    const m = this.m;
+    const icons = this.receiverIcons();
+    if (!icons.length) return [];
+    // (playNo counts up at the snap: the play lining up is the next one)
+    const key = `${m.playNo + (m.phase === 'presnap' ? 1 : 0)}:${m.offSide}`;
+    if (this._touchNums?.key !== key) {
+      const order = [...icons].sort((a, b) => a.p.x - b.p.x).map((ic) => ic.btn);
+      this._touchNums = { key, n: new Map(order.map((b, i) => [b, i + 1])) };
+    }
+    const nums = this._touchNums.n;
+    return icons.map((ic) => {
+      // a man who was down when the numbers were dealt gets the next one when he's up
+      if (!nums.has(ic.btn)) nums.set(ic.btn, nums.size + 1);
+      return { n: nums.get(ic.btn), btn: ic.btn, x: ic.p.x, y: ic.p.y, open: ic.open, live };
+    });
+  }
+
   receiverIcons() {
     const m = this.m;
     const out = [];
@@ -1216,7 +1315,8 @@ class MatchScreen {
 
   drawGameHud(ctx, dt) {
     const m = this.m;
-    const icons = this.stage === 'game' ? this.receiverIcons() : [];
+    // (on a phone the touch controls draw the receivers' numbers and the wristband themselves)
+    const icons = this.stage === 'game' && !game.mobile ? this.receiverIcons() : [];
     let callPanel = null;
     if (m.phase === 'presnap' && !this.walk) {
       const lines = [];
@@ -1241,7 +1341,9 @@ class MatchScreen {
     });
     // play calling
     if (this.calls) {
-      if (this.wbs.length) {
+      if (this.wbs.length && game.mobile) {
+        // the touch play-call screen is over the picture
+      } else if (this.wbs.length) {
         ctx.fillStyle = 'rgba(0,0,0,0.28)';
         ctx.fillRect(0, 0, 1024, 768);
         for (const wb of this.wbs) wb.draw(ctx);
@@ -1272,11 +1374,11 @@ class MatchScreen {
           vText(ctx, d.title, 512, 176, 18, { align: 'center', color: '#ffd23a', weight: 0.2 });
           text(ctx, d.sub || '', 512, 197, { size: 12, weight: 800, color: '#dfe6f2', align: 'center', spacing: 1 });
         }
-        if (d.hints && !this.kick) hints(ctx, d.hints, { y: 662 });
+        if (d.hints && !this.kick && !game.mobile) hints(ctx, d.hints, { y: 662 });
       }
-      if (this.kick) hints(ctx, [['stick', 'AIM'], ['cross', this.kick.meter.state === 'aim' ? 'START' : this.kick.meter.state === 'power' ? 'POWER' : 'ACCURACY']], { y: 662 });
+      if (this.kick && !game.mobile) hints(ctx, [['stick', 'AIM'], ['cross', this.kick.meter.state === 'aim' ? 'START' : this.kick.meter.state === 'power' ? 'POWER' : 'ACCURACY']], { y: 662 });
     }
-    if (m.phase === 'live' && this.humanSides().length) {
+    if (m.phase === 'live' && this.humanSides().length && !game.mobile) {
       const u = m.userEnt[this.userSide || 'home'];
       if (u && m.ball.carrier === u && u !== m.qb) hints(ctx, [['square', 'STIFF ARM'], ['circle', 'SPIN'], ['triangle', 'HURDLE'], ['l1', 'LATERAL']], { y: 662 });
     }

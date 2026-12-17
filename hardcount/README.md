@@ -33,6 +33,43 @@ button: the TV says **DUALSENSE CONNECTED**, the button prompts switch to
 PlayStation glyphs, and the controller rumbles on contact. A second controller
 is player 2.
 
+### On your phone
+
+**`hardcount/dist/hardcount-mobile.html`** is the whole game in one file (about
+1.8 MB, nothing else to download). Put it on the phone and open it in the
+browser, held sideways. It plays like the mobile football games:
+
+- **Play calling**: formation tabs across the top, every play a card with its
+  diagram. Tap a card to call it, or **COACH'S PICK**. **FLIP** mirrors it.
+- **The stick**: put your left thumb down anywhere low on the left and it
+  appears there. Push it all the way out to sprint.
+- **The ACTION button** (big, bottom right) does whatever the moment needs:
+  **SNAP**, **THROW AWAY**, **PITCH** on the option, **JUKE** with the ball,
+  **SWITCH** or **TACKLE** on defense, **SWAT** at a pass, **FAIR CATCH**, and
+  **KICK** → **POWER** → **ACCURACY** on the kick meter. Beside it are the
+  moves for that moment: **SPIN**, **STIFF ARM** and **HURDLE** with the ball;
+  **HIT STICK**, **STRIP** and **SWITCH** next to the ball carrier.
+- **Throwing**: the receivers have numbers over their heads, 1 to 4 left to
+  right, with rings that show who's open (green), tight (gold) or covered
+  (red). Tap a number for a touch pass, or hold it for a bullet.
+- The coin toss and penalties ask with two big buttons. The ❚❚ button pauses.
+  Menus (and Road to Glory's phone) get an on-screen d-pad and ✕ ◯ □ △.
+
+On Android, download the file and open it with Chrome (tap it in Downloads or
+Files). An iPhone won't run it from the Files app, because the preview there
+turns JavaScript off, so give Safari a link to it instead. One way is to put it
+on any web host. Another is to serve it from a computer on the same Wi-Fi:
+`python3 -m http.server 8000 --bind 0.0.0.0 --directory hardcount/dist`, then
+open `http://<the computer's IP address>:8000/hardcount-mobile.html` in Safari.
+(`serve.py` only answers the computer it runs on, so it won't do for this.)
+In Safari, **Share → Add to Home Screen** makes the link open full screen like
+an app.
+
+After changing the code, rebuild the file with
+`node hardcount/tools/build-mobile.mjs`. For working on the phone version,
+`hardcount/mobile.html` runs it straight from the source, and `?mobile=1` turns
+the touch controls on for any game URL.
+
 ## Modes
 
 The main menu is a huddle: you're the quarterback, and the modes are the plays
@@ -132,7 +169,8 @@ on your wristband.
 
 On run plays the handoff is automatic and you take the ball carrier; on the
 option the quarterback rides the mesh and makes the read himself until you
-grab the stick (✕ give, △ keep, L1 pitch).
+grab the stick (✕ give, △ keep, L1 pitch). On a phone the controls are on the
+screen: see [On your phone](#on-your-phone).
 
 ## Under the hood
 
@@ -146,6 +184,9 @@ grab the stick (✕ give, △ keep, L1 pitch).
   the booth, officials, replays, sound and the practice drills.
 - `src/audio/` synthesizes everything with WebAudio: hits, whistles, the QB's
   cadence, the crowd (formant-synthesized voices), the band and the music.
+- `src/mobile/` is the phone version: the touch overlay (stick, ACTION button,
+  move chips, receiver numbers, menu pad) and the play-call cards. It feeds a
+  virtual pad into player 1, so the game underneath doesn't know it's a phone.
 - See `DESIGN.md` for the module contracts.
 
 Quality steps itself down (internal 3D resolution, multisampling) if the frame
@@ -157,6 +198,7 @@ rate sinks, and back up when there's headroom.
 node hardcount/tools/simgame.mjs 8          # play 8 CPU-vs-CPU games headless, print box scores and averages
 node hardcount/tools/playbench.mjs run 300  # run a kind of play many times and tally the outcomes (--off id --def id)
 node hardcount/tools/drive.mjs "screen=practice" script.json   # drive the real game in Chromium
+node hardcount/tools/build-mobile.mjs       # bundle the game into dist/hardcount-mobile.html (fetches esbuild via npx if needed)
 ```
 
 `drive.mjs` steps are `{ key }`, `{ wait }`, `{ until: 'js', timeout }`,

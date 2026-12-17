@@ -19,7 +19,10 @@ export const game = {
   _transition: null,
   query: new URLSearchParams(location.search),
   overlay: null,
+  mobile: false,
 };
+// a phone: touch controls over the picture (the mobile build sets HC_MOBILE; ?mobile=1 tries it anywhere)
+game.mobile = !!(window.HC_MOBILE || game.query.get('mobile'));
 
 /** Register a screen factory: name → () => screenObject. */
 export function registerScreen(name, factory) {
@@ -143,7 +146,7 @@ function loop(now) {
   // some browsers don't count a controller button as permission to play
   // sound: if the TV is on but audio is still blocked, say how to fix it
   if (audio.ctx && audio.ctx.state !== 'running' && game.screen?.name !== 'boot' && game.time > 4) {
-    if (Math.floor(game.time * 1.5) % 3 !== 0) osd(ctx, 'NO SOUND? CLICK THE TV OR PRESS ANY KEY', 512, 30, 16, '#ffe8a0', 'center');
+    if (Math.floor(game.time * 1.5) % 3 !== 0) osd(ctx, game.mobile ? 'NO SOUND? TAP THE SCREEN' : 'NO SOUND? CLICK THE TV OR PRESS ANY KEY', 512, 30, 16, '#ffe8a0', 'center');
   }
 
   const view = scr?.view ? scr.view() : null;
@@ -199,6 +202,8 @@ function autoQuality(scr) {
 
 async function boot() {
   const canvas = document.getElementById('screen');
+  // a phone's first run starts on the cheaper picture (auto quality can still take it lower)
+  if (game.mobile && !settings.get('mobileDefaults')) { settings.set('lines', 480); settings.set('mobileDefaults', true); }
   game.renderer = new Renderer(canvas);
   game.renderer.setInternalLines(settings.get('lines'));
   game.renderer.crt = settings.get('crt') ?? 1;
@@ -210,6 +215,7 @@ async function boot() {
 
   // screens register themselves on import
   await import('./screens/index.js');
+  if (game.mobile) (await import('./mobile/touch.js')).startTouch();
 
   const start = game.query.get('screen') || 'boot';
   // the hint lives on the dark tube before it's switched on, nowhere else
@@ -219,7 +225,8 @@ async function boot() {
 
   // resume sound from inside a real click/key event: that always counts as
   // the user's permission, unlike a controller button on some browsers
-  for (const ev of ['pointerdown', 'keydown']) window.addEventListener(ev, () => audio.unlock(), { capture: true });
+  // (iOS only counts the end of a touch)
+  for (const ev of ['pointerdown', 'keydown', 'touchend', 'click']) window.addEventListener(ev, () => audio.unlock(), { capture: true });
 
   // hide the mouse pointer while a pad is driving things
   let hideTimer = null;
