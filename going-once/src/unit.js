@@ -6,6 +6,7 @@ import { rollCards, sealedValue } from './cards.js';
 import { buildModel } from './models.js';
 import { mat, B, C, S, G, plane, blob, own } from './kit.js';
 import * as TX from './tex.js';
+import { rollCar, carEstimate, buildCar } from './carcore.js';
 
 export const SIZES = {
   '5x5': { key: '5x5', label: '5×5', w: 1.55, d: 1.7, h: 2.4, props: [4, 7] },
@@ -136,7 +137,9 @@ export function generateUnit(fac, seed, opts = {}) {
   for (const [t, w] of Object.entries(second.tags)) tags[t] = (tags[t] || 0) + w * 0.4;
   tags.junk = (tags.junk || 0) + 1.2;
   const fullness = rng.range(0.4, 1);
-  const nProps = Math.round(lerp(size.props[0], size.props[1], fullness));
+  // a garage is mostly car: the rest has to fit round it
+  const range = fac.garage ? (sizeKey === '20ft' ? [5, 9] : [7, 13]) : size.props;
+  const nProps = Math.round(lerp(range[0], range[1], fullness));
   const luck = fac.luck, wealth = fac.wealth;
   const roomy = size.w >= 2.3 || size.d >= 3;
   const props = [];
@@ -144,11 +147,12 @@ export function generateUnit(fac, seed, opts = {}) {
   // big loose items
   const looseWanted = new Set([...(theme.loose || []), ...(second.loose || []).slice(0, 3)]);
   let nLoose = Math.round(nProps * rng.range(0.12, 0.3) * (theme.looseMult || 1));
-  nLoose = clamp(nLoose, sizeKey === '5x5' ? 0 : 1, roomy ? 6 : 2);
+  nLoose = clamp(nLoose, sizeKey === '5x5' ? 0 : 1, fac.garage ? 2 : roomy ? 6 : 2);
   const usedBig = new Set();
   for (let i = 0; i < nLoose; i++) {
     const def = rng.weighted(BIG.filter((d) => {
       if (d.size === 'x' && !roomy) return false;
+      if (fac.garage && (d.size === 'x' || d.id === 'tarpcar' || d.id === 'motorcycle')) return false;
       if (d.id === 'tarpcar' && !(size.d >= 4.5 && size.w >= 2.2)) return false;
       if ((d.id === 'motorcycle' || d.id === 'kayak') && size.d < 3) return false;
       if (d.size === 'x' && usedBig.has(d.id)) return false;
@@ -257,6 +261,7 @@ export function generateUnit(fac, seed, opts = {}) {
     props,
     number: opts.number || String(rng.int(1, 4) * 100 + rng.int(1, 60)),
   };
+  if (fac.garage) unit.car = rollCar(fac.tier, new RNG(seed * 13 + 7), { luck: fac.charm || 1 });
   unit.trueValue = unitValue(unit);
   unit.itemCount = props.reduce((s, p) => s + (p.kind === 'loose' ? 1 : p.items.length), 0);
   return unit;
@@ -284,7 +289,7 @@ export function itemWorth(it) {
 }
 
 export function unitValue(u) {
-  let v = 0;
+  let v = u.car ? u.car.value : 0;
   for (const p of u.props) {
     if (p.kind === 'loose') v += p.item.value;
     else for (const it of p.items) v += it.sealed ? Math.max(it.sealed, it.value) : it.value;
@@ -298,6 +303,7 @@ export function streetEstimate(u, fac, bidder, rng) {
   let est = 0;
   const likes = new Set(bidder?.likes || []);
   const skill = bidder?.skill ?? 0.5;
+  if (u.car) est += carEstimate(u.car, fac.tier, bidder || {}, rng);
   for (const p of u.props) {
     if (p.kind === 'loose') {
       const def = DEFS[p.item.def];
@@ -476,6 +482,26 @@ export function buildUnit(unit, style, color) {
     }
   };
 
+  // a car parks nose-out by the door, a little to one side so there's room to
+  // squeeze past. Nothing goes on it, under it, or through it.
+  let car = null;
+  if (unit.car) {
+    const hd = buildCar(unit.car);
+    const { L, W } = hd.dims;
+    const cx = w >= 2.9 ? -(w / 2 - W / 2 - 0.3) : 0;
+    const cz = -(0.5 + L / 2);
+    hd.group.position.set(cx, 0, cz);
+    group.add(hd.group);
+    commit(cellsOf(cx, cz, W + 0.26, L + 0.3), 9, false);
+    // years of drips under the engine, there once it rolls out
+    for (const [dx, dz, s, o] of [[0, L * 0.3, 0.9, 0.5], [0.15, L * 0.22, 0.45, 0.55], [-0.1, -L * 0.25, 0.6, 0.3]]) {
+      const st = blob(s, s * 0.7, o);
+      st.position.set(cx + dx, 0.005, cz + dz);
+      group.add(st);
+    }
+    car = { handle: hd, mesh: hd.group, x: cx, z: cz, L, W, data: unit.car };
+  }
+
   // build meshes first so we know footprints
   const built = unit.props.map((p, idx) => {
     const key = p.kind === 'loose' ? p.item.model : p.type;
@@ -614,7 +640,7 @@ export function buildUnit(unit, style, color) {
     props.push(rec);
   }
   linkSupports(props);
-  return { group, props, shell, fallbacks };
+  return { group, props, shell, fallbacks, car };
 }
 
 function overlap(a, b) {

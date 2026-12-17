@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>Going Once</title>
-<meta name="claude:search" content="Going Once is a 3D storage-unit auction game. You peek into locked units with a flashlight, bid against a crowd of regulars, then dig through boxes for treasure like rare sports cards, guitars and gold, and keep your finds in your own unit. It looks like a hand-labeled garage sale: cardboard, masking tape and marker, with six different storage facilities from orange roll-up doors to shipping containers." />
+<title>Going Once × Midnight Frequency</title>
+<meta name="claude:search" content="Going Once is a 3D storage-unit auction game. You peek into locked units with a flashlight, bid against a crowd of regulars, then dig through boxes for treasure like rare sports cards, guitars and gold, and keep your finds in your own unit. It looks like a hand-labeled garage sale: cardboard, masking tape and marker, with eleven storage facilities from orange roll-up doors to shipping containers. The Midnight Frequency collab adds garage sales with a street-racing car in every garage: walk round it and check the paint, engine, miles and paperwork before you bid, then race your cars for money on Midnight Frequency's Downtown Loop." />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
 <meta name="theme-color" content="#1d1b18" />
 <link rel="stylesheet" href="css/style.css" />
@@ -36,8 +36,12 @@
 
   <section id="title">
     <div class="title-card">
-      <h1 class="logo"><span class="tape-strip"></span>Going Once</h1>
-      <p class="sub">Bid blind on storage units. Hope for the best.</p>
+      <div class="lockup" role="heading" aria-level="1" aria-label="Going Once × Midnight Frequency">
+        <div class="logo" aria-hidden="true"><span class="tape-strip"></span>Going Once</div>
+        <span class="cx" aria-hidden="true"></span>
+        <div class="mfplate" aria-hidden="true"><canvas width="1000" height="400"></canvas></div>
+      </div>
+      <p class="sub">Bid blind on storage units, and now garages with a car inside. Race what you find.</p>
       <div class="title-btns">
         <button class="btn primary big" id="btn-continue" hidden>Continue</button>
         <button class="btn big" id="btn-new">New game</button>
@@ -47,7 +51,7 @@
     </div>
   </section>
 
-  <div id="loading"><div class="ld-box"><b>Going Once</b><span id="ld-msg">Unloading the truck…</span><div class="ld-bar"><i id="ld-bar"></i></div></div></div>
+  <div id="loading"><div class="ld-box"><b>Going Once</b><em class="ld-x">× Midnight Frequency</em><span id="ld-msg">Unloading the truck…</span><div class="ld-bar"><i id="ld-bar"></i></div></div></div>
   <div id="fade"></div>
 </div>
 <noscript>This game needs JavaScript and WebGL.</noscript>

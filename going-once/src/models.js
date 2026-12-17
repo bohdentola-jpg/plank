@@ -4,8 +4,9 @@ import { ITEMS } from './models-items.js';
 import { RARE } from './models-rare.js';
 import { RNG } from './util.js';
 import { shadows } from './kit.js';
+import { buildCar } from './carcore.js';
 
-export const MODELS = { ...PROPS, ...ITEMS, ...RARE };
+export const MODELS = { ...PROPS, ...ITEMS, ...RARE, mfcar: (p) => buildCar(p.car, { shadow: false }).group };
 
 // Build a model by key. Always returns a Group, base on y=0.
 export function buildModel(key, params = {}) {

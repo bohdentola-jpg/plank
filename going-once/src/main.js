@@ -14,9 +14,11 @@ import { modal, closeModal, ask, toast, fade, topbar, panel, ICONS } from './ui.
 import { goHome, leaveHome, openWorth, howToPlay, homePanel } from './home.js';
 import { syncShift } from './day.js';
 import { openParty } from './party.js';
+import { playLockup, stopLockup } from './collab.js';
 
 let T = null; // title scene
 let titleHook = null;
+let titleSeen = false;
 const params = new URLSearchParams(location.search);
 
 function progress(msg, pct) {
@@ -130,11 +132,14 @@ async function showTitle() {
   ambience('outdoor');
   $('#btn-continue').hidden = !hasSave();
   $('#title').hidden = false;
+  playLockup({ instant: !!titleSeen });
+  titleSeen = true;
   await fade(false);
   void rng;
 }
 
 function leaveTitle() {
+  stopLockup();
   titleHook?.();
   titleHook = null;
   $('#title').hidden = true;

@@ -106,7 +106,61 @@ export const FACILITIES = [
   },
 ];
 
-export const FAC = Object.fromEntries(FACILITIES.map((f) => [f.id, f]));
+// Going Once × Midnight Frequency: lien-sale garages. Same auctions, but the
+// main event is a car, and the better the garage the better the car.
+// tier: which pool of cars (see carcore.js). luck/wealth: the stuff round it.
+const GARAGE_THEMES = (extra = {}) => ({ car: 5, tools: 3, retro: 0.8, outdoor: 0.6, sports: 0.4, ...extra });
+export const GARAGES = [
+  {
+    id: 'rustrow', garage: true, tier: 0, heat: 0.8, name: 'Rust Row Lockup Garages', short: 'Rust Row', style: 'driveup', unlock: 6000, flyer: '#b5402f',
+    blurb: 'Lockups behind the tire shop. Project cars, parts cars, and the odd sleeper.',
+    sign: 'RUST ROW', signSub: 'LOCKUP GARAGES',
+    door: '#b5402f', wall: '#cfc6b4', trim: '#2a2d33', roof: '#6a6f74',
+    sizes: { '10x20': 1 },
+    themes: GARAGE_THEMES({ hoarder: 1, household: 0.6 }),
+    luck: 1, wealth: 1, safe: 0.02, lots: 3, fee: 50, npcs: ['marv', 'pruitts', 'mf_tina', 'gus', 'okafor', 'rosa'], open: 1.2,
+    sky: ['#3d4f7a', '#d8907a', '#f7c48a'], sun: { color: '#ffb27a', i: 2.4, pos: [-14, 5, 6] }, hemi: ['#e8b8a0', '#4a3a3a', 0.9], fog: ['#d8a890', 30, 110],
+  },
+  {
+    id: 'kuroshio', garage: true, tier: 1, heat: 0.8, name: 'Kuroshio Import Lot', short: 'Kuroshio Imports', style: 'container', unlock: 25000, flyer: '#1d3f8f',
+    blurb: 'Grey-market imports still in their shipping boxes. Nobody came for them.',
+    door: '#1d3f8f', wall: '#1d3f8f', trim: '#1b1a17',
+    sizes: { '20ft': 1 },
+    themes: GARAGE_THEMES({ retro: 1.5, collector: 0.8 }),
+    luck: 1.3, wealth: 1.3, safe: 0.05, lots: 3, fee: 120, npcs: ['mf_tina', 'mf_kaito', 'pruitts', 'okafor', 'yuki', 'marv'], open: 3,
+    sky: ['#8fa0b0', '#c8d0d4', '#e6e0d4'], sun: { color: '#fff0dc', i: 1.9, pos: [10, 12, 8] }, hemi: ['#dfe6ea', '#5a5a5a', 1.0], fog: ['#c8d0d4', 30, 110],
+  },
+  {
+    id: 'santos', garage: true, tier: 2, heat: 0.8, name: 'Santos Auto Body Storage', short: 'Santos Auto Body', style: 'warehouse', unlock: 60000, flyer: '#e3b52a',
+    blurb: 'Sal Santos is retiring. Twenty years of customer cars nobody picked up.',
+    door: '#2a5a8a', wall: '#6a5048', trim: '#e3b52a',
+    sizes: { '10x20': 1 },
+    themes: GARAGE_THEMES({ collector: 1, retro: 1.2 }),
+    luck: 1.6, wealth: 1.8, safe: 0.12, lots: 3, fee: 250, npcs: ['mf_sal', 'mf_kaito', 'okafor', 'pruitts', 'mf_nico', 'wendell'], open: 6,
+    sky: ['#2a2622', '#2a2622', '#2a2622'], hemi: ['#ffe8c8', '#3a2a1e', 0.62], fog: ['#2a2420', 16, 52],
+  },
+  {
+    id: 'bayshore', garage: true, tier: 3, heat: 0.8, name: 'Bayshore Collector Garages', short: 'Bayshore', style: 'night', unlock: 120000, flyer: '#2a8f9d',
+    blurb: 'Climate-controlled garages on the 200 Club\'s side of town. Midnight sales only.',
+    sign: 'Bayshore', signC: '#46e8ff', signSub: 'COLLECTOR GARAGES', signSubC: '#ffb21e',
+    door: '#1d2a44', wall: '#2e3448', trim: '#46e8ff', roof: '#1a1c22',
+    sizes: { '10x20': 1 },
+    themes: GARAGE_THEMES({ luxury: 1.2, collector: 1.5, tools: 2 }),
+    luck: 2, wealth: 2.6, safe: 0.25, lots: 3, fee: 500, npcs: ['mf_nico', 'okafor', 'wendell', 'mf_kaito', 'celeste', 'mf_sal'], open: 10,
+    sky: ['#04061a', '#121a3e', '#2e2048'], sun: { color: '#9fb4ff', i: 0.55, pos: [10, 14, 8] }, hemi: ['#5a6aaa', '#1a1420', 0.62], fog: ['#121830', 24, 90],
+  },
+  {
+    id: 'freqvault', garage: true, tier: 4, heat: 0.8, name: 'The Frequency Vault', short: 'Frequency Vault', style: 'freeport', unlock: 300000, flyer: '#a45cf0',
+    blurb: 'Port Halcyon\'s private car vault. They say ZERO keeps a spare in here.',
+    sign: 'FREQUENCY', door: '#c9cdd1', wall: '#f3f3f0', trim: '#a45cf0',
+    sizes: { '10x20': 1 },
+    themes: GARAGE_THEMES({ luxury: 2.5, collector: 2, tools: 1.5 }),
+    luck: 2.4, wealth: 3.6, safe: 0.4, lots: 3, fee: 1200, npcs: ['wendell', 'okafor', 'celeste', 'mf_nico', 'mf_sal', 'bianca'], open: 16,
+    sky: ['#e8eef2', '#e8eef2', '#e8eef2'], hemi: ['#f4f8ff', '#8a8e92', 0.85], fog: ['#dfe6ea', 16, 52],
+  },
+];
+
+export const FAC = Object.fromEntries([...FACILITIES, ...GARAGES].map((f) => [f.id, f]));
 
 const SP = 3.7; // slot spacing (m)
 
@@ -454,7 +508,7 @@ function buildDriveup(ctx, { night = false } = {}) {
   office.rotation.y = 0.5;
   group.add(office);
   if (!night) {
-    const signG = signBoard(fac.short.toUpperCase(), 'SELF STORAGE', fac.trim, '#f4f1ea');
+    const signG = signBoard(fac.sign || fac.short.toUpperCase(), fac.signSub || 'SELF STORAGE', fac.trim, '#f4f1ea');
     signG.position.set(total / 2 + 6, 0, 5);
     signG.rotation.y = -0.4;
     group.add(signG);
@@ -1124,12 +1178,14 @@ function buildNight(ctx) {
     spotAt(group, s.x, 2.8, 0.25, s.x, 2.4, { color: '#ffdcae', i: 34, dist: 10, angle: 0.95, pen: 0.75, shadow: s.lotIdx === 1 });
   }
   // rooftop neon sign
-  const face = mat('#120f18', { emissive: '#ffffff', emap: TX.neonTex('Moonlite', '#ff4fa3'), map: TX.neonTex('Moonlite', '#ff4fa3'), rough: 0.6 });
+  const signT = TX.neonTex(fac.sign || 'Moonlite', fac.signC || '#ff4fa3');
+  const face = mat('#120f18', { emissive: '#ffffff', emap: signT, map: signT, rough: 0.6 });
   const sign = G(Bc(5.4, 1.4, 0.2, mat('#15131a', { rough: 0.6 }), 0, 0, -0.11), at(new THREE.Mesh(new THREE.PlaneGeometry(5.2, 1.3), face), 0, 0, 0.001));
-  sign.add(at(new THREE.Mesh(new THREE.PlaneGeometry(5.2, 0.5), mat('#120f18', { emissive: '#ffffff', emap: TX.neonTex('24 HOUR STORAGE', '#3ff0e0', { size: 52, h: 64, font: '"Saira Stencil One", Impact, sans-serif' }), rough: 0.6 })), 0, -0.86, 0.001));
+  sign.add(at(new THREE.Mesh(new THREE.PlaneGeometry(5.2, 0.5), mat('#120f18', { emissive: '#ffffff', emap: TX.neonTex(fac.signSub || '24 HOUR STORAGE', fac.signSubC || '#3ff0e0', { size: 52, h: 64, font: '"Saira Stencil One", Impact, sans-serif' }), rough: 0.6 })), 0, -0.86, 0.001));
   sign.position.set(rng.range(-2, 2), 4.5, -0.4);
   group.add(sign, B(0.08, 1.2, 0.08, mat('#26262c'), sign.position.x - 2, 3.1, -0.5), B(0.08, 1.2, 0.08, mat('#26262c'), sign.position.x + 2, 3.1, -0.5));
-  const sGlow = glowSprite('255,80,170', 7, 0.28);
+  const hx = (fac.signC || '#ff50aa').replace('#', '');
+  const sGlow = glowSprite([0, 2, 4].map((i) => parseInt(hx.slice(i, i + 2), 16)).join(','), 7, 0.28);
   sGlow.position.set(sign.position.x, 4.55, 0);
   group.add(sGlow);
   // a vending machine glowing by the end wall
@@ -1574,7 +1630,7 @@ function buildFreeport(ctx) {
   }
   for (const x of [-SP * 1.05, SP * 1.05]) spotAt(group, x, H - 0.05, 1.6, x, 0.5, { color: '#f2f8ff', i: 60, dist: 12, angle: 0.95, pen: 0.6, shadow: x < 0 });
   // engraved name on the end wall
-  const nameP = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.5), mat('#ffffff', { map: TX.signTex('HALCYON', { bg: '#f3f3f0', fg: '#9aa0a6', w: 512, h: 80, size: 60, font: '"Courier Prime", monospace', key: 'halcyon' }), rough: 0.6 }));
+  const nameP = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.5), mat('#ffffff', { map: TX.signTex(fac.sign || 'HALCYON', { bg: '#f3f3f0', fg: fac.sign ? fac.trim : '#9aa0a6', w: 512, h: 80, size: 60, font: '"Courier Prime", monospace', key: 'halcyon' }), rough: 0.6 }));
   nameP.position.set(-total / 2 - 1.99, 2.5, hall / 2);
   nameP.rotation.y = Math.PI / 2;
   group.add(B(0.3, H, hall + 1, white, -total / 2 - 2.15, 0, hall / 2), B(0.3, H, hall + 1, white, total / 2 + 2.15, 0, hall / 2), nameP);

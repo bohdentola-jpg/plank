@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { E } from './engine.js';
 import { $, $$, el, esc, money, moneyShort, plural, clamp, RNG, isTouch, niceRound } from './util.js';
 import { S, save, RUMORS, HOME_SIZES, UPGRADES, CATS, CAT_NAMES, DECOR, GRADE_FEE, rank, nextRank, netWorth, itemsValue, slotsUsed, slotCost, capacity, unlocked, rollDay, offerFor, isHot } from './state.js';
-import { FAC, FACILITIES } from './facilities.js';
+import { FAC, FACILITIES, GARAGES } from './facilities.js';
 import { DEFS, tierOf, TIERS } from './items.js';
 import { SIZES } from './unit.js';
 import { buildHomeScene, disposeScene } from './world.js';
@@ -13,6 +13,7 @@ import { toast, modal, closeModal, panel, hint, fade, topbar, anchors, ask, conf
 import { revealItem, ripCards, cardSheet } from './reveal.js';
 import { drawCardFront, cardTitle, rarityLabel } from './cards.js';
 import { auctionDay, syncShift } from './day.js';
+import { openCars, carSheet, openRace } from './carhome.js';
 
 let H = null; // current home scene
 let unbindTap = null;
@@ -35,7 +36,7 @@ function buildScene() {
   }
   const hs = HOME_SIZES[S.home];
   const place = homePlace();
-  H = buildHomeScene(place, hs, S.items, S.cards, S.door, 5 + S.home, S.decor);
+  H = buildHomeScene(place, hs, S.items, S.cards, S.door, 5 + S.home, S.decor, S.cars);
   E.setScene(H.scene);
   E.setEnvIntensity(HOME_ENV[place.style] ?? 0.75);
   const s = H.lot.slot;
@@ -64,7 +65,7 @@ function bindTaps() {
   let start = null;
   const pick = (x, y) => {
     const rc = E.ray(x, y);
-    const hits = rc.intersectObjects(H.placed.map((p) => p.mesh), true);
+    const hits = rc.intersectObjects([...H.placed.map((p) => p.mesh), ...(H.cars || []).map((p) => p.mesh)], true);
     for (const h of hits) if (h.object.userData.home) return h.object.userData.home;
     return null;
   };
@@ -77,7 +78,8 @@ function bindTaps() {
     const hit = pick(e.clientX, e.clientY);
     if (!hit) return;
     sfx('ui');
-    if (hit.item.isBinder) openCollection('binder');
+    if (hit.car) carSheet(hit.car);
+    else if (hit.item.isBinder) openCollection('binder');
     else itemSheet(hit.item);
   };
   const pm = (e) => {
@@ -144,6 +146,18 @@ function checkUnlocks() {
       }
     }
   }
+  for (const f of GARAGES) {
+    if (netWorth() >= f.unlock && !S.unlocked.includes(f.id)) {
+      S.unlocked.push(f.id);
+      setTimeout(() => toast(`Garage sales unlocked: <b>${esc(f.short)}</b>`, 'good mf', 4600), 2400);
+      if (S.today) {
+        S.today.garages = (S.today.garages || []).filter((x) => !x.locked);
+        if (!S.today.garages.some((x) => x.fac === f.id)) S.today.garages.unshift({ fac: f.id, seed: Math.floor(Math.random() * 1e9), done: false, when: 'Lien sale' });
+        const next = GARAGES.find((x) => !unlocked(x));
+        if (next) S.today.garages.push({ fac: next.id, seed: 0, locked: true });
+      }
+    }
+  }
   save();
 }
 
@@ -179,6 +193,7 @@ export function homePanel() {
   const used = slotsUsed(), cap = capacity();
   const hs = HOME_SIZES[S.home];
   const days = S.rentDay - S.day;
+  const showCars = S.cars.length > 0 || GARAGES.some((f) => unlocked(f));
   const p = panel(`
     <div class="homehead">
       <div><div class="rank">${esc(r.name)}</div><div class="muted small">${nr ? `${money(nr.at - netWorth())} to ${esc(nr.name)}` : 'Top of the heap.'}</div></div>
@@ -186,6 +201,10 @@ export function homePanel() {
     </div>
     <div class="cap ${used > cap ? 'over' : ''}"><div class="row spread small"><span>Your ${hs.label} unit</span><span>${used} of ${cap} spaces</span></div><div class="bar"><i style="width:${clamp((used / cap) * 100, 0, 100)}%"></i></div></div>
     <button class="btn primary big" data-a="board" style="width:100%;margin-top:12px">Today's auctions</button>
+    ${showCars ? `<div class="mfrow">
+      <button class="btn mfg" data-a="cars"><b>Your cars</b><span>${S.cars.length} of ${S.bays} bays${S.cars.length ? ' · ' + moneyShort(S.cars.reduce((a, c) => a + c.value, 0)) : ''}</span></button>
+      <button class="btn mf" data-a="race"${S.cars.length ? '' : ' disabled'}><b>Race</b><span>${S.cars.length ? 'Downtown Loop' : 'need a car'}</span></button>
+    </div>` : ''}
     <div class="dock">
       <button class="btn" data-a="sell">Sell</button>
       <button class="btn" data-a="gear">Gear</button>
@@ -195,17 +214,21 @@ export function homePanel() {
   $('[data-a=sell]', p).onclick = () => { sfx('ui'); openSell(); };
   $('[data-a=gear]', p).onclick = () => { sfx('ui'); openGear(); };
   $('[data-a=col]', p).onclick = () => { sfx('ui'); openCollection(); };
+  if (showCars) {
+    $('[data-a=cars]', p).onclick = () => { sfx('ui'); openCars(); };
+    $('[data-a=race]', p).onclick = () => { sfx('ui'); openRace(); };
+  }
   syncShift();
   refreshTop();
 }
 
-function afterChange() {
+export function afterChange() {
   save();
   refreshTop();
   homePanel();
   dirty = true;
 }
-function rebuildIfDirty() {
+export function rebuildIfDirty() {
   if (!dirty || !H) return;
   dirty = false;
   buildScene();
@@ -217,6 +240,7 @@ export function openBoard() {
     s.innerHTML = `<button class="icon x" aria-label="Close">${ICONS.close}</button>
       <h2>Today's auctions</h2><p class="muted">Pick one. It takes the whole day.</p>
       <div class="board" style="margin-top:16px"></div>
+      <div class="mfboard"><div class="mfbh"><span>Garage sales</span><em>Going Once × Midnight Frequency</em></div><div class="board"></div></div>
       <div class="foot"><button class="btn ghost" data-a="skip">Take the day off</button></div>`;
     $('.x', s).onclick = () => st.close();
     const b = $('.board', s);
@@ -239,6 +263,27 @@ export function openBoard() {
       }
       b.appendChild(fl);
     });
+    // the garages: same auctions, but there's a car in every one
+    const gb = $('.mfboard .board', s);
+    const gl = S.today.garages || [];
+    if (!gl.length) $('.mfboard', s).hidden = true;
+    gl.forEach((e, i) => {
+      const f = FAC[e.fac];
+      const fl = el('button', 'flyer gflyer' + (e.locked ? ' locked' : '') + (e.done ? ' done' : ''));
+      fl.style.setProperty('--r', rots[(i + 1) % rots.length] + 'deg');
+      fl.style.setProperty('--fc', f.flyer || f.door);
+      if (e.locked) {
+        fl.disabled = true;
+        fl.innerHTML = `<div class="fname">${esc(f.short)}</div><div class="fblurb">${esc(f.blurb)}</div><div class="fmeta">Unlocks at ${money(f.unlock)} net worth</div>`;
+      } else {
+        const crowd = e.crowd === 'busy' ? 'Big crowd expected.' : e.crowd === 'quiet' ? 'Small crowd.' : '';
+        fl.innerHTML = `<div class="swatch"></div><div class="fname">${esc(f.short)}</div><div class="fwhen">${esc(e.when || '')}</div>
+          <div class="fblurb">${esc(f.blurb)}${crowd ? ' ' + crowd : ''}</div>
+          <div class="fmeta">3 garages · ${['Class D–C', 'Class D–B', 'Class C–A', 'Class B–S', 'Class A–S'][f.tier]} cars<br>Sign-up ${money(f.fee)}</div>`;
+        fl.onclick = () => go(e, f);
+      }
+      gb.appendChild(fl);
+    });
     $('[data-a=skip]', s).onclick = async () => {
       sfx('ui');
       st.close();
@@ -256,6 +301,10 @@ export function openBoard() {
     sfx('ui');
     if (slotsUsed() > capacity()) {
       toast('Your unit\'s packed. Sell some stuff (or move up a size) first.', 'bad', 3600);
+      return;
+    }
+    if (f.garage && S.cars.length >= S.bays) {
+      toast(`Every bay's full (${S.cars.length} of ${S.bays}). Sell a car or rent another bay first.`, 'bad', 3800);
       return;
     }
     if (S.cash < f.fee + 20) {

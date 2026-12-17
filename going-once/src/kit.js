@@ -196,13 +196,17 @@ export function own(x) {
 }
 
 export function disposeTree(obj) {
+  const cars = [];
   obj.traverse((o) => {
+    if (o.userData.carHandle) cars.push(o.userData.carHandle);
     if (o.isMesh || o.isSprite || o.isPoints) {
       if (o.geometry?.userData?.own) o.geometry.dispose();
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       for (const m of mats) if (m?.userData?.own) { m.map?.userData?.own && m.map.dispose(); m.dispose(); }
     }
   });
+  // Midnight Frequency cars free their own paint and textures
+  for (const h of cars) h.dispose();
 }
 
 const UP = new THREE.Vector3(0, 1, 0);

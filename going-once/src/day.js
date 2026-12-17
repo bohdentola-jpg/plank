@@ -16,10 +16,12 @@ import { toast, panel, hint, fade, topbar, anchors, bubble, floatText, haul, tim
 import { revealItem, ripCards, cardSheet, receipt } from './reveal.js';
 import { nuggetScene } from './nugget.js';
 import { cardTitle } from './cards.js';
+import { inspectCar, carReveal } from './garageday.js';
+import { carName } from './carcore.js';
 
 const CASTMAP = Object.fromEntries(CAST.map((c) => [c.id, c]));
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const ENV = { driveup: 0.75, barn: 0.75, container: 0.75, indoor: 0.6, cage: 0.45, vault: 0.5, night: 0.3, warehouse: 0.5, hangar: 0.8, estate: 0.7, freeport: 0.75 };
+export const ENV = { driveup: 0.75, barn: 0.75, container: 0.75, indoor: 0.6, cage: 0.45, vault: 0.5, night: 0.3, warehouse: 0.5, hangar: 0.8, estate: 0.7, freeport: 0.75 };
 const OUTDOOR = new Set(['driveup', 'barn', 'container', 'night', 'hangar', 'estate']);
 
 // nudge the 3D picture up so the bottom panel doesn't cover it (phones)
@@ -28,7 +30,7 @@ export function syncShift() {
   const wide = matchMedia('(min-width: 900px) and (min-aspect-ratio: 4/3)').matches;
   E.rig.shiftTarget = p.hidden || wide ? 0 : Math.round(p.offsetHeight * 0.42);
 }
-function setPanel(html) {
+export function setPanel(html) {
   const p = panel(html);
   syncShift();
   return p;
@@ -86,7 +88,7 @@ export async function auctionDay({ fac: baseFac, seed, entry = {}, onEnd }) {
   const fac = { ...baseFac, heat: (baseFac.heat || 1) * heatK };
   const rumorAt = entry.rumor ? rng.int(0, 2) : -1;
   // your lucky charm nudges what's actually in there (not what anyone can see)
-  const genFac = { ...baseFac, luck: baseFac.luck * (CHARM_LUCK[S.upgrades.charm] || 1) };
+  const genFac = { ...baseFac, luck: baseFac.luck * (CHARM_LUCK[S.upgrades.charm] || 1), charm: CHARM_LUCK[S.upgrades.charm] || 1 };
   const units = [0, 1, 2].map((i) => generateUnit(genFac, seed * 31 + i * 977 + 5, i === rumorAt ? { theme: entry.rumor } : {}));
   const day = { fac, entry, rng, won: 0, spent: 0, found: 0, results: [] };
 
@@ -115,7 +117,9 @@ export async function auctionDay({ fac: baseFac, seed, entry = {}, onEnd }) {
   await fade(false);
   sfx('crowd');
   const auctHead = (v) => w.crowd.head('auct', v);
-  bubble(auctHead, rng.pick(['Morning, folks. Three units today. Cash only, everything goes.', 'Alright, gather round. Three units, cash only.', 'Let\'s get started. Whatever\'s in there, you own it.']), 'auct', 3);
+  bubble(auctHead, fac.garage
+    ? rng.pick(['Three garages today, folks. Cars sold as-is. No keys, no warranties.', 'Gather round. Three lockups, a car in every one. Cash only.', 'Whatever\'s parked in there, you own it. Title or no title.'])
+    : rng.pick(['Morning, folks. Three units today. Cash only, everything goes.', 'Alright, gather round. Three units, cash only.', 'Let\'s get started. Whatever\'s in there, you own it.']), 'auct', 3);
   await E.rig.to(...crowdView(first, day), 3.2, 50);
 
   let li = 0;
@@ -181,7 +185,7 @@ async function runLot(day, lot, li) {
   w.crowd.pose('auct', 'idle');
 
   // ---- preview
-  const notes = await preview(day, lot);
+  const notes = unit.car ? await inspectCar(day, lot) : await preview(day, lot);
 
   // ---- bidding
   await E.rig.to(...crowdView(slot, day), 1.1, 50);
@@ -520,6 +524,19 @@ async function missed(day, lot, res, last) {
   items.sort((a, b) => b.value - a.value);
   const best = items[0];
   const worth = unitValue(unit);
+  if (unit.car) {
+    const c = unit.car;
+    const v2 = c.value > res.price * 1.2 ? 'Ouch. That was a good one.' : c.value < res.price * 0.8 ? 'Dodged one there.' : 'About fair.';
+    await E.wait(0.6);
+    return new Promise((r) => {
+      setPanel(`
+      <div class="muted small">Sold to</div>
+      <div class="marker" style="font-size:30px;line-height:1.05">${esc(who?.name || 'someone')} · ${money(res.price)}</div>
+      <p style="margin:8px 0 12px">The ${esc(carName(c))} turned out to be worth about <b>${money(c.value)}</b>${c.legend ? ` — and it was a legend` : ''}. ${v2}</p>
+      <div class="row">${last ? '<button class="btn primary grow" data-a="home">Head home</button>' : '<button class="btn primary grow" data-a="next">Next garage</button><button class="btn" data-a="home">Head home</button>'}</div>`);
+      for (const b of document.querySelectorAll('#panel [data-a]')) b.onclick = () => { sfx('ui'); r(b.dataset.a); };
+    });
+  }
   const verdict = worth > res.price * 1.25 ? 'Ouch. That was a good one.' : worth < res.price * 0.8 ? 'Dodged one there.' : 'About fair.';
   await E.wait(0.6);
   return new Promise((r) => {
@@ -605,6 +622,10 @@ async function dig(day, lot, price) {
   setBulb(built.shell, true, 0.95);
   insideLight(w, true);
   await E.wait(0.5);
+  if (unit.car) {
+    await carReveal(day, lot, price);
+    await E.rig.to(...camFor(), 1.0, 58);
+  }
 
   haul.show(price);
   let found = 0;
@@ -644,6 +665,10 @@ async function dig(day, lot, price) {
   renderPanel();
   hint(isTouch() ? 'Tap a box to open it.' : 'Click a box to open it.', 3500);
   haul.update(0, leftCount());
+  if (unit.car) {
+    kept.push({ name: carName(unit.car), value: unit.car.value, isCarLine: true });
+    addFoundValue(unit.car.value);
+  }
 
   let resolveDone;
   const allDone = new Promise((r) => (resolveDone = r));
@@ -914,8 +939,12 @@ async function dig(day, lot, price) {
   // load the truck
   S.cash += curb.value;
   for (const it of kept) {
-    if (it.isCardLine) continue;
+    if (it.isCardLine || it.isCarLine) continue;
     S.items.push({ ...it, from: day.fac.short, day: S.day });
+  }
+  if (unit.car) {
+    S.cars.push({ ...unit.car, from: day.fac.short, day: S.day, paid: price });
+    S.stats.cars = (S.stats.cars || 0) + 1;
   }
   S.stats.earned += curb.value;
   const profit = r.profit;
@@ -924,6 +953,7 @@ async function dig(day, lot, price) {
   save();
   topbar({ cash: S.cash });
   if (slotsUsed() > capacity()) toast('Your unit\'s over capacity. Sell some stuff before the next auction.', 'bad', 4000);
+  else if (S.cars.length > S.bays) toast('No room in your garage. Sell a car before the next auction.', 'bad', 4000);
   // back out to the aisle
   insideLight(w, false);
   setBulb(built.shell, true, 0.6);

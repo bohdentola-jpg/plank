@@ -152,6 +152,11 @@ export const E = {
   },
 
   frame() {
+    // a race is running on top (Midnight Frequency gets the whole GPU)
+    if (this.paused) {
+      this.clock.getDelta();
+      return;
+    }
     let dt = Math.min(this.maxDt, this.clock.getDelta());
     this.dt = dt;
     this.t += dt;

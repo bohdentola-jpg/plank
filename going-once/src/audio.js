@@ -238,6 +238,45 @@ const S = {
     const t = now();
     noise({ t, dur: 0.09 + Math.random() * 0.05, freq: 1800 + Math.random() * 1400, q: 3, gain: 0.16, attack: 0.01 });
   },
+  // turn the key: the starter whirrs, it catches, one blip of the throttle
+  rev(k = 1) {
+    const t = now();
+    for (let i = 0; i < 6; i++) tone({ t: t + i * 0.085, freq: 64 + i * 3, type: 'square', dur: 0.05, gain: 0.045 });
+    const t0 = t + 0.55;
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth';
+    const f = ctx.createBiquadFilter();
+    f.type = 'lowpass';
+    f.frequency.value = 700 + 500 * k;
+    f.Q.value = 3;
+    const g = ctx.createGain();
+    o.frequency.setValueAtTime(36, t0);
+    o.frequency.exponentialRampToValueAtTime(48, t0 + 0.25);
+    o.frequency.exponentialRampToValueAtTime(130 + 60 * k, t0 + 0.6);
+    o.frequency.exponentialRampToValueAtTime(44, t0 + 1.4);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.14, t0 + 0.05);
+    g.gain.setValueAtTime(0.14, t0 + 0.9);
+    g.gain.exponentialRampToValueAtTime(0.04, t0 + 1.5);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.8);
+    o.connect(f).connect(g).connect(master);
+    o.start(t0);
+    o.stop(t0 + 2.9);
+    noise({ t: t0, dur: 0.4, freq: 260, type: 'lowpass', gain: 0.14 });
+    noise({ t: t0 + 0.3, dur: 0.6, freq: 900, q: 2, gain: 0.04, attack: 0.1 });
+  },
+  // a hood or a door on its catch
+  clunk() {
+    const t = now();
+    tone({ t, freq: 190, dur: 0.12, gain: 0.25, freqEnd: 80, type: 'triangle' });
+    noise({ t, dur: 0.07, freq: 1400, q: 1.2, gain: 0.18 });
+  },
+  // a TV finding its channel
+  static(dur = 0.45) {
+    const t = now();
+    noise({ t, dur, freq: 3800, type: 'highpass', gain: 0.07, attack: 0.01 });
+    tone({ t, freq: 15700, dur: dur * 0.8, gain: 0.006 });
+  },
   bulb() {
     const t = now();
     for (let i = 0; i < 4; i++) tone({ t: t + i * 0.07 + Math.random() * 0.03, freq: 120, type: 'square', dur: 0.03, gain: 0.03 });

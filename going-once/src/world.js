@@ -8,6 +8,7 @@ import { blob, mat, basic, B, C, S, T, G, rod, disposeTree } from './kit.js';
 import { E } from './engine.js';
 import { RNG, clamp, damp, lerp } from './util.js';
 import * as TX from './tex.js';
+import { buildCar } from './carcore.js';
 
 const CASTMAP = Object.fromEntries(CAST.map((c) => [c.id, c]));
 
@@ -206,7 +207,7 @@ export function setAmbient(w, k) {
 
 // ------------------------------------------------------------------ your unit
 // items: S.items. Returns { scene, fx, slot, shell, placed:[{mesh,item}], cam }
-export function buildHomeScene(fac, homeSize, items, cards, doorColor, seed = 5, decor = {}) {
+export function buildHomeScene(fac, homeSize, items, cards, doorColor, seed = 5, decor = {}, cars = []) {
   const size = SIZES[homeSize.key];
   const unit = { seed: 4242, size, sizeKey: homeSize.key, props: [], number: '1' + String(homeSize.slots).padStart(2, '0') };
   const w = buildDayScene(fac, [unit], seed, { doorColor });
@@ -307,7 +308,22 @@ export function buildHomeScene(fac, homeSize, items, cards, doorColor, seed = 5,
   const mat2 = B(0.9, 0.015, 0.5, mat('#ffffff', { map: TX.signTex(word, { bg: '#6a4a2a', fg: '#d8c49a', w: 256, h: 128, size: word.length > 9 ? 30 : 50, key: 'mat' + word }), rough: 1 }), 0, 0, 0.35);
   g.add(mat2);
   addDecor(g, decor, size, lot.built.shell);
-  return { ...w, lot, placed, size };
+  // your best cars, parked out front (outside places only: no cars in the hallway)
+  const parked = [];
+  if (['driveup', 'barn', 'container', 'night', 'hangar', 'estate'].includes(fac.style)) {
+    const spots = [[-2.75, 2.0, 0.28], [3.35, 2.35, -0.32]];
+    cars.slice().sort((a, b) => b.value - a.value).slice(0, 2).forEach((c, i) => {
+      const hd = buildCar(c);
+      const [x, z, yaw] = spots[i];
+      hd.group.position.set(lot.slot.x + x, 0, z);
+      hd.group.rotation.y = yaw;
+      w.scene.add(hd.group);
+      const rec = { mesh: hd.group, car: c };
+      hd.group.traverse((o) => { o.userData.home = rec; });
+      parked.push(rec);
+    });
+  }
+  return { ...w, lot, placed, size, cars: parked };
 }
 
 // rug, lights and a mascot (see DECOR in state.js)

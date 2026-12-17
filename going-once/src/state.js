@@ -1,6 +1,6 @@
 // Player state + persistence.
 import { RNG, niceRound } from './util.js';
-import { FACILITIES } from './facilities.js';
+import { FACILITIES, GARAGES } from './facilities.js';
 
 const KEY = 'going-once-save-v1';
 
@@ -56,6 +56,9 @@ function fresh() {
     home: 0,
     items: [],
     cards: [],
+    cars: [],
+    bays: 2,
+    race: { starts: 0, wins: 0, won: 0, lost: 0 },
     bulk: { n: 0, value: 0 },
     found: {},
     helped: 0,
@@ -101,6 +104,9 @@ export function load(data) {
       S.stats = Object.assign(fresh().stats, d.stats || {});
       S.bulk = Object.assign(fresh().bulk, d.bulk || {});
       S.decor = Object.assign(fresh().decor, d.decor || {});
+      S.race = Object.assign(fresh().race, d.race || {});
+      S.cars ||= [];
+      S.bays ||= 2;
       if (!S.today || S.today.day !== S.day) rollDay();
       return true;
     }
@@ -117,7 +123,10 @@ export function snapshot() {
 }
 
 export function itemsValue() {
-  return S.items.reduce((s, it) => s + (it.value || 0), 0) + S.cards.reduce((s, c) => s + c.value, 0) + (S.bulk?.value || 0);
+  return S.items.reduce((s, it) => s + (it.value || 0), 0) + S.cards.reduce((s, c) => s + c.value, 0) + (S.bulk?.value || 0) + carsValue();
+}
+export function carsValue() {
+  return (S.cars || []).reduce((s, c) => s + (c.value || 0), 0);
 }
 export function netWorth() {
   return Math.round(S.cash + itemsValue());
@@ -177,8 +186,20 @@ export function rollDay() {
     };
   });
   if (locked.length) list.push({ fac: locked[0].id, seed: 0, locked: true });
+  // Going Once × Midnight Frequency: the garage sales
+  const gOpen = GARAGES.filter((f) => unlocked(f));
+  const gLocked = GARAGES.filter((f) => !unlocked(f));
+  const garages = [];
+  if (gOpen.length) {
+    const best = gOpen[gOpen.length - 1];
+    const others = rng.shuffle(gOpen.filter((f) => f !== best));
+    for (const f of [best, others[0] || best].slice(0, gOpen.length > 1 ? 2 : 1)) {
+      garages.push({ fac: f.id, seed: rng.int(1, 1e9), done: false, when: rng.pick(['Lien sale', 'Midnight lots', 'Abandoned cars', 'Impound overflow']), crowd: rng.weighted([{ k: 'quiet', w: 1 }, { k: 'normal', w: 2.2 }, { k: 'busy', w: 1 }]).k });
+    }
+  }
+  if (gLocked.length) garages.push({ fac: gLocked[0].id, seed: 0, locked: true });
   const hot = rng.shuffle(CATS).slice(0, 2);
-  S.today = { day: S.day, list, hot, mood: rng.range(0.72, 0.86) };
+  S.today = { day: S.day, list, garages, hot, mood: rng.range(0.72, 0.86) };
   S.haggled = {};
 }
 
