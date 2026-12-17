@@ -25,7 +25,7 @@ html, body { touch-action: none; overscroll-behavior: none; -webkit-touch-callou
 /* the stick: anywhere in the lower left, the base where the thumb lands */
 .hc-stickzone { position: absolute; left: 0; bottom: 0; width: 46vw; height: 78vh; pointer-events: none; }
 .hc-stickzone.on { pointer-events: auto; }
-.hc-stickbase { position: absolute; width: calc(var(--act) * 1.25); height: calc(var(--act) * 1.25); margin: calc(var(--act) * -0.625) 0 0 calc(var(--act) * -0.625);
+.hc-stickbase { position: fixed; width: calc(var(--act) * 1.25); height: calc(var(--act) * 1.25); margin: calc(var(--act) * -0.625) 0 0 calc(var(--act) * -0.625);
   border-radius: 50%; background: radial-gradient(circle, rgba(10,12,18,0.18) 0%, rgba(10,12,18,0.42) 70%); border: 2px solid rgba(255,255,255,0.22);
   box-shadow: 0 0 0 1px rgba(0,0,0,0.4) inset; opacity: 0.5; transition: opacity 0.15s; }
 .hc-stickzone.held .hc-stickbase { opacity: 1; transition: none; }
@@ -157,6 +157,7 @@ function holdButton(elm, getBtn) {
 
 // ---------------------------------------------------------------- the stick
 function stickRadius() { return Math.max(34, Math.min(60, innerHeight * 0.15)); }
+// (the base is position: fixed, so these are the window's coordinates, the same as the thumb's)
 function placeBase() { base.style.left = `${stick.cx}px`; base.style.top = `${stick.cy}px`; }
 /** Where the stick waits for a thumb: low on the left (from the window: the zone may be hidden). */
 function restBase() {
