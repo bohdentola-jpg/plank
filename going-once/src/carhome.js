@@ -106,7 +106,7 @@ export async function carSheet(c) {
         <div class="cond">${esc(spec.blurb)}</div>
         <div class="cc-lines">${c.lines.map((l) => `<div class="cc-line"><span class="cc-n">${esc(PART_BY_ID[l.id].name)}</span><span class="cc-g">${esc(l.grade)}</span><span class="cc-v">${money(l.value)}</span></div>`).join('')}</div>
         <div><span class="pricetag">${money(c.value)}</span></div>
-        <div class="foot">
+        <div class="foot three">
           <button class="btn mf" data-v="race">Race it</button>
           <button class="btn primary" data-v="sell">Sell · ${money(offer)}</button>
           <button class="btn" data-v="keep">Keep</button>

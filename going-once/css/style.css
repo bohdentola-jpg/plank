@@ -581,9 +581,42 @@ body.party #cash { visibility: hidden; }
 .cc-line .cc-g { font-weight: 700; }
 .cc-line .cc-g small { display: block; font-weight: 400; font-size: 12.5px; color: #aab4c8; }
 .cc-line .cc-v { font-weight: 700; color: #8fe0a8; }
-.cc-line.new { background: rgba(70,232,255,.16); }
-.cc-line.new .cc-n::after { content: ' · new'; color: var(--mf-cyan); }
-@media (max-width: 460px) { .cc-line { grid-template-columns: minmax(0,1fr) auto; } .cc-line .cc-n { grid-column: 1 / -1; margin-bottom: -6px; } .cc-line .cc-g small { display: none; } }
+.cc-line.new { background: rgba(70,232,255,.16); box-shadow: inset 3px 0 0 var(--mf-cyan); }
+.cc-line.new .cc-n { color: var(--mf-cyan); }
+/* the car card is long: it scrolls inside the screen, and its buttons stay pinned to the bottom */
+#modal .sheet.reveal.carcard { overflow-x: hidden; overflow-y: auto; max-height: 100%; padding: 14px 6px 0; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.25) transparent; }
+.carcard .foot { position: sticky; bottom: 0; z-index: 2; margin: 8px -6px 0; padding: 18px 6px 10px; background: linear-gradient(180deg, rgba(16,14,12,0), rgba(16,14,12,.96) 34%); }
+.carcard .pricetag { margin-top: 10px; }
+/* Race / Sell / Keep on the home sheet: one row where it fits, Sell on top of the other two where it doesn't */
+.carcard .foot.three { display: grid; grid-template-columns: 1fr 1.5fr 1fr; gap: 8px; }
+@media (max-width: 460px) {
+  .carcard .foot.three { grid-template-columns: 1fr 1fr; }
+  .carcard .foot.three [data-v=sell] { grid-column: 1 / -1; order: -1; }
+}
+/* short screens (laptops, phones with browser bars): one line per part */
+@media (max-height: 860px) {
+  .carcard .cc-make { margin-top: 8px; }
+  .carcard .name { font-size: clamp(26px, 7vw, 36px); }
+  .carcard .cond { display: none; }
+  .cc-lines { margin: 8px auto; }
+  .cc-line { padding: 4px 10px; }
+  .cc-line .cc-g { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cc-line .cc-g small { display: inline; margin-left: 6px; font-size: 12px; }
+  .carcard .pricetag { font-size: 28px; margin-top: 6px; }
+  .reveal.carcard .stage.wide { width: min(420px, 80vw, 36vh); }
+}
+/* narrow phones: part, grade, value on one row */
+@media (max-width: 460px) {
+  .cc-line { grid-template-columns: 6.4em minmax(0,1fr) auto; gap: 8px; font-size: 13px; padding: 5px 8px; align-items: center; }
+  .cc-line .cc-n { font-size: 12px; line-height: 1.15; }
+  .cc-line .cc-g small { display: none; }
+}
+@media (max-height: 520px) {
+  .reveal.carcard .stage.wide { width: min(220px, 50vh); }
+  .carcard .name { font-size: 26px; }
+  .carcard .foot { padding-top: 12px; padding-bottom: 6px; }
+  .carcard .foot .btn { padding-top: 9px; padding-bottom: 9px; min-height: 0; }
+}
 .reveal .stage.wide { width: min(480px, 88vw, 62vh); aspect-ratio: 16 / 10; }
 
 /* race setup */

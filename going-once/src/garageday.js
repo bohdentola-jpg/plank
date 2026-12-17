@@ -246,6 +246,22 @@ export async function inspectCar(day, lot) {
 // ================================================================== you won it
 // It fires up, you see everything you didn't check, and then it rolls out
 // onto the lot so you can get at the rest of the garage.
+/** The card you get when the car's yours: every part, what it's worth, what you missed. */
+export function carCardHTML(C, { legend = null, tier = 2, inspected = new Map(), price = 0 } = {}) {
+  const spec = CAR_BY_ID[C.id];
+  return `
+        <span class="tier">${legend ? 'Legend!' : TIER_WORD[tier]}</span>
+        <div class="cc-make">${spec.year} ${esc(spec.make)} · Class ${spec.cls}</div>
+        <div class="name">${esc(spec.model)}</div>
+        ${legend ? `<p class="cc-legend">This is <b>${esc(legend.name)}</b>'s car. ${esc(legend.title)}. The pink slip's in the glovebox, signed.</p>` : ''}
+        <div class="cc-lines">${C.lines.map((l) => `
+          <div class="cc-line${inspected.has(l.id) ? '' : ' new'}"><span class="cc-n">${esc(PART_BY_ID[l.id].name)}</span><span class="cc-g">${esc(l.grade)}<small>${esc(l.note)}</small></span><span class="cc-v">${money(l.value)}</span></div>`).join('')}
+        </div>
+        <div><span class="pricetag">${money(C.value)}</span></div>
+        <p class="muted small" style="margin:6px 0 0">${inspected.size < CAR_PARTS.length ? 'Highlighted: what you didn\'t get to check. ' : ''}You paid ${money(price)} for the lot.</p>
+        <div class="foot"><button class="btn primary big">Pull it out</button></div>`;
+}
+
 export async function carReveal(day, lot, price) {
   const { w } = day;
   const { unit, built, slot } = lot;
@@ -278,17 +294,7 @@ export async function carReveal(day, lot, price) {
   if (tier >= 3) { vibrate(tier >= 4 ? [30, 40, 60] : 30); confetti(tier >= 4 ? 160 : 70); }
   await new Promise((res) => {
     const st = modal((s) => {
-      s.innerHTML = `
-        <span class="tier">${legend ? 'Legend!' : TIER_WORD[tier]}</span>
-        <div class="cc-make">${spec.year} ${esc(spec.make)} · Class ${spec.cls}</div>
-        <div class="name">${esc(spec.model)}</div>
-        ${legend ? `<p class="cc-legend">This is <b>${esc(legend.name)}</b>'s car. ${esc(legend.title)}. The pink slip's in the glovebox, signed.</p>` : ''}
-        <div class="cc-lines">${C.lines.map((l) => `
-          <div class="cc-line${inspected.has(l.id) ? '' : ' new'}"><span class="cc-n">${esc(PART_BY_ID[l.id].name)}</span><span class="cc-g">${esc(l.grade)}<small>${esc(l.note)}</small></span><span class="cc-v">${money(l.value)}</span></div>`).join('')}
-        </div>
-        <div><span class="pricetag">${money(C.value)}</span></div>
-        <p class="muted small" style="margin:6px 0 0">${inspected.size < CAR_PARTS.length ? 'Highlighted: what you didn\'t get to check. ' : ''}You paid ${money(price)} for the lot.</p>
-        <div class="foot"><button class="btn primary big">Pull it out</button></div>`;
+      s.innerHTML = carCardHTML(C, { legend, tier, inspected, price });
       $('.foot .btn', s).onclick = () => { sfx('ui'); st.close('ok'); };
     }, { cls: 'reveal carcard t' + tier, dismiss: false });
     st.closed.then(res);
