@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { registerScreen, game, go } from '../main.js';
 import { input } from '../core/input.js';
 import { settings, store } from '../core/settings.js';
-import { C, vText, vWidth, text, hints, panel, padGlyph, usingPad, keyCap } from '../core/ui.js';
+import { C, vText, vWidth, text, hints, panel, padGlyph, usingPad, keyCap, fillScreen } from '../core/ui.js';
 import { uiSound } from '../core/menu.js';
 import { clamp, easeOutCubic } from '../core/util.js';
 import { TEAMS, COLLEGES, HS_RIVALS, getTeam, kitsFor } from '../data/teams.js';
@@ -270,7 +270,7 @@ registerScreen('cointoss', () => {
       });
       if (starting >= 0) {
         ctx.fillStyle = `rgba(0,0,0,${clamp(starting / 0.6, 0, 0.8)})`;
-        ctx.fillRect(0, 0, 1024, 768);
+        fillScreen(ctx);
         vText(ctx, 'TO THE COIN TOSS...', 512, 400, 30, { align: 'center', color: '#ffd23a', weight: 0.2 });
       }
       hints(ctx, [['ud', 'MOVE'], ['lr', 'CHANGE'], ['tabL', 'LEAGUE'], ['alt', 'SWAP SIDES'], ['confirm', 'PLAY'], ['back', 'BACK']]);

@@ -204,7 +204,7 @@ async function boot() {
   const canvas = document.getElementById('screen');
   // a phone's first run starts on the cheaper picture (auto quality can still take it lower)
   if (game.mobile && !settings.get('mobileDefaults')) { settings.set('lines', 480); settings.set('mobileDefaults', true); }
-  game.renderer = new Renderer(canvas);
+  game.renderer = new Renderer(canvas, { fill: game.mobile });
   game.renderer.setInternalLines(settings.get('lines'));
   game.renderer.crt = settings.get('crt') ?? 1;
   input.settingsRumble = settings.get('rumble') !== false;

@@ -2,7 +2,7 @@
 // card. Blocky OSD type, tab pages, bar-graph sliders: setting up a 2005 CRT.
 import { registerScreen, game, go } from '../main.js';
 import { Menu, uiSound } from '../core/menu.js';
-import { text, osd, hints, hit, vText } from '../core/ui.js';
+import { text, osd, hints, hit, vText, SCREEN, fillScreen } from '../core/ui.js';
 import { input } from '../core/input.js';
 import { settings, store } from '../core/settings.js';
 import { audio } from '../audio/audio.js';
@@ -31,14 +31,14 @@ const CONTROLS = [
 /** The station's test card behind the menu: SMPTE-ish bars and the ident. */
 function testCard(ctx, t) {
   const bars = ['#c0c0c0', '#c0c000', '#00c0c0', '#00c000', '#c000c0', '#c00000', '#0000c0'];
-  const w = 1024 / bars.length;
-  bars.forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(i * w, 0, w + 1, 520); });
+  const X = SCREEN.x, w = SCREEN.w / bars.length;   // (the whole screen: wider than 1024 on a phone)
+  bars.forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(X + i * w, 0, w + 1, 520); });
   const low = ['#0000c0', '#131313', '#c000c0', '#131313', '#00c0c0', '#131313', '#c0c0c0'];
-  low.forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(i * w, 520, w + 1, 60); });
+  low.forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(X + i * w, 520, w + 1, 60); });
   ctx.fillStyle = '#0a0a0a';
-  ctx.fillRect(0, 580, 1024, 188);
+  fillScreen(ctx, 580, 188);
   ctx.fillStyle = 'rgba(0,0,0,0.55)';
-  ctx.fillRect(0, 0, 1024, 768);
+  fillScreen(ctx);
   ctx.save();
   ctx.globalAlpha = 0.5;
   vText(ctx, 'HCN', 512, 700, 60, { align: 'center', color: '#ffffff', weight: 0.2 });

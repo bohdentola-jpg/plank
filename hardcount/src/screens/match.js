@@ -11,7 +11,7 @@
 import { registerScreen, game, go } from '../main.js';
 import { input } from '../core/input.js';
 import { settings } from '../core/settings.js';
-import { C, vText, vWidth, text, hints, osd, panel, padGlyph, usingPad, usingPadFor, keyCap } from '../core/ui.js';
+import { C, vText, vWidth, text, hints, osd, panel, padGlyph, usingPad, usingPadFor, keyCap, fillScreen } from '../core/ui.js';
 import { Menu, uiSound } from '../core/menu.js';
 import { clamp, easeOutCubic, makeRng } from '../core/util.js';
 import { Match } from '../sim/match.js';
@@ -332,7 +332,7 @@ class MatchScreen {
     if (!T) return;
     ctx.save();
     ctx.fillStyle = 'rgba(0,0,0,0.25)';
-    ctx.fillRect(0, 0, 1024, 768);
+    fillScreen(ctx);
     glossBar(ctx, 262, 176, 500, 46, '#38383e', '#0c0c0f');
     vText(ctx, 'THE COIN TOSS', 512, 209, 26, { align: 'center', color: '#ffd23a', weight: 0.2 });
     // the coin
@@ -909,7 +909,7 @@ class MatchScreen {
   drawPause(ctx) {
     const P = this.pause;
     ctx.fillStyle = 'rgba(2,4,8,0.62)';
-    ctx.fillRect(0, 0, 1024, 768);
+    fillScreen(ctx);
     if (P.sub === 'stats') { drawBoxScore(ctx, this.m, { title: 'GAME STATS' }); hints(ctx, [['back', 'BACK']]); return; }
     if (P.sub === 'controls') { this.drawControls(ctx); hints(ctx, [['back', 'BACK']]); return; }
     panel(ctx, 300, 150, 424, 162 + P.menu.items.length * 40, { accentLen: 260 });
@@ -1194,7 +1194,7 @@ class MatchScreen {
    * What a phone's touch controls show right now (src/mobile/touch.js asks every frame):
    *   mode 'play' (the stick and the action button) | 'menu' (a pad for menus) | 'none'
    *   action { label, btn } the one context button, chips more buttons beside it,
-   *   badges the receivers' numbers { n, btn, x, y (UI canvas), open, live },
+   *   badges the receivers' numbers { n, btn, x, y (UI canvas: the top of his helmet), open, live },
    *   choice a two-way question [{ label, btn }], call the wristband to call a play off,
    *   stick whether the stick drives anything. A btn is a pad button, or 'juke' / 'flick:up'.
    */
@@ -1280,7 +1280,8 @@ class MatchScreen {
     return icons.map((ic) => {
       // a man who was down when the numbers were dealt gets the next one when he's up
       if (!nums.has(ic.btn)) nums.set(ic.btn, nums.size + 1);
-      return { n: nums.get(ic.btn), btn: ic.btn, x: ic.p.x, y: ic.p.y, open: ic.open, live };
+      const at = ic.tip || ic.p;   // just over his helmet
+      return { n: nums.get(ic.btn), btn: ic.btn, x: at.x, y: at.y, open: ic.open, live };
     });
   }
 
@@ -1299,6 +1300,8 @@ class MatchScreen {
       if (!e || !e.standing) continue;
       const head = this.world.headOf(e.id);
       if (!head) continue;
+      // (a phone's number sits right on top of the helmet, its pointer touching it)
+      const tip = game.mobile ? this.cam.project({ x: head.x, y: head.y + 0.24, z: head.z }) : null;
       head.y += 0.62;
       const p = this.cam.project(head);
       if (!p) continue;
@@ -1308,7 +1311,7 @@ class MatchScreen {
         for (const d of m.defense) if (d.standing) nd = Math.min(nd, Math.hypot(d.x - e.x, d.z - e.z));
         open = (nd - 2.2) / 3;
       }
-      out.push({ btn, p: { x: p.x, y: p.y }, open, big: pick, alpha: m.phase === 'presnap' && !pick ? 0.85 : 1, pad: usingPadFor(this.plFor(side)) });
+      out.push({ btn, p: { x: p.x, y: p.y }, tip: tip && { x: tip.x, y: tip.y }, open, big: pick, alpha: m.phase === 'presnap' && !pick ? 0.85 : 1, pad: usingPadFor(this.plFor(side)) });
     }
     return out;
   }
@@ -1345,7 +1348,7 @@ class MatchScreen {
         // the touch play-call screen is over the picture
       } else if (this.wbs.length) {
         ctx.fillStyle = 'rgba(0,0,0,0.28)';
-        ctx.fillRect(0, 0, 1024, 768);
+        fillScreen(ctx);
         for (const wb of this.wbs) wb.draw(ctx);
         if (this.tape.last && !this.wbs.some((w) => w.done)) hints(ctx, [['create', 'REPLAY'], ['touch', 'TIMEOUT']], { y: 744 });
       } else {
@@ -1404,7 +1407,7 @@ class MatchScreen {
   drawBreak(ctx, title) {
     const m = this.m;
     ctx.fillStyle = 'rgba(2,4,8,0.45)';
-    ctx.fillRect(0, 0, 1024, 768);
+    fillScreen(ctx);
     drawBoxScore(ctx, m, { title: title === 'FINAL' ? `FINAL${m.ot ? ' / OT' : ''}` : 'HALFTIME', y: 96 });
     if (title === 'FINAL') {
       const p = playerOfGame(m);

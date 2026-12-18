@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { registerScreen, game, go } from '../main.js';
 import { input } from '../core/input.js';
 import { settings } from '../core/settings.js';
-import { C, vText, vWidth, text, hints, panel, padGlyph, usingPad, keyCap, paragraph, roundRect, statBar, twill, tag } from '../core/ui.js';
+import { C, vText, vWidth, text, hints, panel, padGlyph, usingPad, keyCap, paragraph, roundRect, statBar, twill, tag, SCREEN, fillScreen } from '../core/ui.js';
 import { uiSound } from '../core/menu.js';
 import { clamp, easeOutCubic, easeOutBack, makeRng, hashString } from '../core/util.js';
 import { getTeam, HS_RIVALS, COLLEGES } from '../data/teams.js';
@@ -39,18 +39,23 @@ function stageLine(c) {
 // ================================================================== the room behind the phone
 const roomCache = new Map();
 function roomCanvas(c) {
-  const key = `${c.stage}:${c.team}`;
+  // as wide as the screen (a phone's is wider than 1024): the walls and the floor run
+  // out to the edges, everything on them stays in the middle 1024
+  const RW = SCREEN.w, P = -SCREEN.x;
+  const key = `${c.stage}:${c.team}:${RW}`;
   if (roomCache.has(key)) return roomCache.get(key);
   const cv = document.createElement('canvas');
-  cv.width = 1024; cv.height = 768;
+  cv.width = RW; cv.height = 768;
   const x = cv.getContext('2d');
+  x.translate(P, 0);
+  const all = (y = 0, h = 768) => x.fillRect(-P, y, RW, h);
   const team = getTeam(c.team);
-  const rng = makeRng(hashString(key));
+  const rng = makeRng(hashString(`${c.stage}:${c.team}`));
   if (c.stage === 'pro') {
     // downtown: a wall of glass and the city at night
     const g = x.createLinearGradient(0, 0, 0, 768);
     g.addColorStop(0, '#0b1020'); g.addColorStop(1, '#141a2a');
-    x.fillStyle = g; x.fillRect(0, 0, 1024, 768);
+    x.fillStyle = g; all();
     const sky = x.createLinearGradient(0, 40, 0, 560);
     sky.addColorStop(0, '#0a1430'); sky.addColorStop(0.7, '#2a2350'); sky.addColorStop(1, '#5a3a4a');
     x.fillStyle = sky; x.fillRect(40, 40, 944, 520);
@@ -64,21 +69,21 @@ function roomCanvas(c) {
     for (const fx of [40, 354, 668, 982]) x.fillRect(fx - 4, 40, 8, 520);
     x.fillRect(40, 300, 944, 6);
     // the floor and a framed jersey
-    x.fillStyle = '#1b1712'; x.fillRect(0, 560, 1024, 208);
+    x.fillStyle = '#1b1712'; all(560, 208);
     x.fillStyle = '#0d0f14'; x.fillRect(70, 470, 260, 140);
     const k = team.uniform?.home || {};
     x.fillStyle = k.jersey || team.colors.primary; x.fillRect(110, 488, 180, 104);
     x.fillStyle = k.numbers || '#fff'; x.font = '900 60px Arial'; x.textAlign = 'center'; x.fillText(String(c.player.number), 200, 568);
   } else if (c.stage === 'college') {
     // the dorm: painted cinder block, a pennant, string lights
-    x.fillStyle = '#c9c4b6'; x.fillRect(0, 0, 1024, 768);
-    for (let row = 0; row < 26; row++) for (let col = 0; col < 12; col++) {
+    x.fillStyle = '#c9c4b6'; all();
+    for (let row = 0; row < 26; row++) for (let col = P > 0 ? Math.floor(-P / 90) - 1 : 0; col < (P > 0 ? Math.ceil((RW - P) / 90) + 1 : 12); col++) {
       x.strokeStyle = 'rgba(80,72,60,0.25)'; x.lineWidth = 2;
       x.strokeRect(col * 90 + (row % 2) * 45, row * 30, 90, 30);
     }
     const sh = x.createRadialGradient(780, 260, 40, 600, 380, 700);
     sh.addColorStop(0, 'rgba(255,230,180,0.25)'); sh.addColorStop(1, 'rgba(0,0,0,0.6)');
-    x.fillStyle = sh; x.fillRect(0, 0, 1024, 768);
+    x.fillStyle = sh; all();
     // pennant
     x.fillStyle = team.colors.primary;
     x.beginPath(); x.moveTo(80, 90); x.lineTo(470, 150); x.lineTo(80, 210); x.closePath(); x.fill();
@@ -86,13 +91,13 @@ function roomCanvas(c) {
     // string lights
     for (let i = 0; i < 24; i++) { const lx = 30 + i * 42, ly = 40 + Math.sin(i * 0.6) * 12; x.fillStyle = ['#ffd27a', '#ff8a8a', '#8ad0ff'][i % 3]; x.beginPath(); x.arc(lx, ly, 5, 0, Math.PI * 2); x.fill(); }
     // bunk bed rails
-    x.fillStyle = '#5a5e66'; x.fillRect(0, 430, 400, 14); x.fillRect(0, 600, 400, 14); x.fillRect(380, 300, 16, 468);
-    x.fillStyle = team.colors.primary; x.fillRect(0, 444, 380, 40);
+    x.fillStyle = '#5a5e66'; x.fillRect(-P, 430, 400 + P, 14); x.fillRect(-P, 600, 400 + P, 14); x.fillRect(380, 300, 16, 468);
+    x.fillStyle = team.colors.primary; x.fillRect(-P, 444, 380 + P, 40);
   } else {
     // the high-school bedroom: posters, a trophy shelf, the window, a lamp
     const g = x.createLinearGradient(0, 0, 0, 768);
     g.addColorStop(0, '#3b4a6a'); g.addColorStop(1, '#232a3c');
-    x.fillStyle = g; x.fillRect(0, 0, 1024, 768);
+    x.fillStyle = g; all();
     // window
     x.fillStyle = '#0a1024'; x.fillRect(70, 70, 260, 220);
     for (let i = 0; i < 60; i++) { x.fillStyle = `rgba(255,255,255,${0.3 + rng() * 0.6})`; x.fillRect(70 + rng() * 260, 70 + rng() * 150, 2, 2); }
@@ -116,15 +121,15 @@ function roomCanvas(c) {
     // lamp glow
     const lg = x.createRadialGradient(900, 420, 20, 900, 420, 520);
     lg.addColorStop(0, 'rgba(255,214,150,0.45)'); lg.addColorStop(1, 'rgba(0,0,0,0)');
-    x.fillStyle = lg; x.fillRect(0, 0, 1024, 768);
+    x.fillStyle = lg; all();
     // bed
-    x.fillStyle = team.colors.primary; x.fillRect(0, 560, 460, 208);
-    x.fillStyle = 'rgba(255,255,255,0.08)'; for (let i = 0; i < 6; i++) x.fillRect(0, 580 + i * 30, 460, 10);
+    x.fillStyle = team.colors.primary; x.fillRect(-P, 560, 460 + P, 208);
+    x.fillStyle = 'rgba(255,255,255,0.08)'; for (let i = 0; i < 6; i++) x.fillRect(-P, 580 + i * 30, 460 + P, 10);
   }
   // grain + vignette
   const v = x.createRadialGradient(512, 384, 200, 512, 384, 700);
   v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.55)');
-  x.fillStyle = v; x.fillRect(0, 0, 1024, 768);
+  x.fillStyle = v; all();
   roomCache.set(key, cv);
   return cv;
 }
@@ -678,17 +683,17 @@ registerScreen('career', () => {
     const a = easeOutCubic(clamp(ev.t / 0.5, 0, 1));
     if (k === 'committed') {
       const tm = getTeam(ev.team);
-      ctx.fillStyle = `rgba(0,0,0,${0.7 * a})`; ctx.fillRect(0, 0, 1024, 768);
+      ctx.fillStyle = `rgba(0,0,0,${0.7 * a})`; fillScreen(ctx);
       try { drawLogo(ctx, tm, 512, 300, 220 * easeOutBack(clamp(ev.t / 0.6, 0, 1))); } catch { /* */ }
       vText(ctx, 'COMMITTED!', 512, 470, 50, { align: 'center', color: '#ffd23a', weight: 0.2, outline: 3, outlineColor: 'rgba(0,0,0,0.7)' });
       text(ctx, `${c.player.first} ${c.player.last} · ${tm.city} ${tm.name}`.toUpperCase(), 512, 510, { size: 18, weight: 900, color: '#ffffff', align: 'center', spacing: 2 });
       if (ev.t > 1) hints(ctx, [['confirm', 'CONTINUE']]);
     } else if (k === 'draft' || k === 'drafted') {
       // the draft on TV: the podium, the ticker, the pick
-      ctx.fillStyle = '#05070d'; ctx.fillRect(0, 0, 1024, 768);
+      ctx.fillStyle = '#05070d'; fillScreen(ctx);
       const sp = ctx.createRadialGradient(512, 200, 20, 512, 300, 600);
       sp.addColorStop(0, 'rgba(70,110,200,0.45)'); sp.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = sp; ctx.fillRect(0, 0, 1024, 768);
+      ctx.fillStyle = sp; fillScreen(ctx);
       vText(ctx, 'THE SEVENS LEAGUE DRAFT', 512, 100, 34, { align: 'center', color: '#ffffff', weight: 0.18, outline: 3, outlineColor: 'rgba(0,0,0,0.6)' });
       if (Math.floor(ev.t * 2) % 2 === 0) text(ctx, '● LIVE', 900, 80, { size: 14, weight: 900, color: '#ff3d52' });
       const d = ev.d;
@@ -733,18 +738,18 @@ registerScreen('career', () => {
         text(ctx, `${CR.POS_NAMES[c.player.pos]} · OVR ${c.player.ovr}`, cx, 528, { size: 15, weight: 900, color: '#cfd5df', align: 'center', spacing: 2 });
       }
       // the ticker (above the button prompt)
-      glossBar(ctx, 0, 650, 1024, 32, '#38383e', '#0c0c0f', false);
-      text(ctx, 'HCN DRAFT CENTER · LIVE FROM PORT HALCYON · TRADES · MEDICALS · COMBINE NUMBERS · ', 1024 - ((ev.t * 120) % 1600), 672, { size: 14, weight: 800, color: '#ffd23a', spacing: 2 });
+      glossBar(ctx, SCREEN.x, 650, SCREEN.w, 32, '#38383e', '#0c0c0f', false);
+      text(ctx, 'HCN DRAFT CENTER · LIVE FROM PORT HALCYON · TRADES · MEDICALS · COMBINE NUMBERS · ', SCREEN.x + SCREEN.w - ((ev.t * 120) % (SCREEN.w + 576)), 672, { size: 14, weight: 800, color: '#ffd23a', spacing: 2 });
       if (k === 'drafted') hints(ctx, [['confirm', 'CONTINUE']]);
     } else if (k === 'newSeason') {
-      ctx.fillStyle = `rgba(0,0,0,${0.7 * a})`; ctx.fillRect(0, 0, 1024, 768);
+      ctx.fillStyle = `rgba(0,0,0,${0.7 * a})`; fillScreen(ctx);
       const tm = getTeam(c.team);
       try { drawLogo(ctx, tm, 512, 300, 180); } catch { /* */ }
       vText(ctx, `${STAGE_NAME[c.stage]} · ${stageLine(c)}`, 512, 450, 30, { align: 'center', color: '#ffffff', weight: 0.2 });
       text(ctx, `${tm.city} ${tm.name} · ${c.depth === 'starter' ? 'YOU START' : 'YOU\'RE THE BACKUP — EARN IT'}`.toUpperCase(), 512, 490, { size: 17, weight: 900, color: '#ffd23a', align: 'center', spacing: 2 });
       if (ev.t > 0.8) hints(ctx, [['confirm', 'CONTINUE']]);
     } else if (k === 'retired') {
-      ctx.fillStyle = '#1a0f07'; ctx.fillRect(0, 0, 1024, 768);
+      ctx.fillStyle = '#1a0f07'; fillScreen(ctx);
       const p = ev.plaque;
       vText(ctx, 'HALL OF FAME', 512, 120, 46, { align: 'center', color: '#f1d58a', weight: 0.18 });
       if (p) {
@@ -766,7 +771,7 @@ registerScreen('career', () => {
   function drawOverlay(ctx) {
     if (!overlay) return;
     const a = easeOutCubic(clamp(overlay.t / 0.4, 0, 1));
-    ctx.fillStyle = `rgba(0,0,0,${0.55 * a})`; ctx.fillRect(0, 0, 1024, 768);
+    ctx.fillStyle = `rgba(0,0,0,${0.55 * a})`; fillScreen(ctx);
     if (overlay.kind === 'welcome') {
       panel(ctx, 200, 230, 624, 260, { accentLen: 260 });
       vText(ctx, 'ROAD TO GLORY', 512, 290, 34, { align: 'center', color: '#ffd23a', weight: 0.18 });
@@ -817,7 +822,7 @@ registerScreen('career', () => {
     draw(ctx) {
       if (mode === 'create') { drawCreate(ctx); return; }
       if (!c) return;
-      ctx.drawImage(roomCanvas(c), 0, 0, 1024, 768);
+      ctx.drawImage(roomCanvas(c), SCREEN.x, 0, SCREEN.w, 768);
       drawStatusCard(ctx);
       // the last headline, like a ticker on the desk TV
       if (c.news[0]) { glossBar(ctx, 40, 186, 520, 30, '#38383e', '#0c0c0f', false); text(ctx, c.news[0].h.slice(0, 64), 52, 207, { size: 12, weight: 800, color: '#ffd23a', spacing: 1 }); }

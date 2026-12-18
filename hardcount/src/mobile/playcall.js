@@ -20,6 +20,7 @@ export const CALL_CSS = `
 .hc-call .sp { flex: 1; }
 .hc-call .btn { flex: none; height: clamp(30px, 9.5vh, 38px); padding: 0 12px; border-radius: 999px; font-weight: 900; font-size: clamp(10px, 3.2vh, 13px); letter-spacing: 0.08em;
   background: #2b3242; border: 2px solid rgba(255,255,255,0.5) !important; color: #fff; }
+.hc-call .btn.pz { width: clamp(30px, 9.5vh, 38px); padding: 0; letter-spacing: 0; }
 .hc-call .btn.gold { background: linear-gradient(#ffd23a, #c99a12); color: #1a1400; border-color: #fff3b0 !important; }
 .hc-call .btn.on { background: #c4101f; border-color: #ffd23a !important; }
 .hc-call .tabs { display: flex; gap: 6px; overflow-x: auto; padding: 5px 0 6px; touch-action: pan-x; scrollbar-width: none; flex: none; }
@@ -59,6 +60,10 @@ export class PlayCall {
     const m = wb.m;
     this.el = el('div', 'hc-call', parent);
     const top = el('div', 'top', this.el);
+    // the pause menu is a tap away here too
+    const pz = el('button', 'btn pz', top, '❚❚');
+    pz.setAttribute('aria-label', 'Pause');
+    pz.addEventListener('click', () => { this.io.press('options'); setTimeout(() => this.io.release('options'), 90); });
     el('div', 'title', top, TITLE[wb.kind] || wb.tabs[0]?.name || 'CALL A PLAY');
     this.sit = el('div', 'sit', top, '');
     el('div', 'sp', top);

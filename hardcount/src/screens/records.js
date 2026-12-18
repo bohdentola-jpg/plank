@@ -4,25 +4,27 @@
 import { registerScreen, go } from '../main.js';
 import { input } from '../core/input.js';
 import { uiSound } from '../core/menu.js';
-import { vText, text, hints, C } from '../core/ui.js';
+import { vText, text, hints, C, SCREEN, fillScreen } from '../core/ui.js';
 import { clamp, easeOutCubic } from '../core/util.js';
 import { loadRecords, RECORD_NAMES } from '../data/records.js';
 import { music } from '../audio/music.js';
 
 function woodWall(ctx) {
-  const g = ctx.createLinearGradient(0, 0, 1024, 0);
+  // (the whole screen: wider than 1024 on a phone)
+  const g = ctx.createLinearGradient(SCREEN.x, 0, SCREEN.x + SCREEN.w, 0);
   g.addColorStop(0, '#2a160b'); g.addColorStop(0.5, '#3b2111'); g.addColorStop(1, '#24130a');
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 1024, 768);
+  fillScreen(ctx);
   // planks
-  for (let i = 0; i < 9; i++) {
-    const x = i * 120 + ((i * 37) % 23);
+  const i0 = SCREEN.x < 0 ? Math.floor(SCREEN.x / 120) - 1 : 0;   // (a wide screen's extra planks to the left)
+  for (let i = i0; i < Math.ceil((SCREEN.x + SCREEN.w) / 120); i++) {
+    const x = i * 120 + ((((i * 37) % 23) + 23) % 23);
     ctx.fillStyle = 'rgba(0,0,0,0.35)';
     ctx.fillRect(x, 0, 2, 768);
     for (let k = 0; k < 14; k++) {
       ctx.strokeStyle = `rgba(${90 + k * 3},${50 + k},${20},0.07)`;
       ctx.beginPath();
-      const y0 = (k * 61 + i * 17) % 768;
+      const y0 = (((k * 61 + i * 17) % 768) + 768) % 768;
       ctx.moveTo(x + 6, y0);
       ctx.bezierCurveTo(x + 40, y0 + 30, x + 80, y0 - 20, x + 116, y0 + 12);
       ctx.stroke();
@@ -32,7 +34,7 @@ function woodWall(ctx) {
   const r = ctx.createRadialGradient(512, -80, 40, 512, 120, 760);
   r.addColorStop(0, 'rgba(255,220,160,0.28)'); r.addColorStop(1, 'rgba(0,0,0,0.55)');
   ctx.fillStyle = r;
-  ctx.fillRect(0, 0, 1024, 768);
+  fillScreen(ctx);
 }
 
 function plaque(ctx, x, y, w, h, title, lines, glint = 0) {

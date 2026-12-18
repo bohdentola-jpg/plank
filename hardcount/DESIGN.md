@@ -311,6 +311,16 @@ built file) or the URL has `mobile=1`. Then `main.js` starts
 lines (first run only, so a changed setting sticks), and its players drop to
 the low-detail model nearer the camera (`lodFar` 20 m, not 48).
 
+- The picture: on a phone the renderer runs in fill mode (`new Renderer(canvas,
+  { fill: true })`). The 3D picture takes the screen's own shape (never narrower
+  than 4:3), with no tube, no glass curvature and no tube edge. The 1024 × 768 UI
+  sits centred in a wider UI layer (`renderer.uiW`, `uiX0`), so every screen lays
+  out just as it does on the TV. Backdrops and dimmers that should reach the edges
+  use `SCREEN` / `fillScreen()` from `ui.js`. `render()` gives every camera the
+  picture's aspect, and `cam.project()`, `clientToUI()` and the overlay's
+  `uiToClient()` follow the wide layout. The broadcast camera fits the formation
+  into the middle 85% of a phone's width (its edges are under the thumbs), from
+  closer than on the TV, so the men are bigger.
 - Input: `input.enableTouch()` returns a virtual pad `{ lx, ly, r2, held, taps,
   flick, menu }` that `input.update()` merges into player 1 like a third
   controller (`held` buttons are down, `taps` are down for one frame, `menu`
@@ -324,9 +334,10 @@ the low-detail model nearer the camera (`lodFar` 20 m, not 48).
   the stick leans) or `'flick:up'` (the hit stick). Every other screen gets the
   menu pad (none on the boot screen, where a tap anywhere turns the TV on).
 - Receivers: `touchBadges()` numbers them 1–4 left to right as the play lines
-  up, fixed for the play. The overlay places each number over his head by
-  inverting the tube's barrel curvature (`uiToClient`). A tap presses his
-  button, so it throws a touch pass, and a hold throws a bullet.
+  up, fixed for the play. Each is a small disc whose pointer touches the top of
+  his helmet (`receiverIcons()`'s `tip`), so it never covers him; its tap area
+  is a little bigger than the disc. A tap presses his button, so it throws a
+  touch pass, and a hold throws a bullet.
 - Play calling: while `touchHud().call` holds a wristband, `src/mobile/playcall.js`
   draws its plays as cards (the same play art) and calling one sets `wb.done`
   exactly as the pad would. On a phone the canvas HUD leaves out what the

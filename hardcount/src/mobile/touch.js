@@ -12,6 +12,12 @@ import { PlayCall, CALL_CSS } from './playcall.js';
 
 const CSS = `
 html, body { touch-action: none; overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+/* the picture fills the phone edge to edge: no tube, no glass (held upright it keeps
+   the tube, under the card that says to turn the phone sideways) */
+@media (orientation: landscape) {
+  #tv-screen { width: 100vw; height: 100vh; height: 100dvh; border-radius: 0; box-shadow: none; }
+  #tv-glass { display: none; }
+}
 #hc-touch { position: fixed; inset: 0; z-index: 20; pointer-events: none; touch-action: none;
   font-family: "Franklin Gothic Medium", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
   --pad-l: max(10px, env(safe-area-inset-left)); --pad-r: max(12px, env(safe-area-inset-right));
@@ -54,15 +60,21 @@ html, body { touch-action: none; overscroll-behavior: none; -webkit-touch-callou
 .hc-pause { position: absolute; left: var(--pad-l); top: var(--pad-t); width: 42px; height: 42px; border-radius: 10px; pointer-events: auto;
   background: rgba(12,14,20,0.6); border: 2px solid rgba(255,255,255,0.35) !important; font-size: 15px; font-weight: 900; letter-spacing: -0.12em; }
 
-/* the receivers' numbers */
-.hc-badges { position: absolute; inset: 0; }
-.hc-badge { position: absolute; left: 0; top: 0; width: clamp(34px, 11.5vh, 46px); height: clamp(34px, 11.5vh, 46px); margin: calc(clamp(34px, 11.5vh, 46px) * -0.5) 0 0 calc(clamp(34px, 11.5vh, 46px) * -0.5);
-  border-radius: 50%; display: none; align-items: center; justify-content: center; font-weight: 900; font-size: clamp(16px, 6vh, 24px);
-  background: radial-gradient(circle at 40% 32%, #2c3550, #101624 65%); border: 3px solid #ffd23a; box-shadow: 0 3px 8px rgba(0,0,0,0.6);
-  text-shadow: 0 2px 2px rgba(0,0,0,0.6); pointer-events: none; opacity: 0.7; }
+/* the receivers' numbers: a small disc over each man's helmet, its pointer touching
+   the helmet (the point it's placed at), so the man himself stays in view. The tap
+   area is bigger than the disc (::before) */
+.hc-badges { position: absolute; inset: 0; --bd: clamp(21px, 6.6vh, 27px); --tip: 5px; }
+.hc-badge { --ring: #ffd23a; position: absolute; left: 0; top: 0; width: var(--bd); height: var(--bd);
+  margin: calc(-1 * (var(--bd) + var(--tip) + 1px)) 0 0 calc(var(--bd) * -0.5);
+  border-radius: 50%; display: none; align-items: center; justify-content: center; font-weight: 900; font-size: clamp(12px, 4vh, 16px); line-height: 1;
+  background: radial-gradient(circle at 40% 32%, #2c3550, #101624 65%); border: 2px solid var(--ring); box-shadow: 0 2px 5px rgba(0,0,0,0.55);
+  text-shadow: 0 1px 2px rgba(0,0,0,0.6); pointer-events: none; opacity: 0.75; }
+.hc-badge::after { content: ''; position: absolute; left: 50%; top: 100%; margin-left: calc(var(--tip) * -1);
+  border-left: var(--tip) solid transparent; border-right: var(--tip) solid transparent; border-top: var(--tip) solid var(--ring); }
+.hc-badge::before { content: ''; position: absolute; inset: -9px -9px -6px; border-radius: 50%; }
 .hc-badge.show { display: flex; }
 .hc-badge.live { pointer-events: auto; opacity: 1; }
-.hc-badge.open { border-color: #4dff8c; } .hc-badge.close { border-color: #ffd23a; } .hc-badge.covered { border-color: #ff5a5a; }
+.hc-badge.open { --ring: #4dff8c; } .hc-badge.close { --ring: #ffd23a; } .hc-badge.covered { --ring: #ff5a5a; }
 
 /* a two-way question: the toss, a penalty */
 .hc-choice { position: absolute; left: 0; right: 0; bottom: calc(var(--pad-b) + 14vh); display: none; justify-content: center; gap: 4vw; pointer-events: none; }
@@ -197,12 +209,12 @@ function endStick() {
 }
 
 // ---------------------------------------------------------------- the picture
-/** A UI-canvas point (1024 × 768) → where the curved CRT picture shows it on the page. */
+/** A UI-canvas point (1024 × 768, centred on a wide screen) → where the picture shows it on the page. */
 function uiToClient(x, y) {
   const r = game.renderer;
   const cv = r.canvas.getBoundingClientRect();
-  const k = (r.post?.curvature || 0) * (0.3 + 0.7 * (r.crt ?? 1));
-  const sx = x / 1024 - 0.5, sy = (1 - y / 768) - 0.5;
+  const k = r.curveK();
+  const sx = (x + r.uiX0) / r.uiW - 0.5, sy = (1 - y / 768) - 0.5;
   // the shader samples source s = c (1 + k|c|²) at screen point c: find c
   let cx = sx, cy = sy;
   for (let i = 0; i < 4; i++) { const f = 1 + k * (cx * cx + cy * cy); cx = sx / f; cy = sy / f; }

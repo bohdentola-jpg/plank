@@ -3,7 +3,7 @@
 // two cents) and knows when a drill with an ending — the field goal ladder,
 // the two-minute drill — is over. The match screen asks it at the seams of
 // its loop: onSnap, after the sim applies a play's result, and when it draws.
-import { text, vText, hints, panel, C } from '../core/ui.js';
+import { text, vText, hints, panel, C, fillScreen } from '../core/ui.js';
 import { store } from '../core/settings.js';
 import { clamp } from '../core/util.js';
 import { glossBar, shadeHex, lum, fmtClock } from './hud.js';
@@ -374,7 +374,7 @@ export class Drill {
     if (!o) return;
     ctx.save();
     ctx.fillStyle = 'rgba(2,4,8,0.5)';
-    ctx.fillRect(0, 0, 1024, 768);
+    fillScreen(ctx);
     panel(ctx, 262, 214, 500, 290, { accent: o.win ? '#7dff9a' : C.red, accentLen: 300 });
     text(ctx, this.name, 300, 258, { size: 14, weight: 900, color: C.dim, spacing: 3 });
     vText(ctx, o.title, 300, 304, o.title.length > 18 ? 26 : 34, { color: o.win ? '#ffd23a' : '#ffffff', weight: 0.2 });

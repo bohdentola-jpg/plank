@@ -60,7 +60,10 @@ export class CameraDirector {
         const deep = s.deep ? 1 : 0;
         const low = s.shot === 'low';
         const vfov = low ? 50 : 54;
-        const halfH = Math.tan((vfov / 2) * Math.PI / 180) * (4 / 3);   // half-width per yard of distance
+        // (a phone's wider picture fits the formation from closer, so the men are bigger,
+        // though only into its middle: its edges are where the thumbs and the buttons are)
+        const a = this.cam.aspect, fitA = a > 1.34 ? Math.max(4 / 3, Math.min(a, 1.85) * 0.85) : a;
+        const halfH = Math.tan((vfov / 2) * Math.PI / 180) * fitA;   // half-width per yard of distance
         const need = clamp((s.spreadX ?? 10) + 2, 7, 22) / halfH;
         const base = low ? 12 : 15.5;
         const dist = Math.max(base, need) + deep * 4 + (s.kind === 'kickoff' ? 5 : 0);
@@ -234,11 +237,11 @@ export class CameraDirector {
     this.cam.updateProjectionMatrix();
   }
 
-  /** World point → UI canvas coordinates (1024×768), or null when behind the camera. */
+  /** World point → UI canvas coordinates (1024×768, wider on a phone), or null when behind the camera. */
   project(p, out = { x: 0, y: 0, z: 0 }) {
     v.set(p.x, p.y, p.z).project(this.cam);
     if (v.z > 1 || v.z < -1) return null;
-    out.x = (v.x + 1) * 512;
+    out.x = 512 + v.x * 384 * this.cam.aspect;
     out.y = (1 - v.y) * 384;
     out.z = v.z;
     return out;

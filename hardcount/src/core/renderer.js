@@ -1,11 +1,13 @@
 // The picture pipeline. Every frame:
-//   3D scene → HDR multisampled target (internal res, e.g. 800×600)
+//   3D scene → HDR multisampled target (internal res, e.g. 800×600; on a phone,
+//   fill mode, as wide as its screen: no tube, no curved glass)
 //   → bloom mip chain (13-tap down / tent up)
 //   → final CRT pass to the canvas: chromatic aberration, speed blur, bloom,
 //     ACES tonemap, grade, 2D UI layer composited *under the glass* (so menus
 //     get the same curvature, scanlines, and static), grain, snow, tearing,
 //     vignette, power-on/off collapse.
 import * as THREE from 'three';
+import { SCREEN } from './ui.js';
 
 const FS_VERT = /* glsl */`
 varying vec2 vUv;
@@ -89,6 +91,7 @@ uniform float maskStr;
 uniform float uiAlpha;
 uniform float power;
 uniform float sceneOn;
+uniform float edgeSoft;
 varying vec2 vUv;
 
 float hash12(vec2 p) {
@@ -206,9 +209,11 @@ void main() {
   col = mix(col, vec3(1.0), flash);
   col *= (1.0 - fade) * bright;
 
-  // --- outside the tube
-  vec2 edge = smoothstep(vec2(0.0), vec2(0.004), uv) * smoothstep(vec2(0.0), vec2(0.004), 1.0 - uv);
-  col *= edge.x * edge.y;
+  // --- outside the tube (a phone's flat picture has no tube edge)
+  if (edgeSoft > 0.0) {
+    vec2 edge = smoothstep(vec2(0.0), vec2(edgeSoft), uv) * smoothstep(vec2(0.0), vec2(edgeSoft), 1.0 - uv);
+    col *= edge.x * edge.y;
+  }
   if (power < 0.999) col *= smoothstep(0.0, 0.05, power);
 
   gl_FragColor = vec4(max(col, 0.0), 1.0);
@@ -247,8 +252,13 @@ function fsTriangle() {
 }
 
 export class Renderer {
-  constructor(canvas) {
+  /** opts.fill: the picture fills the canvas whatever its shape (a phone) instead of a 4:3 tube */
+  constructor(canvas, opts = {}) {
     this.canvas = canvas;
+    this.fill = !!opts.fill;
+    this.aspect = 4 / 3;   // the picture's width / height (fill mode: the screen's, never narrower than 4:3)
+    this.uiW = 1024;       // the UI layer's width in UI units: 1024 × 768 in the middle of it
+    this.uiX0 = 0;         // where that 1024 starts
     this.gl = new THREE.WebGLRenderer({
       canvas, antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false,
     });
@@ -307,13 +317,15 @@ export class Renderer {
         grain: { value: 0 }, staticAmt: { value: 0 }, scanline: { value: 0 }, curvature: { value: 0 },
         radialBlur: { value: 0 }, blurCenter: { value: new THREE.Vector2(0.5, 0.5) },
         flash: { value: 0 }, fade: { value: 0 }, interference: { value: 0 }, maskStr: { value: 0 },
-        uiAlpha: { value: 1 }, power: { value: 0 }, sceneOn: { value: 1 },
+        uiAlpha: { value: 1 }, power: { value: 0 }, sceneOn: { value: 1 }, edgeSoft: { value: 0.004 },
       },
     });
 
     this.targets = null;
     this.resize();
     window.addEventListener('resize', () => this.resize());
+    // (the page's own layout can change the canvas's size too: the phone's styles arrive later)
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => this.resize()).observe(canvas);
   }
 
   /** Internal 3D resolution (lines). 480 = PS2-crunchy, 600 default, 720 sharp. */
@@ -340,7 +352,7 @@ export class Renderer {
       for (const t of this.targets.mips) t.dispose();
     }
     const h = this.internalLines;
-    const w = Math.round(h * 4 / 3);
+    const w = Math.round(h * this.aspect);
     const type = this.hdr ? THREE.HalfFloatType : THREE.UnsignedByteType;
     // 24-bit depth (three's default for multisampled targets is 16-bit, which
     // z-fights badly between the road and the ground beneath it)
@@ -372,23 +384,36 @@ export class Renderer {
     this.gl.setSize(cw, ch, false);
     this.displayW = cw;
     this.displayH = ch;
+    // the picture's shape: the tube's 4:3, or (fill) the whole screen's
+    const aspect = this.fill && rect.height > 0 ? Math.max(4 / 3, Math.round((rect.width / rect.height) * 1000) / 1000) : 4 / 3;
+    const reshaped = aspect !== this.aspect;
+    this.aspect = aspect;
+    this.uiW = Math.round(768 * aspect);
+    this.uiX0 = (this.uiW - 1024) / 2;
+    SCREEN.x = -this.uiX0;
+    SCREEN.w = this.uiW;
     // UI backing store: crisp at the display size, capped
     const scale = Math.min(1.6, Math.max(0.75, ch / 768));
     this.uiScale = scale;
-    this.uiCanvas.width = Math.round(1024 * scale);
+    this.uiCanvas.width = Math.round(this.uiW * scale);
     this.uiCanvas.height = Math.round(768 * scale);
     this.uiTex.dispose();
     this.uiTex.needsUpdate = true;
-    if (!this.targets) this._buildTargets();
+    if (!this.targets || reshaped) this._buildTargets();
     this.finalMat.uniforms.resolution.value.set(cw, ch);
   }
 
-  /** Begin a UI frame: clears the canvas and returns a ctx in 1024×768 units. */
+  /** The glass curvature the picture is drawn with right now (none on a phone's flat picture). */
+  curveK() {
+    return this.fill ? 0 : this.post.curvature * (0.3 + 0.7 * this.crt);
+  }
+
+  /** Begin a UI frame: clears the canvas and returns a ctx in 1024×768 units (centred on a wide screen). */
   beginUI() {
     const ctx = this.uiCtx;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, this.uiCanvas.width, this.uiCanvas.height);
-    ctx.setTransform(this.uiScale, 0, 0, this.uiScale, 0, 0);
+    ctx.setTransform(this.uiScale, 0, 0, this.uiScale, this.uiX0 * this.uiScale, 0);
     return ctx;
   }
 
@@ -425,6 +450,11 @@ export class Renderer {
     const p = this.post;
     const t = this.targets;
     const hasScene = !!(scene && camera) && this.sceneOn;
+    // every camera shows the picture's shape (the screens make theirs at 4:3)
+    if (camera?.isPerspectiveCamera && camera.aspect !== this.aspect) {
+      camera.aspect = this.aspect;
+      camera.updateProjectionMatrix();
+    }
 
     if (hasScene) {
       gl.setRenderTarget(t.scene);
@@ -470,12 +500,13 @@ export class Renderer {
     u.gain.value.fromArray(p.gain);
     u.saturation.value = p.saturation;
     u.contrast.value = p.contrast;
-    u.vignette.value = p.vignette;
+    u.vignette.value = p.vignette * (this.fill ? 0.6 : 1);
     const crt = this.crt;
     u.aberration.value = p.aberration * crt;
     u.grain.value = p.grain * (0.35 + 0.65 * crt);
     u.scanline.value = p.scanline * crt;
-    u.curvature.value = p.curvature * (0.3 + 0.7 * crt);
+    u.curvature.value = this.curveK();
+    u.edgeSoft.value = this.fill ? 0 : 0.004;
     u.maskStr.value = p.maskStr * crt;
     u.staticAmt.value = Math.max(p.staticAmt, fx.staticAmt || 0);
     u.flash.value = Math.max(p.flash, fx.flash || 0);
@@ -494,20 +525,21 @@ export class Renderer {
   }
 
   /**
-   * Map a client (mouse) position to UI coordinates (1024×768), undoing the
-   * glass curvature so clicks land where things are drawn.
+   * Map a client (mouse) position to UI coordinates (1024×768; on a wide screen the
+   * edges are below 0 and past 1024), undoing the glass curvature so clicks land
+   * where things are drawn.
    */
   clientToUI(clientX, clientY) {
     const r = this.canvas.getBoundingClientRect();
     let x = (clientX - r.left) / r.width;
     let y = 1 - (clientY - r.top) / r.height;
     // invert uv' = 0.5 + c(1 + k|c|²) by fixed-point iteration (screen → source)
-    const k = this.post.curvature * (0.3 + 0.7 * this.crt);
+    const k = this.curveK();
     const tx = x - 0.5, ty = y - 0.5;
     // we want the source uv that the shader samples for this fragment: it's forward, not inverse
     const r2 = tx * tx + ty * ty;
     const sx = 0.5 + tx * (1 + k * r2);
     const sy = 0.5 + ty * (1 + k * r2);
-    return { x: sx * 1024, y: (1 - sy) * 768 };
+    return { x: sx * this.uiW - this.uiX0, y: (1 - sy) * 768 };
   }
 }

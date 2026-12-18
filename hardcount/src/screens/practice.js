@@ -6,7 +6,7 @@ import { registerScreen, go } from '../main.js';
 import { input } from '../core/input.js';
 import { store } from '../core/settings.js';
 import { uiSound } from '../core/menu.js';
-import { vText, text, hints, paragraph } from '../core/ui.js';
+import { vText, text, hints, paragraph, SCREEN, fillScreen } from '../core/ui.js';
 import { clamp, makeRng } from '../core/util.js';
 import { TEAMS } from '../data/teams.js';
 import { drawLogo } from '../gfx/logos.js';
@@ -14,16 +14,17 @@ import { music } from '../audio/music.js';
 import { DRILLS, bestLine, loadBests } from '../match/practice.js';
 
 function grass(ctx) {
+  const X = SCREEN.x, Wd = SCREEN.w;   // the whole screen (wider than 1024 on a phone)
   ctx.fillStyle = '#2d5f2a';
-  ctx.fillRect(0, 0, 1024, 768);
-  for (let i = 0; i < 12; i++) { ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.04)'; ctx.fillRect(0, i * 64, 1024, 64); }
+  fillScreen(ctx);
+  for (let i = 0; i < 12; i++) { ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.04)'; ctx.fillRect(X, i * 64, Wd, 64); }
   ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 6;
-  ctx.beginPath(); ctx.moveTo(0, 150); ctx.lineTo(1024, 110); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(X, 150 - X * (40 / 1024)); ctx.lineTo(X + Wd, 150 - (X + Wd) * (40 / 1024)); ctx.stroke();
   const rng = makeRng(4);
-  for (let i = 0; i < 1600; i++) { ctx.fillStyle = `rgba(${rng() < 0.5 ? '20,50,18' : '90,140,70'},0.25)`; ctx.fillRect(rng() * 1024, rng() * 768, 1, 3); }
+  for (let i = 0; i < Math.round(1600 * Wd / 1024); i++) { ctx.fillStyle = `rgba(${rng() < 0.5 ? '20,50,18' : '90,140,70'},0.25)`; ctx.fillRect(X + rng() * Wd, rng() * 768, 1, 3); }
   const v = ctx.createRadialGradient(512, 384, 200, 512, 384, 700);
   v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.55)');
-  ctx.fillStyle = v; ctx.fillRect(0, 0, 1024, 768);
+  ctx.fillStyle = v; fillScreen(ctx);
 }
 
 registerScreen('practice', () => {

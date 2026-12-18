@@ -9,6 +9,16 @@ import { clamp } from './util.js';
 export const W = 1024;
 export const H = 768;
 
+/**
+ * The whole visible screen in UI units. Everything is laid out in 1024 × 768, but a
+ * phone's picture fills its wider screen: the 1024 × 768 stays in the middle and the
+ * screen runs from SCREEN.x (0 or less) for SCREEN.w (1024 or more). The renderer
+ * keeps it current; backdrops that should reach the edges use it.
+ */
+export const SCREEN = { x: 0, w: 1024 };
+/** Fill the whole screen (not just the 1024 × 768 middle) with the current fill style. */
+export function fillScreen(ctx, y = 0, h = 768) { ctx.fillRect(SCREEN.x, y, SCREEN.w, h); }
+
 export const C = {
   panel: 'rgba(11,11,13,0.82)',
   panel2: 'rgba(20,20,24,0.88)',

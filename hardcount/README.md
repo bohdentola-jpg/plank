@@ -37,10 +37,12 @@ is player 2.
 
 **`hardcount/dist/hardcount-mobile.html`** is the whole game in one file (about
 1.8 MB, nothing else to download). Put it on the phone and open it in the
-browser, held sideways. It plays like the mobile football games:
+browser, held sideways. On a phone the picture fills the whole screen (no TV
+tube) with the controls over it, and it plays like the mobile football games:
 
 - **Play calling**: formation tabs across the top, every play a card with its
-  diagram. Tap a card to call it, or **COACH'S PICK**. **FLIP** mirrors it.
+  diagram. Tap a card to call it, or **COACH'S PICK**. **FLIP** mirrors it, and
+  ❚❚ pauses.
 - **The stick**: put your left thumb down anywhere low on the left and it
   appears there. Push it all the way out to sprint.
 - **The ACTION button** (big, bottom right) does whatever the moment needs:
@@ -49,9 +51,9 @@ browser, held sideways. It plays like the mobile football games:
   **KICK** → **POWER** → **ACCURACY** on the kick meter. Beside it are the
   moves for that moment: **SPIN**, **STIFF ARM** and **HURDLE** with the ball;
   **HIT STICK**, **STRIP** and **SWITCH** next to the ball carrier.
-- **Throwing**: the receivers have numbers over their heads, 1 to 4 left to
-  right, with rings that show who's open (green), tight (gold) or covered
-  (red). Tap a number for a touch pass, or hold it for a bullet.
+- **Throwing**: each receiver has a small numbered marker just above his
+  helmet, 1 to 4 left to right, colored by who's open (green), tight (gold) or
+  covered (red). Tap a number for a touch pass, or hold it for a bullet.
 - The coin toss and penalties ask with two big buttons. The ❚❚ button pauses.
   Menus (and Road to Glory's phone) get an on-screen d-pad and ✕ ◯ □ △.
 

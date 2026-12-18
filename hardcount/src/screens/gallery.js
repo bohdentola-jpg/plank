@@ -734,7 +734,7 @@ registerScreen('gallery', () => {
         if (!it.label || !it.model) continue;
         v.set(it.A.x, (it.A.y || 0) + (mode === 'closeup' ? 1.55 : -0.05), it.A.z).project(camera);
         if (v.z > 1) continue;
-        const x = (v.x + 1) * 512, y = (1 - v.y) * 384;
+        const x = 512 + v.x * 384 * camera.aspect, y = (1 - v.y) * 384;
         text(ctx, it.label.toUpperCase(), x, y + 14, { size: 11, align: 'center', color: '#e8eefc', weight: 700 });
         if ((freezeT === null || keyName) && it.action && it.A.action) text(ctx, it.A.action.t.toFixed(2), x, y + 27, { size: 10, align: 'center', color: '#ff3a2c' });
       }

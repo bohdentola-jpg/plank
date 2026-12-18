@@ -4,7 +4,7 @@
 import { registerScreen, go } from '../main.js';
 import { input } from '../core/input.js';
 import { uiSound } from '../core/menu.js';
-import { C, vText, text, hints, panel, paragraph, padGlyph, usingPad, keyCap } from '../core/ui.js';
+import { C, vText, text, hints, panel, paragraph, padGlyph, usingPad, keyCap, fillScreen } from '../core/ui.js';
 import { clamp, makeRng } from '../core/util.js';
 import { OFFENSE } from '../sim/plays/offense.js';
 import { DEFENSE } from '../sim/plays/defense.js';
@@ -126,10 +126,10 @@ registerScreen('playbook', () => {
     },
     draw(ctx) {
       // the coaches' room wall
-      ctx.fillStyle = '#2a2d33'; ctx.fillRect(0, 0, 1024, 768);
+      ctx.fillStyle = '#2a2d33'; fillScreen(ctx);
       const lamp = ctx.createRadialGradient(660, 80, 30, 660, 300, 700);
       lamp.addColorStop(0, 'rgba(255,236,190,0.25)'); lamp.addColorStop(1, 'rgba(0,0,0,0.5)');
-      ctx.fillStyle = lamp; ctx.fillRect(0, 0, 1024, 768);
+      ctx.fillStyle = lamp; fillScreen(ctx);
       const tb = tabs[tab];
       const p = tb.plays[sel];
       // the list

@@ -5,7 +5,7 @@ import { registerScreen, game, go } from '../main.js';
 import { input } from '../core/input.js';
 import { audio } from '../audio/audio.js';
 import { sfx } from '../audio/sfx.js';
-import { text } from '../core/ui.js';
+import { text, fillScreen } from '../core/ui.js';
 
 registerScreen('boot', () => {
   let on = false;
@@ -39,7 +39,7 @@ registerScreen('boot', () => {
       // a moment of "NO SIGNAL" blue as the tube warms up
       if (t > 0.5 && t < 1.4) {
         ctx.fillStyle = `rgba(20,40,160,${Math.min(1, (t - 0.5) * 3) * 0.8})`;
-        ctx.fillRect(0, 0, 1024, 768);
+        fillScreen(ctx);
         text(ctx, 'AV 1', 70, 90, { size: 30, color: '#e8ffe8', weight: 800, font: '"Consolas", monospace' });
       }
     },
