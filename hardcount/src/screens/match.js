@@ -15,6 +15,7 @@ import { C, vText, vWidth, text, hints, osd, panel, padGlyph, usingPad, usingPad
 import { Menu, uiSound } from '../core/menu.js';
 import { clamp, easeOutCubic, makeRng } from '../core/util.js';
 import { Match } from '../sim/match.js';
+import { qbCanThrow } from '../sim/user.js';
 import * as RULES from '../sim/rules.js';
 import { getTeam, TEAMS } from '../data/teams.js';
 import { cpuCalls, cpuDefenseFor, specialDefenseFor } from '../sim/ai/playcall.js';
@@ -934,7 +935,7 @@ class MatchScreen {
     vText(ctx, 'CONTROLS', 150, 148, 30, { color: '#fff', weight: 0.2 });
     const cols = [
       ['PRE-SNAP (OFFENSE)', [['cross', 'SNAP'], ['square', 'HARD COUNT'], ['triangle', 'AUDIBLE'], ['r1', 'HOT ROUTE'], ['l1', 'MOTION'], ['touch', 'TIMEOUT'], ['create', 'INSTANT REPLAY']]],
-      ['PASSING', [['cross', 'THROW TO ✕'], ['circle', 'THROW TO ◯'], ['square', 'THROW TO □'], ['triangle', 'THROW TO △'], ['l1', 'PUMP FAKE'], ['r3', 'THROW AWAY'], ['l2', 'LEAD THE THROW (HOLD)']]],
+      ['PASSING', [['cross', 'THROW TO ✕'], ['circle', 'THROW TO ◯'], ['square', 'THROW TO □'], ['triangle', 'THROW TO △'], ['l1', 'PUMP FAKE'], ['r3', 'THROW AWAY'], ['l3', 'TUCK AND RUN'], ['l2', 'LEAD THE THROW (HOLD)']]],
       ['BALL CARRIER', [['r2', 'SPRINT'], ['square', 'STIFF ARM'], ['circle', 'SPIN'], ['triangle', 'HURDLE'], ['cross', 'DIVE'], ['l1', 'LATERAL'], ['r1', 'PROTECT BALL'], ['rstick', 'JUKE / TRUCK / SPIN']]],
       ['DEFENSE', [['circle', 'SWITCH PLAYER'], ['cross', 'DIVE TACKLE'], ['square', 'STRIP'], ['triangle', 'JUMP / SWAT'], ['rstick', 'HIT STICK ↑ / CUT ↓'], ['r2', 'SPRINT']]],
     ];
@@ -943,8 +944,8 @@ class MatchScreen {
       text(ctx, title, x, y, { size: 14, weight: 900, color: C.accent, spacing: 2 });
       list.forEach(([b, l], k) => {
         const yy = y + 28 + k * 25;
-        if (usingPad()) padGlyph(ctx, { r1: 'R1', l1: 'L1', r2: 'R2', l2: 'L2', r3: 'R3', create: 'CREATE', touch: 'TOUCHPAD', rstick: 'rstick' }[b] || b, x + 12, yy - 5, 10);
-        else keyCap(ctx, { cross: 'K', circle: 'L', square: 'J', triangle: 'I', l1: 'Q', r1: 'E', l2: 'Z', r2: 'SHIFT', r3: 'V', create: 'R', touch: 'T', rstick: 'ARROWS' }[b] || b, x + 14, yy - 5, 18);
+        if (usingPad()) padGlyph(ctx, { r1: 'R1', l1: 'L1', r2: 'R2', l2: 'L2', r3: 'R3', l3: 'L3', create: 'CREATE', touch: 'TOUCHPAD', rstick: 'rstick' }[b] || b, x + 12, yy - 5, 10);
+        else keyCap(ctx, { cross: 'K', circle: 'L', square: 'J', triangle: 'I', l1: 'Q', r1: 'E', l2: 'Z', r2: 'SHIFT', r3: 'V', l3: 'C', create: 'R', touch: 'T', rstick: 'ARROWS' }[b] || b, x + 14, yy - 5, 18);
         text(ctx, l, x + 44, yy, { size: 14, weight: 700, color: '#e6ebf5' });
       });
     });
@@ -1238,12 +1239,22 @@ class MatchScreen {
     out.stick = true;
     const dist = (e) => Math.hypot(e.x - u.x, e.z - u.z);
     if (b.carrier === u) {
-      out.badges = this.touchBadges(true);
-      if (out.badges.length) { out.action = btn('THROW AWAY', 'r3'); return out; }
+      // in the pocket: a number throws to that man, SCRAMBLE tucks it and runs, and
+      // THROW AWAY sits small beside it (out of the way of the thumb)
+      if (qbCanThrow(m, u)) {
+        // (wrapped up he can't get it off: the numbers dim)
+        out.badges = this.touchBadges(u.standing && u.state !== 'wrapped');
+        out.action = btn('SCRAMBLE', 'l3');
+        out.chips = [{ ...btn('THROW AWAY', 'r3'), small: true }];
+        return out;
+      }
       if (u === m.qb && m.playKind === 'option' && !m.optionDone) { out.action = btn('PITCH', 'l1'); return out; }
+      // the handoff takes care of itself
+      if (u === m.qb && !m.handedOff && (m.playKind === 'run' || (m.playKind === 'trick' && m.play?.run)) && !m.mesh?.done) return out;
       if (u.mem.caughtInEZ && !u.mem.leftEZ && m.field.inOwnEndZone(u.z, m.dirFor(u))) out.action = btn('TAKE A KNEE', 'triangle');
       else out.action = btn('JUKE', 'juke');
-      out.chips = [btn('SPIN', 'circle'), btn('STIFF ARM', 'square'), btn('HURDLE', 'triangle')];
+      // (a quarterback on the run gets down with a slide instead of hurdling)
+      out.chips = [btn('SPIN', 'circle'), btn('STIFF ARM', 'square'), u.p?.pos === 'QB' ? btn('SLIDE', 'l2') : btn('HURDLE', 'triangle')];
       return out;
     }
     if (b.state === 'air' && b.kicked && (u.asg?.type === 'returner' || u.asg?.type === 'puntReturner')) { out.action = btn('FAIR CATCH', 'triangle'); return out; }
@@ -1281,7 +1292,7 @@ class MatchScreen {
       // a man who was down when the numbers were dealt gets the next one when he's up
       if (!nums.has(ic.btn)) nums.set(ic.btn, nums.size + 1);
       const at = ic.tip || ic.p;   // just over his helmet
-      return { n: nums.get(ic.btn), btn: ic.btn, x: at.x, y: at.y, open: ic.open, live };
+      return { n: nums.get(ic.btn), btn: ic.btn, x: at.x, y: at.y, bx: ic.body?.x, by: ic.body?.y, open: ic.open, live };
     });
   }
 
@@ -1292,7 +1303,7 @@ class MatchScreen {
     if (!m.isUser(side)) return out;
     const qb = m.qb;
     const passing = (m.phase === 'presnap' && !this.walk && !['kickoff', 'fg', 'punt'].includes(m.playKind)) ||
-      (m.phase === 'live' && !KICK_KINDS.has(m.playKind) && qb && m.ball.carrier === qb && !m.handedOff && (m.los - qb.z) * m.offDir > -0.3 && m.userEnt[side] === qb);
+      (m.phase === 'live' && !KICK_KINDS.has(m.playKind) && qb && m.ball.carrier === qb && !m.handedOff && !qb.mem.tucked && (m.los - qb.z) * m.offDir > -0.3 && m.userEnt[side] === qb);
     if (!passing) return out;
     const ps = this.presnaps[side];
     const pick = ps && (ps.mode === 'hot' || ps.mode === 'motion');
@@ -1300,8 +1311,10 @@ class MatchScreen {
       if (!e || !e.standing) continue;
       const head = this.world.headOf(e.id);
       if (!head) continue;
-      // (a phone's number sits right on top of the helmet, its pointer touching it)
+      // (a phone's number sits right on top of the helmet, its pointer touching it; a
+      // tap down to his waist can count for him too)
       const tip = game.mobile ? this.cam.project({ x: head.x, y: head.y + 0.24, z: head.z }) : null;
+      const body = game.mobile ? this.cam.project({ x: head.x, y: Math.max(0.5, head.y - 0.8), z: head.z }) : null;
       head.y += 0.62;
       const p = this.cam.project(head);
       if (!p) continue;
@@ -1311,7 +1324,7 @@ class MatchScreen {
         for (const d of m.defense) if (d.standing) nd = Math.min(nd, Math.hypot(d.x - e.x, d.z - e.z));
         open = (nd - 2.2) / 3;
       }
-      out.push({ btn, p: { x: p.x, y: p.y }, tip: tip && { x: tip.x, y: tip.y }, open, big: pick, alpha: m.phase === 'presnap' && !pick ? 0.85 : 1, pad: usingPadFor(this.plFor(side)) });
+      out.push({ btn, p: { x: p.x, y: p.y }, tip: tip && { x: tip.x, y: tip.y }, body: body && { x: body.x, y: body.y }, open, big: pick, alpha: m.phase === 'presnap' && !pick ? 0.85 : 1, pad: usingPadFor(this.plFor(side)) });
     }
     return out;
   }

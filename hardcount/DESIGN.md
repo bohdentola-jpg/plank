@@ -335,9 +335,24 @@ the low-detail model nearer the camera (`lodFar` 20 m, not 48).
   menu pad (none on the boot screen, where a tap anywhere turns the TV on).
 - Receivers: `touchBadges()` numbers them 1–4 left to right as the play lines
   up, fixed for the play. Each is a small disc whose pointer touches the top of
-  his helmet (`receiverIcons()`'s `tip`), so it never covers him; its tap area
-  is a little bigger than the disc. A tap presses his button, so it throws a
-  touch pass, and a hold throws a bullet.
+  his helmet (`receiverIcons()`'s `tip`), so it never covers him. The discs
+  only show. While they're live the stick zone covers the whole picture and
+  hands out every touch (`badgeAt()`): one on or near a disc, or on the helmet
+  under it, presses that man's button. Away from the stick's corner (or with a
+  thumb already on the stick) his body counts too, down to `body` (his waist).
+  Anything else low on the left is the stick. So a throw never moves the stick,
+  and the stick never eats a throw. A tap throws a touch pass. A hold throws a
+  bullet: power is read at the release, and the sim also locks in a bullet once
+  the button has stayed down `BULLET_HOLD` (0.14 s) into the windup
+  (`sim/user.js`). The disc turns orange then.
+- The pocket: the numbers are live only while `qbCanThrow()` (`sim/user.js`) says a
+  throw can happen: not during a handoff or the option's ride (and they dim while
+  he's wrapped up, since he can't get it off then). Then the ACTION
+  button is SCRAMBLE (L3: `tuck()` sets `mem.tucked` and the CPU's scramble
+  phase, so the receivers break into the scramble drill and the coverage
+  reacts). THROW AWAY is a small chip beside it. A tucked quarterback is a ball
+  carrier for the rest of the play. He runs `chooseRunDir()`'s lane until the
+  stick steers him, and gets SLIDE among his moves.
 - Play calling: while `touchHud().call` holds a wristband, `src/mobile/playcall.js`
   draws its plays as cards (the same play art) and calling one sets `wb.done`
   exactly as the pad would. On a phone the canvas HUD leaves out what the

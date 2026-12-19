@@ -1,7 +1,7 @@
 // HARD COUNT on a phone: touch controls over the picture, the way the mobile
 // football games do it. A stick that appears under the left thumb (all the
 // way out is a sprint), one big ACTION button whose job changes with the
-// moment (SNAP, THROW AWAY, JUKE, TACKLE, SWITCH, KICK…) with a few moves
+// moment (SNAP, SCRAMBLE, JUKE, TACKLE, SWITCH, KICK…) with a few moves
 // beside it, the receivers' numbers over their heads to throw to (tap for a
 // touch pass, hold for a bullet), tap-to-call play cards, and a pad for the
 // menus. Everything feeds input.touch, a virtual pad on player one; the match
@@ -28,9 +28,13 @@ html, body { touch-action: none; overscroll-behavior: none; -webkit-touch-callou
 #hc-touch .hc-group { display: none; }
 #hc-touch[data-mode="play"] .hc-play, #hc-touch[data-mode="menu"] .hc-menu { display: block; }
 
-/* the stick: anywhere in the lower left, the base where the thumb lands */
+/* the stick: anywhere in the lower left, the base where the thumb lands. While the
+   receivers' numbers are up the whole picture listens, and each touch goes where it's
+   meant: on (or just off) a number it throws to him, anywhere else low on the left it's
+   the stick (see badgeAt) */
 .hc-stickzone { position: absolute; left: 0; bottom: 0; width: 46vw; height: 78vh; pointer-events: none; }
 .hc-stickzone.on { pointer-events: auto; }
+.hc-stickzone.wide { top: 0; right: 0; width: auto; height: auto; }
 .hc-stickbase { position: fixed; width: calc(var(--act) * 1.25); height: calc(var(--act) * 1.25); margin: calc(var(--act) * -0.625) 0 0 calc(var(--act) * -0.625);
   border-radius: 50%; background: radial-gradient(circle, rgba(10,12,18,0.18) 0%, rgba(10,12,18,0.42) 70%); border: 2px solid rgba(255,255,255,0.22);
   box-shadow: 0 0 0 1px rgba(0,0,0,0.4) inset; opacity: 0.5; transition: opacity 0.15s; }
@@ -56,13 +60,17 @@ html, body { touch-action: none; overscroll-behavior: none; -webkit-touch-callou
 .hc-chip.c0 { right: calc(var(--act) * 1.02); bottom: calc(var(--act) * 0.08); }
 .hc-chip.c1 { right: calc(var(--act) * 0.86); bottom: calc(var(--act) * 0.86); }
 .hc-chip.c2 { right: calc(var(--act) * 0.12); bottom: calc(var(--act) * 1.06); }
+/* a small one, for what you don't want to hit by accident (THROW AWAY beside SCRAMBLE) */
+.hc-chip.mini { width: calc(var(--chip) * 0.8); height: calc(var(--chip) * 0.8); font-size: clamp(8px, 2.5vh, 10px); border-width: 1.5px; padding: 0 3px; }
+.hc-chip.c0.mini { right: calc(var(--act) * 1.1); bottom: calc(var(--act) * 0.04); }
 
 .hc-pause { position: absolute; left: var(--pad-l); top: var(--pad-t); width: 42px; height: 42px; border-radius: 10px; pointer-events: auto;
   background: rgba(12,14,20,0.6); border: 2px solid rgba(255,255,255,0.35) !important; font-size: 15px; font-weight: 900; letter-spacing: -0.12em; }
 
 /* the receivers' numbers: a small disc over each man's helmet, its pointer touching
-   the helmet (the point it's placed at), so the man himself stays in view. The tap
-   area is bigger than the disc (::before) */
+   the helmet (the point it's placed at), so the man himself stays in view. They only
+   show: the stick zone underneath takes the touches and hands them out (badgeAt), so
+   the place to tap is bigger than the disc */
 .hc-badges { position: absolute; inset: 0; --bd: clamp(21px, 6.6vh, 27px); --tip: 5px; }
 .hc-badge { --ring: #ffd23a; position: absolute; left: 0; top: 0; width: var(--bd); height: var(--bd);
   margin: calc(-1 * (var(--bd) + var(--tip) + 1px)) 0 0 calc(var(--bd) * -0.5);
@@ -71,10 +79,11 @@ html, body { touch-action: none; overscroll-behavior: none; -webkit-touch-callou
   text-shadow: 0 1px 2px rgba(0,0,0,0.6); pointer-events: none; opacity: 0.75; }
 .hc-badge::after { content: ''; position: absolute; left: 50%; top: 100%; margin-left: calc(var(--tip) * -1);
   border-left: var(--tip) solid transparent; border-right: var(--tip) solid transparent; border-top: var(--tip) solid var(--ring); }
-.hc-badge::before { content: ''; position: absolute; inset: -9px -9px -6px; border-radius: 50%; }
 .hc-badge.show { display: flex; }
-.hc-badge.live { pointer-events: auto; opacity: 1; }
+.hc-badge.live { opacity: 1; }
 .hc-badge.open { --ring: #4dff8c; } .hc-badge.close { --ring: #ffd23a; } .hc-badge.covered { --ring: #ff5a5a; }
+/* held long enough for a bullet: it lights up */
+.hc-badge.bullet { --ring: #ffffff; background: radial-gradient(circle at 40% 32%, #ff9a3c, #d2410c 70%); box-shadow: 0 0 0 3px rgba(255,140,40,0.55), 0 0 12px rgba(255,140,40,0.8); }
 
 /* a two-way question: the toss, a penalty */
 .hc-choice { position: absolute; left: 0; right: 0; bottom: calc(var(--pad-b) + 14vh); display: none; justify-content: center; gap: 4vw; pointer-events: none; }
@@ -119,6 +128,8 @@ let call = null;                     // the open play-call screen
 let cur = { action: null, chips: [], choice: null };
 const stick = { id: null, cx: 0, cy: 0, lx: 0, ly: 0, on: false };
 let jukeLeft = false;
+const fingers = new Map();           // a finger on a receiver's number: pointerId → { b, btn, t0, bullet }
+const BULLET_MS = 150;               // (the sim makes it a bullet a touch later: BULLET_HOLD in sim/user.js)
 
 function el(tag, cls, parent, txt) {
   const e = document.createElement(tag);
@@ -221,6 +232,45 @@ function uiToClient(x, y) {
   return { x: cv.left + (cx + 0.5) * cv.width, y: cv.top + (0.5 - cy) * cv.height };
 }
 
+// ---------------------------------------------------------------- the receivers' numbers
+function discSize() { return Math.min(27, Math.max(21, innerHeight * 0.066)); }
+/** Low on the left, where a thumb comes down to run (the stick zone when the numbers are down). */
+function inStickCorner(x, y) { return x < innerWidth * 0.46 && y > innerHeight * 0.22; }
+/**
+ * Which receiver a touch at (x, y) is for: the nearest live number whose disc, or the
+ * helmet under it, is within a fingertip. Where the stick can't be (or it's a second
+ * finger) the man himself counts too, down to his waist. null: it's not for anybody.
+ */
+function badgeAt(x, y, tight) {
+  const bd = discSize();
+  const reach = bd * 0.5 + (tight ? 11 : 16);
+  let best = null, bestD = reach;
+  for (const b of badges) {
+    if (!b._live) continue;
+    const top = b._y - bd * 0.5 - 6;                       // the middle of the disc
+    const waist = Math.max(b._by ?? b._y + bd, b._y + 4);
+    const low = tight ? b._y + (waist - b._y) * 0.4 : waist; // the helmet, or the man
+    const d = Math.hypot(x - b._x, y - Math.min(low, Math.max(top, y)));
+    if (d < bestD) { bestD = d; best = b; }
+  }
+  return best;
+}
+function holdBadge(id, b) {
+  const btn = b.dataset.btn;
+  if (!btn) return;
+  fingers.set(id, { b, btn, t0: performance.now(), bullet: false });
+  b._down = true;
+  press(btn);
+}
+function letGoBadge(id) {
+  const f = fingers.get(id);
+  if (!f) return;
+  fingers.delete(id);
+  f.b._down = false;
+  f.b._bullet = false;
+  release(f.btn);
+}
+
 // ---------------------------------------------------------------- build
 function build() {
   const style = el('style', null, document.head);
@@ -231,22 +281,31 @@ function build() {
 
   // play: the stick, the action button and the moves, the receivers' numbers, pause
   const play = el('div', 'hc-group hc-play', root);
-  badgeLayer = el('div', 'hc-badges', play);
   zone = el('div', 'hc-stickzone', play);
   base = el('div', 'hc-stickbase', zone);
   knob = el('div', 'hc-knob', base);
+  // (the numbers draw over the stick but don't take touches: the zone hands them out)
+  badgeLayer = el('div', 'hc-badges', play);
   zone.addEventListener('pointerdown', (e) => {
-    if (stick.id !== null || !stick.on) return;
+    if (!stick.on) return;
+    const x = e.clientX, y = e.clientY;
+    // a touch meant for a receiver throws to him, never moves the stick
+    const corner = stick.id === null && inStickCorner(x, y);
+    const b = badgeAt(x, y, corner);
+    if (!b && !corner) return;
     e.preventDefault();
-    stick.id = e.pointerId;
     try { zone.setPointerCapture(e.pointerId); } catch { /* */ }
-    stick.cx = e.clientX; stick.cy = e.clientY;
+    if (b) { holdBadge(e.pointerId, b); return; }
+    stick.id = e.pointerId;
+    stick.cx = x; stick.cy = y;
     placeBase();
     zone.classList.add('held');
     moveStick(e);
   });
   zone.addEventListener('pointermove', (e) => { if (e.pointerId === stick.id) moveStick(e); });
-  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) zone.addEventListener(ev, (e) => { if (e.pointerId === stick.id) endStick(); });
+  for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    zone.addEventListener(ev, (e) => { if (e.pointerId === stick.id) endStick(); else letGoBadge(e.pointerId); });
+  }
 
   const right = el('div', 'hc-right', play);
   for (let i = 0; i < 3; i++) {
@@ -288,34 +347,19 @@ function build() {
 function setLabel(b, txt) { if (b.textContent !== txt) b.textContent = txt; }
 
 function showBadges(list) {
-  while (badges.length < list.length) {
-    const i = badges.length;
-    const b = el('div', 'hc-badge', badgeLayer);
-    b.addEventListener('pointerdown', (e) => {
-      e.preventDefault(); e.stopPropagation();
-      const btn = b.dataset.btn;
-      if (!btn || !b.classList.contains('live')) return;
-      try { b.setPointerCapture(e.pointerId); } catch { /* */ }
-      b._held = btn;
-      press(btn);
-      b.classList.add('down');
-    });
-    const up = () => { if (b._held) { release(b._held); b._held = null; b.classList.remove('down'); } };
-    b.addEventListener('pointerup', up);
-    b.addEventListener('pointercancel', up);
-    b.addEventListener('lostpointercapture', up);
-    badges.push(b);
-    void i;
-  }
+  while (badges.length < list.length) badges.push(el('div', 'hc-badge', badgeLayer));
   for (let i = 0; i < badges.length; i++) {
     const b = badges[i], it = list[i];
-    if (!it) { b.className = 'hc-badge'; continue; }
+    if (!it) { b.className = 'hc-badge'; b._live = false; continue; }
     const p = uiToClient(it.x, it.y);
     b.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px)`;
+    // (where the touches find him: the helmet, and his waist below it)
+    b._x = p.x; b._y = p.y; b._live = !!it.live;
+    b._by = it.by !== undefined ? uiToClient(it.bx, it.by).y : undefined;
     setLabel(b, String(it.n));
     b.dataset.btn = it.btn;
     const look = it.open === undefined ? '' : it.open > 0.25 ? ' open' : it.open > -0.1 ? ' close' : ' covered';
-    const cls = `hc-badge show${it.live ? ' live' : ''}${look}${b._held ? ' down' : ''}`;
+    const cls = `hc-badge show${it.live ? ' live' : ''}${look}${b._down ? ' down' : ''}${b._bullet ? ' bullet' : ''}`;
     if (b.className !== cls) b.className = cls;
   }
 }
@@ -339,19 +383,29 @@ function frame() {
     if (!call || call.wb !== hud.call) { call?.destroy(); call = new PlayCall(hud.call, root, { press, release }); }
     call.update();
   } else if (call) { call.destroy(); call = null; }
-  if (mode !== 'play') { if (stick.id !== null) endStick(); stick.on = false; zone.classList.remove('on'); showBadges([]); }
-  else {
+  if (mode !== 'play') {
+    if (stick.id !== null) endStick();
+    for (const id of [...fingers.keys()]) letGoBadge(id);
+    stick.on = false; zone.classList.remove('on', 'wide'); showBadges([]);
+  } else {
     if (!!hud.stick !== stick.on && stick.id === null) restBase();
     stick.on = !!hud.stick;
     zone.classList.toggle('on', stick.on);
-    if (!stick.on && stick.id !== null) endStick();
-    showBadges(hud.badges || []);
+    if (!stick.on) { if (stick.id !== null) endStick(); for (const id of [...fingers.keys()]) letGoBadge(id); }
+    const list = hud.badges || [];
+    zone.classList.toggle('wide', list.some((it) => it.live));
+    // a number held long enough: a bullet (it lights up, and a buzz to say so)
+    const now = performance.now();
+    for (const f of fingers.values()) {
+      if (!f.bullet && now - f.t0 >= BULLET_MS) { f.bullet = true; f.b._bullet = true; try { navigator.vibrate?.(14); } catch { /* no haptics */ } }
+    }
+    showBadges(list);
   }
   cur = { action: hud.action || null, chips: hud.chips || [], choice: hud.choice || null };
   if (cur.action) { setLabel(actionBtn, cur.action.label); actionBtn.classList.toggle('long', cur.action.label.length > 6); actionBtn.classList.remove('off'); } else actionBtn.classList.add('off');
   chips.forEach((c, i) => {
     const it = cur.chips[i];
-    if (it) { setLabel(c, it.label); c.classList.remove('off'); } else c.classList.add('off');
+    if (it) { setLabel(c, it.label); c.classList.remove('off'); c.classList.toggle('mini', !!it.small); } else c.classList.add('off');
   });
   choiceBox.classList.toggle('show', !!cur.choice && mode !== 'call');
   if (cur.choice) cur.choice.forEach((c, i) => setLabel(choiceBtns[i], c.label));

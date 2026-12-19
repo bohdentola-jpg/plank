@@ -46,14 +46,22 @@ tube) with the controls over it, and it plays like the mobile football games:
 - **The stick**: put your left thumb down anywhere low on the left and it
   appears there. Push it all the way out to sprint.
 - **The ACTION button** (big, bottom right) does whatever the moment needs:
-  **SNAP**, **THROW AWAY**, **PITCH** on the option, **JUKE** with the ball,
-  **SWITCH** or **TACKLE** on defense, **SWAT** at a pass, **FAIR CATCH**, and
-  **KICK** → **POWER** → **ACCURACY** on the kick meter. Beside it are the
-  moves for that moment: **SPIN**, **STIFF ARM** and **HURDLE** with the ball;
-  **HIT STICK**, **STRIP** and **SWITCH** next to the ball carrier.
+  **SNAP**, **SCRAMBLE** in the pocket, **PITCH** on the option, **JUKE** with
+  the ball, **SWITCH** or **TACKLE** on defense, **SWAT** at a pass, **FAIR
+  CATCH**, and **KICK** → **POWER** → **ACCURACY** on the kick meter. Beside it
+  are the moves for that moment: a small **THROW AWAY** next to **SCRAMBLE**;
+  **SPIN**, **STIFF ARM** and **HURDLE** with the ball (**SLIDE** instead of
+  hurdle for a quarterback); **HIT STICK**, **STRIP** and **SWITCH** next to the
+  ball carrier.
 - **Throwing**: each receiver has a small numbered marker just above his
   helmet, 1 to 4 left to right, colored by who's open (green), tight (gold) or
-  covered (red). Tap a number for a touch pass, or hold it for a bullet.
+  covered (red). Tap a number (or his helmet) for a touch pass. Hold it for a
+  bullet: the marker turns orange when it's a bullet. A touch on or near a
+  number always throws, and never moves the stick.
+- **Scrambling**: you can move the quarterback around the pocket with the
+  stick and still throw. **SCRAMBLE** tucks the ball and runs: he takes off
+  through the best gap until you steer him, the numbers go away, and the
+  runner's moves come up.
 - The coin toss and penalties ask with two big buttons. The ❚❚ button pauses.
   Menus (and Road to Glory's phone) get an on-screen d-pad and ✕ ◯ □ △.
 
@@ -163,7 +171,7 @@ on your wristband.
 | Menus | D-pad or stick, ✕ select, ◯ back, L1 / R1 tabs | arrows or WASD, Enter, Esc, Q / E |
 | Play call | stick moves across the wristband, L1 / R1 formations, ✕ call, △ flip, □ coach's pick | arrows, Q / E, K, I, J |
 | Before the snap (offense) | ✕ snap, □ hard count, △ audible, R1 hot route, L1 motion | K, J, I, E, Q |
-| Quarterback | ✕ ◯ □ △ throw to that receiver (tap for touch, hold for a bullet), L2 + stick to lead the throw, L1 pump fake, R3 throw it away | K L J I, Z, Q, V |
+| Quarterback | ✕ ◯ □ △ throw to that receiver (tap for touch, hold for a bullet), L2 + stick to lead the throw, L1 pump fake, R3 throw it away, L3 tuck it and run | K L J I, Z, Q, V, C |
 | Ball carrier | stick runs, R2 sprints, L1 lateral, □ stiff arm, ◯ spin, △ hurdle, ✕ dive, R1 protect the ball, right stick juke / truck / spin | WASD, Shift, Q, J, L, I, K, E, arrows |
 | Defense | ◯ switch player, ✕ dive tackle, □ strip, △ jump / swat, right stick ↑ hit stick, ↓ cut tackle, R2 sprint | L, K, J, I, arrows, Shift |
 | Kicking | stick aims, then ✕ to start the swing, ✕ for power, ✕ for accuracy | A / D, K |

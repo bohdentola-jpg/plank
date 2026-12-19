@@ -4,12 +4,27 @@
 //           released: Sets of button names, flick: null | { dir: 'up'|'down'|'left'|'right', x, z } }
 // and this decides what that means for whoever he controls right now.
 import { clamp, norm, dist, headingOf } from './math.js';
-import { qbBrain, carrierBrain, routeBrain } from './ai/offense.js';
+import { qbBrain, carrierBrain, routeBrain, chooseRunDir } from './ai/offense.js';
 import { tryTackle, userShed, checkFumble } from './contact.js';
 import { pitchTo } from './scripts.js';
 import { pickLateralTarget } from './rules.js';
 
 const FACE = ['cross', 'circle', 'square', 'triangle'];
+// a throw button still down this far into the windup makes it a bullet, even if it's
+// let go before the ball leaves his hand (a hold on a phone's number, a squeeze on the pad)
+const BULLET_HOLD = 0.14;
+
+/**
+ * Can this quarterback throw it right now: the ball in his hands behind the line on a
+ * play he throws from, not tucked away to run? (The phone shows the numbers when so.)
+ */
+export function qbCanThrow(m, e) {
+  if (!e || e !== m.qb || m.ball.carrier !== e || e.side !== m.offSide || m.handedOff || e.mem.tucked) return false;
+  if ((m.los - e.z) * m.offDir <= -0.3) return false;
+  const k = m.playKind;
+  if ((k === 'run' || (k === 'trick' && m.play?.run)) && !m.mesh?.done) return false;   // the handoff's coming
+  return k === 'pass' || k === 'screen' || k === 'trick' || !!e.mem.passer;
+}
 
 export function userControl(m, e, cmd, dt, presnap) {
   const mv = cmd.move || { x: 0, z: 0 };
@@ -41,7 +56,7 @@ export function userControl(m, e, cmd, dt, presnap) {
 
   // ---------------------------------------------------------- with the ball
   if (has) {
-    const qbPassing = e === m.qb && e.side === m.offSide && !m.handedOff && (m.los - e.z) * m.offDir > -0.3 && (m.playKind === 'pass' || m.playKind === 'screen' || m.playKind === 'trick' || e.mem.passer || m.playKind === 'option' && !m.optionDone || m.playKind === 'run' && !m.mesh?.done);
+    const qbPassing = !e.mem.tucked && e === m.qb && e.side === m.offSide && !m.handedOff && (m.los - e.z) * m.offDir > -0.3 && (m.playKind === 'pass' || m.playKind === 'screen' || m.playKind === 'trick' || e.mem.passer || m.playKind === 'option' && !m.optionDone || m.playKind === 'run' && !m.mesh?.done);
     if (qbPassing) return userQB(m, e, cmd, dt, s, mag);
     return userCarrier(m, e, cmd, dt, s, mag);
   }
@@ -143,14 +158,23 @@ function userQB(m, e, cmd, dt, s, mag) {
   else e.setWant(0, 0, 0, headingOf(0, m.offDir));
   e.mem.phase = e.mem.phase === 'snap' ? 'drop' : e.mem.phase;
   // throws: the face button over a receiver (tap = touch, hold = bullet)
-  if (e.action?.name === 'throw') return;
+  if (e.action?.name === 'throw') {
+    // (how long the button stays down into the windup)
+    const tb = e.mem.throwBtn;
+    if (tb && cmd.held?.has(tb)) e.mem.throwHeldT = (e.mem.throwHeldT || 0) + dt; else e.mem.throwBtn = null;
+    return;
+  }
+  // L3 (SCRAMBLE on a phone): tuck it and run. A runner from here on: no more throws
+  if (P.has('l3')) { tuck(m, e, mag); return userCarrier(m, e, cmd, dt, s, mag); }
   for (const btn of FACE) {
     if (!P.has(btn)) continue;
     const rec = m.icons[side]?.[btn];
     if (!rec) continue;
+    e.mem.throwBtn = btn;
+    e.mem.throwHeldT = 0;
     m.throwTo(e, rec, {
       power: 0.45,
-      powerFrom: () => (m.cmd[side]?.held?.has(btn) ? 1 : 0.42),
+      powerFrom: () => (m.cmd[side]?.held?.has(btn) || (e.mem.throwHeldT || 0) >= BULLET_HOLD ? 1 : 0.42),
       leadFrom: () => (m.settings.passLead === 'manual' || m.cmd[side]?.leadHeld ? m.cmd[side]?.move : null),
     });
     return;
@@ -161,14 +185,31 @@ function userQB(m, e, cmd, dt, s, mag) {
     for (const r of m.matesOf(e)) r.mem.fakeT = m.time;
     m.emit('pump', { qb: e });
   }
-  if (P.has('r3')) m.throwAway(e);
+  if (P.has('r3')) { e.mem.throwBtn = null; m.throwAway(e); }
+}
+
+/** He takes off with it: the receivers break into the scramble drill, the rush chases. */
+function tuck(m, e, mag) {
+  e.mem.tucked = true;
+  e.mem.tuckSteered = mag > 0.25;     // a thumb already on the stick steers him from the start
+  e.mem.phase = 'scramble';
+  e.mem.scrambleT = 0;
+  e.mem.backpedalling = false;
+  e.mem.throwBtn = null;
+  m.emit('scramble', { qb: e });
 }
 
 // ---------------------------------------------------------------- ball carrier
 function userCarrier(m, e, cmd, dt, s, mag) {
   const P = cmd.pressed || new Set();
   const mv = cmd.move || { x: 0, z: 0 };
-  if (mag > 0.12) e.setWant(mv.x, mv.z, s);
+  // a quarterback who's just tucked it takes off through the best lane on his own,
+  // until the stick takes him
+  if (e.mem.tucked && !e.mem.tuckSteered && mag > 0.25) e.mem.tuckSteered = true;
+  if (e.mem.tucked && !e.mem.tuckSteered) {
+    const d = chooseRunDir(m, e, { toSideline: m.wantOutOfBounds(e) });
+    e.setWant(d.x, d.z, 0.95);
+  } else if (mag > 0.12) e.setWant(mv.x, mv.z, s);
   else e.setWant(0, 0, 0);
   // a returner in his own end zone can take a knee
   if (P.has('triangle') && e.mem.caughtInEZ && !e.mem.leftEZ && m.field.inOwnEndZone(e.z, m.dirFor(e))) { m.whistle('touchback', { side: e.side }); return; }
