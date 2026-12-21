@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Deep Freight</title>
-<meta name="claude:search" content="Deep Freight is a first-person 3D browser game about a freight elevator that rides down into an endless buried building. You grab and throw loot into the cab before the doors close, watch the weight on the cable, then haggle with buyers in a street-level shop to pay the rent. Warm, colourful toy-like look with elevator music. A storage unit auction, treasure hunting and push-your-luck game for keyboard and mouse or touch.">
+<meta name="claude:search" content="Deep Freight is a first-person 3D browser game about a freight elevator that rides down into an endless buried building. You grab and throw loot into the cab before the doors close, dodge the residents, beat five gatekeepers, watch the weight on the cable, then haggle with buyers in a street-level shop to pay the rent. Warm, colourful toy-like look with elevator music. A storage unit auction, treasure hunting and push-your-luck game for keyboard and mouse or touch.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -11,10 +11,11 @@
 </head>
 <body>
 <canvas id="view" aria-label="3D game view"></canvas>
-<div id="fade"></div><div id="vig"></div>
+<div id="fade"></div><div id="vig"></div><div id="white"></div>
 <div id="hud" hidden>
-  <div id="top"><div id="clock"><b id="sec">30</b><span id="where"></span></div></div>
-  <div id="load"><div class="row"><span>Cable load</span><b id="kg"></b></div><div class="bar"><i id="kgbar"></i></div><div id="kgnote"></div></div>
+  <div id="top"><div id="clock"><b id="sec">30</b><span id="where"></span></div><div id="boss" hidden><span id="bossname"></span><div class="bar"><i id="bossbar"></i></div></div></div>
+  <div id="load"><div class="row"><span>Cable load</span><b id="kg"></b></div><div class="bar"><i id="kgbar"></i></div><div id="kgnote"></div><div id="hearts" role="img"></div></div>
+  <div id="gear"></div>
   <div id="cross"></div>
   <div id="tag" hidden><b></b><span></span><em></em></div>
   <div id="hint"></div>

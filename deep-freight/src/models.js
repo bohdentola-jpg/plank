@@ -1,12 +1,13 @@
 // Every object in the building, built from primitives. Origin = centre of the base.
 import * as THREE from 'three';
+import { more, moreProps, foeModels, lux } from './models2.js';
 
 const mats = new Map(), geos = new Map();
 export function mat(color, o = {}) {
-  const k = color + JSON.stringify([o.m, o.e, o.rough, o.a]);
+  const k = color + JSON.stringify([o.m, o.e, o.rough, o.a, o.d]);
   if (!mats.has(k)) mats.set(k, new THREE.MeshStandardMaterial({
     color, metalness: o.m ?? 0, roughness: o.rough ?? (o.m ? 0.28 : 0.62),
-    emissive: o.e ? color : '#000', emissiveIntensity: o.e || 0, transparent: !!o.a, opacity: o.a ?? 1, depthWrite: !o.a,
+    emissive: o.e ? color : '#000', emissiveIntensity: o.e || 0, transparent: !!o.a, opacity: o.a ?? 1, depthWrite: !o.a, side: o.d ? THREE.DoubleSide : THREE.FrontSide,
   }));
   return mats.get(k);
 }
@@ -42,7 +43,7 @@ export function kit(g = new THREE.Group()) {
     c: (rt, rb, h, c, x = 0, y = 0, z = 0, o = {}) => add(cached(`c${rt},${rb},${h},${o.n}`, () => new THREE.CylinderGeometry(rt, rb, h, o.n || 24)), c, x, y + h / 2, z, o),
     s: (r, c, x = 0, y = 0, z = 0, sc, o = {}) => { const m = add(cached(`s${r}`, () => new THREE.SphereGeometry(r, 24, 16)), c, x, y, z, o); if (sc) m.scale.set(...sc); return m; },
     t: (R, r, c, x = 0, y = 0, z = 0, o = {}) => add(cached(`t${R},${r},${o.arc}`, () => new THREE.TorusGeometry(R, r, 10, 28, o.arc || Math.PI * 2)), c, x, y, z, o),
-    l: (pts, c, x = 0, y = 0, z = 0, o = {}) => add(cached('l' + pts.join(), () => { const g2 = new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(p[0], p[1])), 28); return g2; }), c, x, y, z, o),
+    l: (pts, c, x = 0, y = 0, z = 0, o = {}) => add(cached('l' + pts.join(), () => { const g2 = new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(p[0], p[1])), 28); return g2; }), c, x, y, z, { ...o, d: 1 }),
     i: (r, c, x = 0, y = 0, z = 0, sc, o = {}) => { const m = add(cached(`i${r}`, () => new THREE.IcosahedronGeometry(r, 0)), c, x, y, z, o); if (sc) m.scale.set(...sc); return m; },
   };
 }
@@ -93,6 +94,7 @@ const build = {
   trunk(k) { k.b(.8, .32, .46, '#35614f', 0, 0, 0, { r: .02 }); k.b(.8, .17, .46, '#35614f', 0, .33, 0, { r: .06 }); for (const x of [-.28, .28]) k.b(.07, .52, .48, '#7a4a28', x, -.005, 0, { r: .02 }); k.b(.12, .13, .03, BRASS, 0, .26, .235, M); k.b(.02, .04, .01, INK, 0, .29, .252); for (const x of [-.39, .39]) for (const z of [-.21, .21]) k.s(.04, BRASS, x, .04, z, null, M); },
   safe(k) { const o = { m: .6, rough: .4 }; k.b(.64, .7, .6, '#3d4a55', 0, .05, 0, { ...o, r: .03 }); k.b(.52, .56, .03, '#53646f', 0, .12, .3, { ...o, r: .012 }); k.c(.09, .09, .04, CHROME, -.06, .4, .32, { m: 1, rx: P / 2 }); k.c(.06, .06, .03, INK, -.06, .405, .345, { rx: P / 2 }); for (let i = 0; i < 3; i++) k.b(.02, .22, .02, BRASS, .15, .28, .36, { ...M, rz: i * P / 3 }); for (const x of [-.24, .24]) for (const z of [-.22, .22]) k.c(.05, .05, .06, INK, x, 0, z); },
 };
+Object.assign(build, more);
 const goldMat = new THREE.MeshStandardMaterial({ color: '#ffb92e', metalness: 1, roughness: 0.18, emissive: '#6b3c00', emissiveIntensity: 0.35 });
 export const glitchMat = new THREE.MeshStandardMaterial({ color: '#fff', metalness: 0.9, roughness: 0.12, emissive: '#ff00aa', emissiveIntensity: 0.45 });
 
@@ -147,4 +149,7 @@ export const props = {
   moon: [(k) => { k.i(.8, '#8f8d8a', 0, .35, 0, [1.1, .75, 1]); k.i(.4, '#7b7977', .6, .2, .3); }, (k) => { k.b(1.1, .5, 1.1, '#e8a72c', 0, .5, 0, { ...M, r: .1 }); k.c(.25, .4, .3, '#e9e6de', 0, 1); for (const a of [.8, 2.4, 3.9, 5.5]) k.c(.03, .03, .75, CHROME, Math.cos(a) * .6, 0, Math.sin(a) * .6, { m: 1, rz: Math.cos(a) * .4, rx: -Math.sin(a) * .4 }); }],
   vault: [(k) => { k.b(1.8, 2, .55, '#6b747c', 0, 0, 0, { m: .5, rough: .4 }); for (let i = 0; i < 24; i++) { const x = -.74 + (i % 6) * .295, y = .1 + Math.floor(i / 6) * .47; k.b(.27, .43, .03, '#98a2a9', x, y, .275, { m: .6, rough: .35 }); k.s(.02, BRASS, x, y + .2, .3, null, M); } }, (k) => { for (let r = 0; r < 3; r++) for (let i = 0; i < 4 - r; i++) for (const z of [-.24, .24]) k.b(.34, .16, .42, '#ffbe3d', -.54 + r * .18 + i * .36, r * .17, z, { ...M, r: .03 }); }],
 };
+Object.assign(props, moreProps);
 props.bottom = [props.museum[0], props.vault[1]];
+export function foeModel(id) { if (id === 'tenant') return tenantModel(); const k = kit(); foeModels[id](k); return k.g; }
+export function luxModel(id) { const k = kit(); lux[id](k); return k.g; }

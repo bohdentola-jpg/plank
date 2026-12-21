@@ -1,6 +1,6 @@
 // The elevator cab, the generated floors, and the shop at street level.
 import * as THREE from 'three';
-import { kit, mat, props, itemModel, roundBox } from './models.js';
+import { kit, mat, props, itemModel, roundBox, luxModel } from './models.js';
 import { THEMES, rnd, pick } from './data.js';
 
 export const CAB = { hw: 2.1, d: 4.4, h: 3, cargoZ: 2.45, door: 1.3, doorH: 2.45 };
@@ -69,14 +69,23 @@ export function disposeRoom(room) { if (!room) return; room.g.removeFromParent()
 
 export function buildRoom(f, loot) {
   const T = THEMES[f.theme], k = kit(), g = k.g, own = [], solids = [];
-  const W = rnd(11, 15), D = rnd(13, 18) + Math.min(4, f.depth * .06), H = f.theme === 'theatre' || f.theme === 'museum' || f.theme === 'bottom' ? 5 : 3.9, z0 = -.3;
+  const boss = f.boss !== undefined || f.theme === 'flat', W = boss ? 17 : rnd(11, 15), D = boss ? 21 : rnd(13, 18) + Math.min(4, f.depth * .04), H = boss ? 5.6 : ['theatre', 'museum', 'bottom', 'chapel', 'palace', 'pond'].includes(f.theme) ? 5 : 3.9, z0 = -.3;
   const add = (geo, m, x, y, z, ry = 0, rx = 0) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.rotation.set(rx, ry, 0); me.receiveShadow = true; g.add(me); own.push(geo); return me; };
   const ft = floorTex(T.floor, W, D), fm = new THREE.MeshStandardMaterial({ map: ft, roughness: f.theme === 'moon' ? 1 : .45 }); own.push(ft, fm);
   add(new THREE.PlaneGeometry(W, D), fm, 0, 0, z0 - D / 2, 0, -Math.PI / 2);
   const wt = canvasTex(256, 512, (c) => { c.fillStyle = T.wall; c.fillRect(0, 0, 256, 512); c.globalAlpha = .08; c.fillStyle = T.low; for (let i = 0; i < 256; i += 64) c.fillRect(i, 0, 32, 512); c.globalAlpha = 1; c.fillStyle = T.low; c.fillRect(0, 380, 256, 132); c.fillStyle = T.wall; c.fillRect(0, 368, 256, 6); c.globalAlpha = .25; c.fillStyle = '#000'; c.fillRect(0, 498, 256, 14); }, [1, 1]);
   const wm = new THREE.MeshStandardMaterial({ map: wt, roughness: .85 }); own.push(wt, wm);
-  const wall = (len, x, z, ry) => { const ge = new THREE.PlaneGeometry(len, H), uv = ge.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * len / 2.5); add(ge, wm, x, H / 2, z, ry); };
-  wall(W, 0, z0 - D, 0); wall(D, -W / 2, z0 - D / 2, Math.PI / 2); wall(D, W / 2, z0 - D / 2, -Math.PI / 2);
+  const wall = (len, x, z, ry, y0 = 0) => { const ge = new THREE.PlaneGeometry(len, H - y0), uv = ge.attributes.uv; for (let i = 0; i < uv.count; i++) { uv.setX(i, uv.getX(i) * len / 2.5); uv.setY(i, (y0 + uv.getY(i) * (H - y0)) / H); } add(ge, wm, x, (H + y0) / 2, z, ry); };
+  wall(W, 0, z0 - D, 0);
+  // Some floors hide a room behind a cracked wall. Anything heavy opens it.
+  const sec = f.secret ? { s: Math.random() < .5 ? -1 : 1, z: z0 - rnd(5, D - 4), open: false, items: [] } : null;
+  for (const s of [-1, 1]) {
+    const x = s * W / 2, ry = -s * Math.PI / 2; if (!sec || sec.s !== s) { wall(D, x, z0 - D / 2, ry); continue; }
+    const a = z0 - (sec.z + 1), b = sec.z - 1 - (z0 - D); wall(a, x, z0 - a / 2, ry); wall(b, x, z0 - D + b / 2, ry); wall(2, x, sec.z, ry, 2.4);
+    const ct = canvasTex(256, 300, (c) => { c.fillStyle = T.wall; c.fillRect(0, 0, 256, 300); c.fillStyle = T.low; c.fillRect(0, 176, 256, 124); c.strokeStyle = '#120c0a'; c.lineCap = 'round'; for (let i = 0; i < 9; i++) { let px = 128, py = 150; c.lineWidth = 7; c.beginPath(); c.moveTo(px, py); const an = i * .7; for (let j = 0; j < 5; j++) { px += Math.cos(an) * 26 + rnd(-13, 13); py += Math.sin(an) * 30 + rnd(-13, 13); c.lineTo(px, py); } c.stroke(); } });
+    const cm2 = new THREE.MeshStandardMaterial({ map: ct, roughness: .9 }); own.push(ct, cm2); sec.panel = add(new THREE.PlaneGeometry(2, 2.4), cm2, x - s * .01, 1.2, sec.z, ry);
+    const inn = new THREE.MeshStandardMaterial({ color: T.low, roughness: .9, side: THREE.BackSide }), hide = new THREE.MeshBasicMaterial({ visible: false }); own.push(inn, hide); const bx = add(new THREE.BoxGeometry(2.8, 2.6, 2.6), [0, 1, 2, 3, 4, 5].map((q) => (q === (s > 0 ? 1 : 0) ? hide : inn)), x + s * 1.4, 1.28, sec.z); bx.receiveShadow = false; k.s(.09, '#ffe7a0', x + s * 1.5, 2.3, sec.z, null, { e: 3 });
+  }
   const side = W / 2 - CAB.door; wall(side, -(CAB.door + side / 2), z0 + .02, Math.PI); wall(side, CAB.door + side / 2, z0 + .02, Math.PI);
   const cm = new THREE.MeshStandardMaterial({ color: new THREE.Color(T.wall).multiplyScalar(.75), roughness: .95 }); own.push(cm);
   add(new THREE.PlaneGeometry(W, D), cm, 0, H, z0 - D / 2, 0, Math.PI / 2); add(new THREE.PlaneGeometry(CAB.door * 2.1, H - CAB.doorH), cm, 0, (H + CAB.doorH) / 2, z0 + .02, Math.PI);
@@ -91,12 +100,13 @@ export function buildRoom(f, loot) {
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) cells.push({ x: (c - (cols - 1) / 2) * cw, z: z0 - 3 - r * 2.5, r });
   const list = props[f.theme];
   for (const c of cells) {
+    if (sec && Math.abs(c.x - sec.s * W / 2) < 3 && Math.abs(c.z - sec.z) < 2.3) continue;
     const lane = Math.abs(c.x) < 1.2 && c.r < 2;
-    if (!lane && Math.random() < .5) {
+    if (!lane && Math.random() < (boss ? .26 : .5)) {
       const p = kit(); pick(list)(p); const turn = pick([0, 0, 0, Math.PI / 2, -Math.PI / 2]); p.g.rotation.y = turn;
       const x = c.x + rnd(-.15, .15), z = c.z + rnd(-.1, .1); p.g.position.set(x, 0, z); p.g.updateMatrixWorld(true);
       const bb = new THREE.Box3().setFromObject(p.g); g.add(p.g);
-      const s = { x0: bb.min.x, x1: bb.max.x, z0: bb.min.z, z1: bb.max.z, h: bb.max.y }; solids.push(s);
+      const s = { x0: bb.min.x, x1: bb.max.x, z0: bb.min.z, z1: bb.max.z, h: bb.max.y, g: p.g }; solids.push(s);
       if (s.h < 1.3) spots.push({ x, z, y: s.h, r: c.r });
     } else spots.push({ x: c.x + rnd(-.6, .6), z: c.z + rnd(-.5, .5), y: 0, r: c.r });
   }
@@ -105,17 +115,18 @@ export function buildRoom(f, loot) {
   loot.sort((a, b) => a.value * rnd(.4, 1.6) - b.value * rnd(.4, 1.6));
   loot.forEach((it, i) => {
     const m = itemModel(it), sz = m.userData.size; let s;
-    if (it.id === 'key') s = { x: 0, z: z0 - D + 2, y: 0 };
+    if (it.hidden) s = { x: sec.s * (W / 2 + 1.3 + (it.hidden % 2) * .5), z: sec.z + (it.hidden - 2) * .8, y: 0 };
     else if (free.length) { let j = Math.min(free.length - 1, Math.floor(i * free.length / Math.max(1, loot.length - i * 0) )); while (free[j] && free[j].y > .1 && it.kg > 30 && free.some((q) => q.y < .1)) { j = free.findIndex((q) => q.y < .1); } s = free.splice(j, 1)[0]; }
     else s = { x: rnd(-W / 2 + 1, W / 2 - 1), z: z0 - D + rnd(.8, 1.4), y: 0 };
     m.position.set(s.x, s.y, s.z); m.rotation.y = rnd(-.7, .7) + (rnd() < .5 ? 0 : Math.PI / 5); g.add(m);
-    items.push({ it, m, size: sz, vel: null });
+    (it.hidden ? sec.items : items).push({ it, m, size: sz, vel: null });
   });
+  const notes = []; if (f.note !== undefined) { const c = pick(cells.filter((q) => !solids.some((s) => q.x > s.x0 - .5 && q.x < s.x1 + .5 && q.z > s.z0 - .5 && q.z < s.z1 + .5))) || cells[0], n = kit(); n.b(.26, .012, .34, '#fffbe6', 0, 0, 0, { e: .5 }); for (let i = 0; i < 5; i++) n.b(.18, .002, .015, INK, 0, .013, -.1 + i * .05); n.g.position.set(c.x, .5, c.z); g.add(n.g); notes.push({ m: n.g, id: f.note }); }
   let water;
   if (f.water) { const wmat = new THREE.MeshStandardMaterial({ color: '#2fb4c4', transparent: true, opacity: .55, roughness: .08, metalness: .2 }); own.push(wmat); water = add(new THREE.PlaneGeometry(W, D), wmat, 0, .42, z0 - D / 2, 0, -Math.PI / 2); }
   if (f.theme === 'moon') for (let i = 0; i < 60; i++) k.s(.025, '#fff', rnd(-W / 2 + .1, W / 2 - .1), rnd(1.8, H - .1), pick([z0 - D + .05, rnd(z0 - D, z0 - 1)]), null, { e: 2 });
   g.updateMatrixWorld(true);
-  return { g, own, W, D, H, z0, solids, items, water, grav: T.grav || 1, f, T };
+  return { g, own, W, D, H, z0, solids, items, notes, sec, water, grav: T.grav || 1, f, T };
 }
 
 // The shop. You stand behind the counter, facing the street.
@@ -135,6 +146,7 @@ export function buildShop() {
   const sign = canvasTex(1024, 160, (c) => { c.font = `700 130px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff3d2'; c.fillText('Deep Freight', 512, 84); });
   const sg = new THREE.Mesh(new THREE.PlaneGeometry(3.6, .56), new THREE.MeshBasicMaterial({ map: sign, transparent: true, toneMapped: false })); sg.position.set(0, 3.28, -3.31); g.add(sg);
   // counter + turntable
+  const luxe = {}, group = (id, m) => { luxe[id] = m; m.visible = false; g.add(m); };
   k.b(3.6, .95, .8, '#8a2f24', 0, 0, .3, { r: .02 }); k.b(3.8, .09, .95, '#d98f4a', 0, .95, .3, { r: .03, rough: .25 }); for (let i = 0; i < 6; i++) k.b(.5, .7, .02, '#a33b2c', -1.45 + i * .58, .12, .71);
   k.c(.42, .46, .06, BRASS, 0, 1.04, .3, { m: 1 }); const table = new THREE.Group(); table.position.set(0, 1.1, .3); g.add(table);
   k.b(.42, .28, .36, '#2f5f73', 1.35, 1.04, .25, { r: .05 }); k.b(.3, .2, .06, '#2f5f73', 1.35, 1.3, .14); k.b(.24, .12, .02, '#7dff9a', 1.35, 1.34, .175, { e: .6 }); for (let i = 0; i < 9; i++) k.b(.05, .03, .05, CREAM, 1.27 + (i % 3) * .08, 1.31, .28 + Math.floor(i / 3) * .055, { r: .01 });
@@ -143,7 +155,12 @@ export function buildShop() {
   const shelves = []; for (const s of [-1, 1]) for (const y of [.75, 1.45, 2.15, 2.85]) { k.b(.55, .05, 5.2, '#d98f4a', s * 3.68, y, -.4, { r: .015 }); for (let i = 0; i < 5; i++) shelves.push(new THREE.Vector3(s * 3.66, y + .05, 1.4 - i * .95)); }
   for (const x of [-2.3, 2.3]) { k.c(.006, .006, .7, INK, x, 2.9, -1.2); k.c(.06, .26, .2, '#f0b13c', x, 2.75, -1.2, { rough: .3 }); k.s(.08, '#fff0c4', x, 2.76, -1.2, null, { e: 2 }); }
   k.b(1.6, .02, 1, '#8c2436', 0, .005, -2.3);
+  { const m = luxModel('coffee'); m.position.set(-1.35, 1.04, .15); m.rotation.y = .5; group('coffee', m); const t = luxModel('tank'); t.position.set(2.45, 0, -2.3); t.rotation.y = -.35; group('tank', t); }
+  { const c = kit(); c.b(1.7, .025, 4, '#c2182f', 0, .012, -1.9, { r: .01 }); for (const s of [-1, 1]) c.b(.09, .03, 4, '#ffc23d', s * .78, .012, -1.9, { m: 1 }); group('carpet', c.g); }
+  { const c = kit(); c.b(3.86, .1, 1, '#ffc23d', 0, .948, .3, { m: 1, r: .03 }); c.b(3.66, .9, .84, '#ffb92e', 0, .02, .3, { m: 1, r: .02 }); group('gold', c.g); }
+  { const c = kit(); c.t(.42, .035, '#ff3bd0', -2.55, 2.35, -3.2, { e: 2.4 }); c.b(.5, .06, .05, '#48e0c2', -2.55, 2.32, -3.18, { e: 2.4 }); c.b(.06, .5, .05, '#48e0c2', -2.55, 2.1, -3.18, { e: 2.4 }); for (const s of [-1, 1]) c.b(.06, .3, .05, '#48e0c2', -2.55 + s * .09, 2.04, -3.18, { e: 2.4, rz: s * .8 }); group('neon', c.g); }
+  { const c = kit(); c.b(.8, .6, .04, '#ffc23d', 2.55, 2.0, -3.25, { m: 1 }); c.b(.68, .48, .02, '#fff6e2', 2.55, 2.06, -3.22); for (let i = 0; i < 4; i++) c.b(.5, .02, .01, INK, 2.55, 2.4 - i * .07, -3.2); c.s(.05, '#c22f35', 2.72, 2.14, -3.2, [1, 1, .3]); group('deed', c.g); }
   g.position.set(100, 0, 0);
-  return { g, table, shelves };
+  return { g, table, shelves, luxe };
 }
 export { roundBox, mat };

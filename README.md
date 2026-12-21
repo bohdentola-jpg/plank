@@ -122,6 +122,8 @@ A second, separate game in [`deep-freight/`](deep-freight/). You run a freight l
 goes down further than the building does: doors open on a random floor, you grab or throw
 loot into the cab before they shut, then choose between riding deeper on a fraying cable
 and going up to haggle with buyers before rent is due.
+Thirteen residents, five gates with keepers down to −100, hidden rooms, and a keypad that
+knows floors not on the plans. Co-op is planned in [`MULTIPLAYER.md`](deep-freight/MULTIPLAYER.md).
 
 Run `python3 serve.py` and open `http://localhost:8000/deep-freight/`. Keyboard and mouse,
 or touch.
