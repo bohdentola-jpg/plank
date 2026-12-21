@@ -113,3 +113,21 @@ node tools/shot.mjs "?gallery" g.png --wait 2500    # screenshot the anim galler
 
 QA URL modes: `?quick` jumps straight into a game, `?gallery` shows every animation
 clip on a grid of rigs (`&clips=run,sprint&camr=8&camy=2&ang=0.6` to frame shots).
+
+---
+
+# Deep Freight
+
+A second, separate game in [`deep-freight/`](deep-freight/). You run a freight lift that
+goes down further than the building does: doors open on a random floor, you grab or throw
+loot into the cab before they shut, then choose between riding deeper on a fraying cable
+and going up to haggle with buyers before rent is due.
+
+Run `python3 serve.py` and open `http://localhost:8000/deep-freight/`. Keyboard and mouse,
+or touch.
+
+```bash
+node deep-freight/tools/rules.cjs          # rule checks in a real browser
+node deep-freight/tools/shots.cjs /tmp     # plays a shift, saves screenshots (add: phone)
+node deep-freight/tools/sim.mjs 5          # economy balance, 5 grabs a floor
+```
