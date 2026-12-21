@@ -60,7 +60,7 @@ export function drawCharacter(ctx, spec, pose) {
   ctx.save();
   if (spec.scale) ctx.scale(spec.scale, spec.scale);
   if (pose.sit) ctx.translate(0, -0.12);
-  shadow(ctx, 0, 0, 0.3 * big, 0.1, pose.sit ? 0 : 0.22);
+  if (!pose.noShadow) shadow(ctx, 0, 0, 0.3 * big, 0.1, pose.sit ? 0 : 0.22);
   // feet
   const fy = mv ? Math.sin(ph) * 0.05 : 0;
   const footC = spec.species === 'goose' ? '#e58a3a' : spec.feet || shade(spec.fur, -0.35);
@@ -683,7 +683,7 @@ export function drawRock(ctx, o, season) {
 }
 
 // ------------------------------------------------------------------ buildings
-const HOUSES = {
+export const HOUSES = {
   cottage: { wall: '#efe9dc', wall2: '#ddd4c2', roof: '#5f6f7c', door: '#6f8f6a', trim: '#f7f3ea', stone: false },
   juniper: { wall: '#e8cf7f', wall2: '#d5b96a', roof: '#a8483a', door: '#3f5e7a', trim: '#f6eed6' },
   hollis: { wall: '#bfb6a6', wall2: '#a59c8c', roof: '#b08a4a', door: '#7a4a2a', trim: '#e9e1d0', stone: true, thatch: true },

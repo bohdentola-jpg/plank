@@ -1,13 +1,24 @@
 // Boot: canvas, loop, input, saving (on this device and, when signed in, to your account).
 import { Renderer } from './render.js';
+import { Renderer3D, canUse3D } from './render3d.js';
 import { UI } from './ui.js';
 import { Game, readLocalSave, clearLocalSave, newState } from './game.js';
 import * as audio from './audio.js';
 import { clamp } from './util.js';
 
-const cv = document.getElementById('world');
+let cv = document.getElementById('world');
 const ui = new UI(document.getElementById('ui'));
-const r = new Renderer(cv);
+// The island is drawn in 3D where the browser allows it, and flat otherwise.
+const r = (() => {
+  if (canUse3D()) {
+    try { return new Renderer3D(cv); } catch (e) { console.warn('3D view unavailable', e); }
+    const fresh = document.createElement('canvas');
+    fresh.id = 'world';
+    cv.replaceWith(fresh);
+    cv = fresh;
+  }
+  return new Renderer(cv);
+})();
 const game = new Game(r, ui);
 ui.bind(game);
 window.__game = game;

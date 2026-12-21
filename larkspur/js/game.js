@@ -285,7 +285,7 @@ export class Game {
     if (this.player.act) this.player.actT += dt;
     if (!this.ui.busy && !this.locked) this.findTarget();
     else this.target = null;
-    this.r.follow(this.player.x, this.player.y, dt, false, this.map);
+    this.r.follow(this.player.x, this.player.y + (this.camShift || 0), dt, false, this.map);
     this.computeLights();
     if (this.tapMark) this.tapMark.life -= dt * 1.5;
     // ambience
@@ -307,7 +307,7 @@ export class Game {
         if (o.b.owner && o.b.owner !== 'player' && !this.isHome(o.b.owner)) continue;
         if (Math.abs(o.x - this.player.x) > 14 || Math.abs(o.y - this.player.y) > 16) continue;
         const cx = o.b.x + o.b._chimney.x, cy = o.b.y + o.b.h + o.b._chimney.y;
-        this.particles.push({ type: 'smoke', x: cx + (Math.random() - 0.5) * 0.1, y: cy, vx: 0.15 + Math.random() * 0.1, vy: -0.45, life: 2.4, max: 2.4, size: 0.1 });
+        this.particles.push({ type: 'smoke', x: cx + (Math.random() - 0.5) * 0.1, y: cy, gy: o.b.y + o.b.h + (o.b._chimney.gz || 0), vx: 0.15 + Math.random() * 0.1, vy: -0.45, life: 2.4, max: 2.4, size: 0.1 });
       }
     }
   }
@@ -415,9 +415,10 @@ export class Game {
   tap(sx, sy) {
     if (this.mode !== 'play' || this.ui.busy || this.locked) return;
     const w = this.r.toWorld(sx, sy);
-    // what was tapped?
+    // what was tapped? (a 3D view measures distances on screen, so tall things are easy to hit)
     let near = null, goal = [w.x, w.y];
-    const pick = this.pickAt(w.x, w.y);
+    const sd = this.r.screenDist ? (ox, oy, h) => this.r.screenDist(sx, sy, ox, oy, h) : null;
+    const pick = this.pickAt(w.x, w.y, sd);
     if (pick) {
       near = { x: pick.x, y: pick.y, r: pick.reach || 1.25, obj: pick };
       goal = [pick.x, pick.y + (pick.kind === 'door' ? 0.1 : 0)];
@@ -431,15 +432,21 @@ export class Game {
     this.tapMark = { x: goal[0], y: goal[1], life: 1 };
     if (this.bobber) this.reelIn(false);
   }
-  pickAt(x, y) {
+  // sd(ox, oy, h): how far the tap is from the point h units above (ox, oy); flat view by default
+  pickAt(x, y, sd) {
+    const D = sd || ((ox, oy, h) => dist(ox, oy - h, x, y));
     const cands = [];
-    for (const n of this.npcs) if (n.visible && n.map === this.map.kind && dist(n.x, n.y - 0.6, x, y) < 0.8) cands.push({ kind: 'npc', o: n, x: n.x, y: n.y, d: dist(n.x, n.y - 0.6, x, y), reach: 1.3 });
-    for (const d of this.map.doors) if (dist(d.x, d.y - 0.8, x, y) < 1.2) cands.push({ kind: 'door', o: d, x: d.x, y: d.y, d: dist(d.x, d.y - 0.8, x, y) + 0.3, reach: 0.7 });
-    for (const o of this.ground) if (dist(o.x, o.y, x, y) < 0.6) cands.push({ kind: 'ground', o, x: o.x, y: o.y, d: dist(o.x, o.y, x, y), reach: 0.9 });
-    for (const o of objectsNear(this.map, x, y + 1, 1.3)) {
-      if (o.type === 'tree' && dist(o.x, o.y - 1, x, y) < 0.9) cands.push({ kind: 'tree', o, x: o.x, y: o.y, d: dist(o.x, o.y - 1, x, y) + 0.2, reach: 1.15 });
-      if (['board', 'sign', 'easel', 'mothtrap', 'well', 'nets', 'crates', 'bench'].includes(o.type) && dist(o.x, o.y - 0.5, x, y) < 0.9) cands.push({ kind: 'prop', o, x: o.x, y: o.y, d: 0.5, reach: 1.3 });
-      if (o.type === 'furniture' && dist(o.x, o.y - 0.4, x, y) < 0.7) cands.push({ kind: 'furn', o, x: o.x, y: o.y, d: 0.4, reach: 1.25 });
+    for (const n of this.npcs) {
+      if (!n.visible || n.map !== this.map.kind) continue;
+      const d = sd && n.sit ? D(n.x, n.y - 1.1, 0.9) : D(n.x, n.y, 0.6);
+      if (d < 0.8) cands.push({ kind: 'npc', o: n, x: n.x, y: n.y, d, reach: 1.3 });
+    }
+    for (const dr of this.map.doors) { const d = D(dr.x, dr.y, 0.8); if (d < 1.2) cands.push({ kind: 'door', o: dr, x: dr.x, y: dr.y, d: d + 0.3, reach: 0.7 }); }
+    for (const o of this.ground) { const d = D(o.x, o.y, 0); if (d < 0.6) cands.push({ kind: 'ground', o, x: o.x, y: o.y, d, reach: 0.9 }); }
+    for (const o of objectsNear(this.map, x, y + 1, sd ? 3 : 1.3)) {
+      if (o.type === 'tree') { const d = D(o.x, o.y, 1.1); if (d < 0.9) cands.push({ kind: 'tree', o, x: o.x, y: o.y, d: d + 0.2, reach: 1.15 }); }
+      if (['board', 'sign', 'easel', 'mothtrap', 'well', 'nets', 'crates', 'bench'].includes(o.type) && D(o.x, o.y, 0.5) < 0.9) cands.push({ kind: 'prop', o, x: o.x, y: o.y, d: 0.5, reach: 1.3 });
+      if (o.type === 'furniture' && D(o.x, o.y, 0.4) < 0.7) cands.push({ kind: 'furn', o, x: o.x, y: o.y, d: 0.4, reach: 1.25 });
     }
     cands.sort((a, b) => a.d - b.d);
     return cands[0] || null;
@@ -617,12 +624,12 @@ export class Game {
     this.locked = false;
     const st = this.state.day;
     if (this.season === 'winter' && tree.kind !== 'pine') {
-      for (let i = 0; i < 14; i++) this.particles.push({ type: 'snowpuff', x: tree.x + (Math.random() - 0.5) * 1.2, y: tree.y - 0.4 - Math.random() * 0.5, vx: (Math.random() - 0.5) * 0.4, vy: 0.6 + Math.random() * 0.5, life: 0.8, max: 0.8, size: 0.04 + Math.random() * 0.04 });
+      for (let i = 0; i < 14; i++) this.particles.push({ type: 'snowpuff', x: tree.x + (Math.random() - 0.5) * 1.2, y: tree.y - 0.4 - Math.random() * 0.5, gy: tree.y, vx: (Math.random() - 0.5) * 0.4, vy: 0.6 + Math.random() * 0.5, life: 0.8, max: 0.8, size: 0.04 + Math.random() * 0.04 });
       if (!st.shook[tree.id]) { st.shook[tree.id] = true; this.dirty(); }
       return;
     }
-    if (this.season === 'winter' || this.season === 'autumn') for (let i = 0; i < 6; i++) this.particles.push({ type: this.season === 'winter' ? 'snowpuff' : 'leaf', x: tree.x + (Math.random() - 0.5), y: tree.y - 1 - Math.random() * 0.5, vx: (Math.random() - 0.5) * 0.6, vy: 0.5, life: 1.2, max: 1.2, size: 0.05, rot: Math.random() * 6, color: SEASON[this.season].leaf[i % 3] });
-    else for (let i = 0; i < 4; i++) this.particles.push({ type: 'leaf', x: tree.x + (Math.random() - 0.5), y: tree.y - 1 - Math.random() * 0.5, vx: (Math.random() - 0.5) * 0.6, vy: 0.5, life: 1.2, max: 1.2, rot: Math.random() * 6, color: SEASON[this.season].leaf[i % 3] });
+    if (this.season === 'winter' || this.season === 'autumn') for (let i = 0; i < 6; i++) this.particles.push({ type: this.season === 'winter' ? 'snowpuff' : 'leaf', x: tree.x + (Math.random() - 0.5), y: tree.y - 1 - Math.random() * 0.5, gy: tree.y, vx: (Math.random() - 0.5) * 0.6, vy: 0.5, life: 1.2, max: 1.2, size: 0.05, rot: Math.random() * 6, color: SEASON[this.season].leaf[i % 3] });
+    else for (let i = 0; i < 4; i++) this.particles.push({ type: 'leaf', x: tree.x + (Math.random() - 0.5), y: tree.y - 1 - Math.random() * 0.5, gy: tree.y, vx: (Math.random() - 0.5) * 0.6, vy: 0.5, life: 1.2, max: 1.2, rot: Math.random() * 6, color: SEASON[this.season].leaf[i % 3] });
     if (st.shook[tree.id]) return;
     st.shook[tree.id] = true;
     this.dirty();
@@ -946,10 +953,10 @@ export class Game {
     const night = h >= 17.5 || h < 7;
     const p = this.player;
     if (this.map.kind === 'island') {
-      if (this.mode === 'play') L.push({ x: p.x, y: p.y - 0.5, r: 2.7, s: 0.75 });
+      if (this.mode === 'play') L.push({ x: p.x, y: p.y - 0.5, h: 0.5, r: 2.7, s: 0.75 });
       const sq = this.map.objects.find((o) => o.type === 'lamp');
-      if (sq) L.push({ x: sq.x + 0.18, y: sq.y - 1.5, r: 3.4, warm: 1, bugs: true });
-      if (this.flags.lanterns) for (const o of this.map.lanterns) L.push({ x: o.x + 0.18, y: o.y - 1.5, r: 3.2, warm: 1, bugs: true });
+      if (sq) L.push({ x: sq.x + 0.18, y: sq.y - 1.5, h: 1.45, r: 3.4, warm: 1, bugs: true });
+      if (this.flags.lanterns) for (const o of this.map.lanterns) L.push({ x: o.x + 0.18, y: o.y - 1.5, h: 1.45, r: 3.2, warm: 1, bugs: true });
       if (night) {
         for (const o of this.map.objects) {
           if (o.type !== 'building' || o.b.kind === 'lighthouse') continue;
@@ -957,29 +964,29 @@ export class Game {
           if (!this.isHome(b.owner) && b.owner !== 'player') continue;
           if (b.owner === 'marge' && !(this.flags.margeLight || h < 23)) continue;
           const yb = b.y + b.h - 0.72;
-          L.push({ x: b.x + 0.62, y: yb, r: 1.7, warm: 0.8, flicker: true });
-          L.push({ x: b.x + b.w - 0.62, y: yb, r: 1.7, warm: 0.8, flicker: true });
+          L.push({ x: b.x + 0.62, y: yb, h: 0.72, r: 1.7, warm: 0.8, flicker: true });
+          L.push({ x: b.x + b.w - 0.62, y: yb, h: 0.72, r: 1.7, warm: 0.8, flicker: true });
           if (b.owner !== 'player') L[L.length - 1].bugs = true;
         }
         const mt = this.map.objects.find((o) => o.type === 'mothtrap');
-        if (mt && (h >= 19 || h < 1)) L.push({ x: mt.x, y: mt.y - 1.2, r: 2.2, s: 0.9, bugs: true });
-        L.push({ x: 27.6, y: 52.2, r: 2.0, warm: 0.8, flicker: true });
+        if (mt && (h >= 19 || h < 1)) L.push({ x: mt.x, y: mt.y - 1.2, h: 1.2, r: 2.2, s: 0.9, bugs: true });
+        L.push({ x: 27.6, y: 52.2, h: 0.6, r: 2.0, warm: 0.8, flicker: true });
         const wes = this.npcById.wes;
-        if (wes.visible && wes.act === 'fish') L.push({ x: wes.x, y: wes.y - 0.5, r: 2.2, warm: 1, flicker: true });
+        if (wes.visible && wes.act === 'fish') L.push({ x: wes.x, y: wes.y - 0.5, h: 0.5, r: 2.2, warm: 1, flicker: true });
       }
       if (this.flags.lighthouse && (h >= 17 || h < 7.5)) {
         const lh = this.map.objects.find((o) => o.type === 'building' && o.b.kind === 'lighthouse');
         const lp = lh.b._lamp || { x: 1, y: -5.1 };
         const x = lh.b.x + lp.x, y = lh.b.y + lh.b.h + lp.y;
         this.beam = { x, y, ang: this.t * 0.55 };
-        L.push({ x, y: y + 1.5, r: 3.5, warm: 1.2 });
+        L.push({ x, y: y + 1.5, r: 3.5, warm: 1.2, lh: true });
       } else this.beam = null;
     } else {
       this.beam = null;
-      L.push({ x: 2, y: 1.8, r: 4.6, warm: 1.2, flicker: true });
-      L.push({ x: 7, y: 2.4, r: 3.5, s: clamp((h > 6 && h < 19 ? 1 : 0.2), 0, 1) });
-      L.push({ x: p.x, y: p.y - 0.5, r: 2, s: 0.5 });
-      for (const o of this.map.objects) if (o.type === 'furniture' && ITEMS[o.id] && ITEMS[o.id].light) L.push({ x: o.x, y: o.y - (o.kind === 'lamp' ? 1.3 : 0.3), r: 3.6, warm: 1, flicker: o.kind === 'lantern' });
+      L.push({ x: 2, y: 1.8, h: 0.6, r: 4.6, warm: 1.2, flicker: true });
+      L.push({ x: 7, y: 2.4, h: 1.2, r: 3.5, s: clamp((h > 6 && h < 19 ? 1 : 0.2), 0, 1) });
+      L.push({ x: p.x, y: p.y - 0.5, h: 0.5, r: 2, s: 0.5 });
+      for (const o of this.map.objects) if (o.type === 'furniture' && ITEMS[o.id] && ITEMS[o.id].light) { const lh = o.kind === 'lamp' ? 1.3 : 0.3; L.push({ x: o.x, y: o.y - lh, h: lh, r: 3.6, warm: 1, flicker: o.kind === 'lantern' }); }
     }
     this.lights = L;
   }
@@ -1181,7 +1188,7 @@ export class Game {
     const before = tierOf(f.pts);
     f.pts = Math.max(0, f.pts + n);
     const after = tierOf(f.pts);
-    if (n > 0) { const npc = this.npcById[id]; if (npc && npc.visible) this.particles.push({ type: 'heart', x: npc.x + 0.25, y: npc.y - 1.6, vx: 0, vy: -0.5, life: 1, max: 1 }); }
+    if (n > 0) { const npc = this.npcById[id]; if (npc && npc.visible) this.particles.push({ type: 'heart', x: npc.x + 0.25, y: npc.y - 1.6, gy: npc.y, vx: 0, vy: -0.5, life: 1, max: 1 }); }
     if (after > before) audio.sfx('heart');
     this.dirty();
   }
@@ -1590,7 +1597,9 @@ export class Game {
       const [x, y, f] = spots[n.id];
       n.x = x; n.y = y; n.face = f; n.visible = true; n.inside = false; n.mode = 'hold'; n.act = null; n.sit = false; n.tool = null; n.path = null;
     }
-    this.r.follow(p.x, p.y - 1, 1, true, this.island);
+    // frame the lighthouse: in 3D it stands tall, so look further up the hill
+    this.camShift = this.r.screenDist ? -3.4 : -1;
+    this.r.follow(p.x, p.y + this.camShift, 1, true, this.island);
     await this.ui.fade(0);
     await wait(900);
     await this.run(null, FINALE, this.ctxFor(null));
@@ -1598,6 +1607,7 @@ export class Game {
     await wait(2400);
     await this.ui.fade(1);
     this.forceHour = null;
+    this.camShift = 0;
     this.clock();
     for (const id of ORDER) { this.friend(id).events.push('lighthouse'); this.addPts(id, 10); }
     for (const n of this.npcs) this.placeNpc(n, true);

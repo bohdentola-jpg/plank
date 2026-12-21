@@ -494,7 +494,7 @@ export class Renderer {
   }
 }
 
-function drawBubble(ctx, b, t) {
+export function drawBubble(ctx, b, t) {
   const y = -1.75 + Math.sin(t * 3) * 0.03;
   ctx.save();
   ctx.globalAlpha = clamp(b.life * 2, 0, 1);
@@ -513,7 +513,7 @@ function drawBubble(ctx, b, t) {
   else if (b.kind === 'bang') { ctx.fillRect(0.33, y - 0.11, 0.04, 0.14); fillEll(ctx, 0.35, y + 0.09, 0.025, 0.025, '#3a3a3a'); }
   ctx.restore();
 }
-function drawHeart(ctx, x, y, s, c) {
+export function drawHeart(ctx, x, y, s, c) {
   ctx.beginPath();
   ctx.moveTo(x, y + s * 0.9);
   ctx.bezierCurveTo(x - s * 1.4, y - s * 0.1, x - s * 0.7, y - s * 1.1, x, y - s * 0.4);
@@ -521,7 +521,7 @@ function drawHeart(ctx, x, y, s, c) {
   ctx.fillStyle = c;
   ctx.fill();
 }
-function drawNote(ctx, x, y, c) {
+export function drawNote(ctx, x, y, c) {
   fillEll(ctx, x - 0.05, y + 0.05, 0.05, 0.04, c, -0.3);
   ctx.fillStyle = c;
   ctx.fillRect(x - 0.005, y - 0.15, 0.02, 0.2);
@@ -560,7 +560,7 @@ export function skyColor(hour, weather) {
 }
 
 // ---------------------------------------------------------------- terrain painting
-function blob(ctx, map, x0, y0, x1, y1, test, r, color, dx = 0, dy = 0) {
+export function blob(ctx, map, x0, y0, x1, y1, test, r, color, dx = 0, dy = 0) {
   ctx.beginPath();
   for (let y = y0 - 1; y <= y1 + 1; y++) for (let x = x0 - 1; x <= x1 + 1; x++) {
     const inside = test(x, y);

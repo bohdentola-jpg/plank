@@ -124,7 +124,7 @@ export class UI {
     this.blocking = 0;
     this.typing = null;
     this.textSpeed = 1;
-    this.lastAct = '';
+    this.lastAct = null;
     this.build();
   }
   get busy() { return this._busy || !!this.panel || this.fading || this.blocking > 0; }
