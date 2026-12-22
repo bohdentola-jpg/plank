@@ -1,4 +1,4 @@
-// Deep Freight: all the numbers. Pure data + dice, no rendering, so tools/sim.mjs can balance it.
+// Deep Freight: all the numbers. Pure data and dice, no rendering, so the rules can run anywhere.
 export const rnd = (a = 1, b) => (b === undefined ? Math.random() * a : a + Math.random() * (b - a));
 export const pick = (a) => a[Math.floor(Math.random() * a.length)];
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -73,24 +73,27 @@ export const BOTTOM = 100, GATE = 20;
 
 // Who lives down there. `from` is the first floor they can appear on.
 export const FOES = {
-  tenant: { name: 'The Tenant', from: 4, w: 3, tip: 'Moves only when you look away. Takes his things back.' },
-  luggage: { name: 'Bad Luggage', from: 3, w: 2, tip: 'A trunk that twitches. Hit it with something and keep the trunk.' },
-  porter: { name: 'The Porter', from: 6, w: 3, tip: 'Steals loot off the floor and runs. Catch him and he drops it.' },
-  chandelier: { name: 'Chandelier', from: 9, w: 2, tip: 'Look up. It drops when you walk beneath it, then it crawls.' },
-  listener: { name: 'The Listener', from: 12, w: 3, tip: 'Blind. Charges at noise. Sneak, or throw something far away.' },
-  portrait: { name: 'The Portrait', from: 16, w: 3, tip: 'Moves only while you look at it. Turn your back.' },
-  janitor: { name: 'The Janitor', from: 24, w: 2, tip: 'Slow, huge, and never stops. Walks through furniture.' },
-  concierge: { name: 'The Concierge', boss: 5, tip: 'Rings for porters. Throw everything you have.' },
-  boiler: { name: 'The Boiler', boss: 5, tip: 'Armoured until it charges into a wall. Then hit it.' },
-  duchess: { name: 'The Duchess', boss: 6, tip: 'Watch the shadow, step away, hit her while she is down.' },
-  bride: { name: 'The Bride', boss: 4, tip: 'Moves when you look away.' }, groom: { name: 'The Groom', boss: 4, tip: 'Moves when you look.' },
-  landlord: { name: 'The Landlord', boss: 11, tip: 'He would like a word about the rent.' },
+  tenant: { name: 'The Tenant', from: 5, w: 3, hp: 8, r: .36, dmg: 25, tip: 'Only moves when nobody is facing him.' },
+  luggage: { name: 'Bad Luggage', from: 5, w: 2, hp: 3, r: .42, dmg: 20, tip: 'Looks like a trunk. Hit it and keep the trunk.' },
+  porter: { name: 'The Porter', from: 5, w: 3, hp: 2, r: .3, dmg: 0, tip: 'Steals loot and runs. Hit him and he drops it.' },
+  chandelier: { name: 'Chandelier', from: 10, w: 2, hp: 4, r: .5, dmg: 40, tip: 'Watch for its shadow. It drops, then it crawls.' },
+  listener: { name: 'The Listener', from: 10, w: 3, hp: 8, r: .38, dmg: 45, tip: 'Blind, and it hears your voice. Sneak past, or make a noise somewhere else.' },
+  nanny: { name: 'The Nanny', from: 15, w: 3, hp: 7, r: .45, dmg: 15, tip: 'Carries you off to bed. Friends can hit her to get you back.' },
+  portrait: { name: 'The Portrait', from: 15, w: 3, hp: 6, r: .45, dmg: 30, tip: 'Only moves while somebody faces it. Turn your back.' },
+  janitor: { name: 'The Janitor', from: 25, w: 2, hp: 24, r: .65, dmg: 35, big: 1, tip: 'Slow, huge, walks through furniture and sweeps up loot.' },
+  concierge: { name: 'The Concierge', boss: 1, hp: 26, r: .7, dmg: 30, big: 1, tip: 'Rings for porters. Throw everything you have.' },
+  boiler: { name: 'The Boiler', boss: 1, hp: 26, r: 1.05, dmg: 40, big: 1, tip: 'Armoured until it charges into a wall. Then hit it.' },
+  duchess: { name: 'The Duchess', boss: 1, hp: 34, r: 1, dmg: 45, big: 1, tip: 'Watch the shadow, step away, hit her while she is down.' },
+  bride: { name: 'The Bride', boss: 1, hp: 26, r: .7, dmg: 35, big: 1, tip: 'Moves when nobody faces her.' },
+  groom: { name: 'The Groom', boss: 1, hp: 26, r: .55, dmg: 35, big: 1, tip: 'Moves while somebody faces him.' },
+  landlord: { name: 'The Landlord', boss: 1, hp: 80, r: 1, dmg: 40, big: 1, tip: 'He would like a word about the rent.' },
 };
+export const FOE_IDS = Object.keys(FOES);
 export const BOSSES = [{ foes: ['concierge'], theme: 'hotel', name: 'The Concierge' }, { foes: ['boiler'], theme: 'furnace', name: 'The Boiler' }, { foes: ['duchess'], theme: 'chapel', name: 'The Duchess' }, { foes: ['bride', 'groom'], theme: 'palace', name: 'The Wedding' }, { foes: ['landlord'], theme: 'bottom', name: 'The Landlord' }];
-export function rollFoes(d) {
-  let n = d < 3 ? 0 : 0.35 + d * 0.05; n = Math.min(5, Math.floor(n) + (Math.random() < n % 1 ? 1 : 0));
-  const pool = Object.entries(FOES).filter(([, f]) => f.from <= d).flatMap(([k, f]) => Array(f.w).fill(k)), out = [];
-  for (let i = 0; i < n * 3 && out.length < n; i++) { const k = pick(pool); if (out.filter((q) => q === k).length < (k === 'janitor' ? 1 : 2)) out.push(k); }
+export function rollFoes(depth, crew = 1) {
+  const n = Math.min(9, Math.round(.6 + depth * .055 + (crew - 1) * .8 + Math.random() * .8));
+  const pool = Object.entries(FOES).filter(([, f]) => f.from <= depth).flatMap(([k, f]) => Array(f.w).fill(k)), out = [];
+  for (let i = 0; i < 40 && out.length < n; i++) { const k = pick(pool); if (out.filter((q) => q === k).length < (k === 'janitor' ? 1 : 2)) out.push(k); }
   return out;
 }
 
@@ -103,7 +106,7 @@ export const NOTES = [
   ['Child’s drawing', 'Two little ducks. Then two more little ducks. A very big duck in the middle, with a halo.'],
   ['Wedding invitation', 'The Landlord and guests, in the year on the cake. He has kept the same door code ever since.'],
   ['Cleaner', 'Some walls are cracked. Something heavy goes straight through them. I put the good stuff behind there.'],
-  ['Night nurse', 'The one with the horn for a head cannot see. Walk softly. If you must throw, throw it far away.'],
+  ['Night nurse', 'The one with the horn for a head cannot see, but it can hear you talking. Yes, you. Into the microphone.'],
   ['Night nurse', 'The gentleman hates to be watched. The painting loves it. Do not get caught between them.'],
   ['Porter, resigned', 'Count the trunks before you lift one. If it twitched, it was not a trunk.'],
   ['Boiler-man', 'She only opens up when she has banged her head. Stand by a wall. Then do not stand by the wall.'],
@@ -111,109 +114,53 @@ export const NOTES = [
   ['The Landlord', 'Five gates, five keepers, five keys. Nobody gets below a gate until the key has been to the street.'],
 ];
 
+// Bought with the crew's cash. Everyone on the crew gets the benefit until the run ends.
 export const UPGRADES = {
-  cable: { name: 'Thicker cable', desc: (l) => `Carry ${capacity({ cable: l })} kg safely`, cost: 500, max: 10 },
-  doors: { name: 'Lazy doors', desc: (l) => `Doors stay open ${l * 3} s longer`, cost: 450, max: 6 },
-  battery: { name: 'Bigger battery', desc: (l) => `${stops({ battery: l })} stops a shift`, cost: 900, max: 4 },
-  boots: { name: 'Running boots', desc: (l) => `Move ${l * 8}% faster`, cost: 350, max: 6 },
-  arms: { name: 'Bigger arms', desc: (l) => `Throw ${l * 14}% harder, lug better`, cost: 350, max: 6 },
-  lamp: { name: 'Head torch', desc: (l) => `Torch reaches ${10 + l * 5} m`, cost: 250, max: 4 },
-  overalls: { name: 'Padded overalls', desc: (l) => `${3 + l} hearts a shift`, cost: 700, max: 3 },
-  pockets: { name: 'Deep pockets', desc: (l) => `Pocket ${l} small thing${l > 1 ? 's' : ''} (6 kg or less) and keep looting`, cost: 800, max: 3 },
-  penny: { name: 'Lucky penny', desc: (l) => `${l * 30}% more mint, gold and impossible finds`, cost: 900, max: 4 },
-  insurance: { name: 'Insurance', desc: (l) => `Keep your best ${l > 1 ? l + ' things' : 'thing'} when a shift goes wrong`, cost: 1200, max: 3 },
-  express: { name: 'Express shaft', desc: (l) => `Start as deep as ${minusD(l * GATE)}`, cost: 4000, max: 4, grow: 2.6 },
-  eye: { name: 'Appraiser’s eye', desc: (l) => ['Guess wildly', 'Tighter price guesses', 'Exact prices', 'Best item on a floor glows'][l], cost: 600, max: 3 },
+  arms: { name: 'Bigger arms', desc: 'Drag heavy things faster', cost: 450, max: 6 },
+  boots: { name: 'Running boots', desc: 'Move 7% faster', cost: 400, max: 6 },
+  heart: { name: 'Padded overalls', desc: '25 more health', cost: 500, max: 6 },
+  lungs: { name: 'Deep breaths', desc: 'Sprint for longer', cost: 300, max: 5 },
+  reach: { name: 'Longer tether', desc: 'Grab from further away', cost: 400, max: 4 },
+  pan: { name: 'Frying pan', desc: 'Swings hit harder', cost: 600, max: 5 },
+  lamp: { name: 'Head torch', desc: 'See further ahead', cost: 350, max: 4 },
+  trolley: { name: 'Bigger trolley', desc: 'Holds 3 more things', cost: 500, max: 4 },
+  padding: { name: 'Bubble wrap', desc: 'Bumps cost 15% less', cost: 550, max: 5 },
+  penny: { name: 'Lucky penny', desc: 'More mint, gold and impossible finds', cost: 900, max: 4 },
+  eye: { name: 'Appraiser’s eye', desc: 'The best thing on each floor shows on your map', cost: 1500, max: 1 },
+  bell: { name: 'Emergency bell', desc: 'Once a floor, the first person knocked out wakes up in the lift', cost: 2500, max: 1 },
 };
-const minusD = (d) => '\u2212' + d;
-export const upCost = (id, lvl) => Math.round(UPGRADES[id].cost * Math.pow(UPGRADES[id].grow || 1.75, lvl) / 10) * 10;
-// One-use supplies. Three of each at most.
+export const upCost = (id, lvl) => Math.round(UPGRADES[id].cost * Math.pow(2.1, lvl) / 10) * 10;
+// One-use supplies. They go to whoever buys them, three of each at most.
 export const GEAR = {
-  flash: { name: 'Flashbulb', desc: 'Stuns everyone in front of you', cost: 250 },
-  decoy: { name: 'Wind-up duck', desc: 'They chase it instead of you, 8 s', cost: 250 },
+  snack: { name: 'Sandwich', desc: '50 health back', cost: 200 },
+  salts: { name: 'Smelling salts', desc: 'Wakes a knocked-out friend on the spot', cost: 600 },
+  flash: { name: 'Flashbulb', desc: 'Stuns everything in front of you', cost: 300 },
+  decoy: { name: 'Wind-up duck', desc: 'They chase it instead of you, 9 s', cost: 300 },
   cracker: { name: 'Firecrackers', desc: 'Hurts big things, opens cracked walls', cost: 500 },
-  snack: { name: 'Sandwich', desc: 'One heart back', cost: 200 },
-  wedge: { name: 'Door wedge', desc: '12 more seconds on a floor', cost: 300 },
-  splice: { name: 'Cable splice', desc: 'Mends one strand, use it any time on a floor', cost: 350 },
+  balloon: { name: 'Balloons', desc: 'What you are holding weighs nothing for 25 s', cost: 400 },
 };
-// Bought once, kept forever, even through an eviction.
-export const LUX = {
-  coffee: { name: 'Espresso machine', desc: 'First floor of each shift stays open 10 s longer', cost: 6000 },
-  carpet: { name: 'Red carpet', desc: 'Buyers open 15% higher', cost: 15000 },
-  neon: { name: 'Neon sign', desc: 'One more buyer every day', cost: 30000 },
-  tank: { name: 'Shark tank', desc: 'Buyers are a quarter less likely to walk', cost: 60000 },
-  gold: { name: 'Gold counter', desc: 'Everything sells for 20% more', cost: 150000 },
-  deed: { name: 'Deed to the building', desc: 'No more rent. Ever.', cost: 1000000 },
+// Bought with your own tips and kept for good.
+export const HATS = {
+  none: { name: 'No hat', cost: 0 }, cap: { name: 'Flat cap', cost: 0 }, cone: { name: 'Traffic cone', cost: 150 }, party: { name: 'Party hat', cost: 300 }, chef: { name: 'Chef hat', cost: 600 },
+  shade: { name: 'Lampshade', cost: 1000 }, plunger: { name: 'Plunger', cost: 1500 }, top: { name: 'Top hat', cost: 2500 }, duck: { name: 'A duck', cost: 4000 }, halo: { name: 'Halo', cost: 7000 }, horns: { name: 'Horns', cost: 7000 }, crown: { name: 'Crown', cost: 15000 },
 };
-export const capacity = (u) => 130 + (u.cable || 0) * 35;
-export const hearts = (u) => 3 + (u.overalls || 0);
-export const stops = (u) => 4 + (u.battery || 0);
-export const doorTime = (depth, u) => Math.round(Math.max(17, 34 - depth * 0.35)) + (u.doors || 0) * 3;
-export const lootMult = (depth) => 1 + depth * 0.045;
-export const rentFor = (cycle) => Math.round(4500 * Math.pow(1.95, cycle) / 100) * 100;
-export const snapRisk = (kg, cap) => (kg <= cap ? 0 : clamp(0.12 + (kg / cap - 1) * 1.6, 0.12, 0.95));
+export const COLORS = ['#ff8a2a', '#38c6b4', '#f05a8c', '#a6d13c'];
+export const LAST = 20, depthOf = (level) => level * 5, bossOf = (level) => (level % 4 ? -1 : level <= LAST ? level / 4 - 1 : (level / 4 - 1) % 5);
+export const lootMult = (depth) => 1 + depth * .045;
 
 export function rollItem(depth, theme, luck = 1) {
   const cats = THEMES[theme]?.cats || [];
   const pool = ITEMS.filter((i) => i.id !== 'key' && i.id !== 'gatekey' && i.min <= depth + (luck - 1) * 4 && (i.id !== 'moonrock' || theme === 'moon' || luck > 3));
-  const tilt = 0.85 - Math.min(0.3, depth * 0.005) - (luck - 1) * 0.16;   // deeper and luckier leans expensive
+  const tilt = .85 - Math.min(.3, depth * .005) - (luck - 1) * .16; // deeper and luckier leans expensive
   const w = pool.map((i) => Math.pow(i.val, -tilt) * (cats.includes(i.cat) ? 4 : 1));
-  let r = rnd(w.reduce((a, b) => a + b, 0)), k = 0;
-  while ((r -= w[k]) > 0 && k < w.length - 1) k++;
+  let r = rnd(w.reduce((a, b) => a + b, 0)), k = 0; while ((r -= w[k]) > 0 && k < w.length - 1) k++;
   return makeItem(pool[k].id, depth, luck);
 }
 export function makeItem(id, depth, luck = 1) {
-  const d = ITEM[id], r = Math.random() / luck;
-  const finish = id === 'key' || id === 'gatekey' ? 'plain' : r < 0.004 + depth * 0.0002 ? 'glitch' : r < 0.02 + depth * 0.0008 ? 'gold' : r < 0.13 ? 'mint' : 'plain';
-  const value = Math.round(d.val * lootMult(depth) * rnd(0.75, 1.3) * FINISH[finish].mult);
-  return { ...d, finish, value, guess: rnd(0.8, 1.25), broken: false };
+  const d = ITEM[id], r = Math.random() / luck, plain = id === 'key' || id === 'gatekey';
+  const finish = plain ? 'plain' : r < .004 + depth * .0002 ? 'glitch' : r < .02 + depth * .0008 ? 'gold' : r < .13 ? 'mint' : 'plain';
+  return { id, finish, value: Math.round(d.val * lootMult(depth) * rnd(.75, 1.3) * FINISH[finish].mult) };
 }
-export function rollLoot(depth, theme, luck = 1, boss = false) {
-  const n = 9 + Math.min(4, Math.floor(depth / 8)), out = [];
-  if (theme === 'pond') return [makeItem('destiny', 0), ...Array.from({ length: 14 }, () => makeItem('duck', 20, 3))];
-  if (theme === 'void') return Array.from({ length: 7 }, () => { const i = rollItem(depth, theme, 2); if (i.finish !== 'glitch') { i.value = Math.round(i.value / FINISH[i.finish].mult * 5); i.finish = 'glitch'; } return i; });
-  if (theme === 'casino') return Array.from({ length: 12 }, () => { const i = rollItem(depth, theme, 1.5), win = Math.random() < 0.45; i.value = Math.round(i.value / FINISH[i.finish].mult * (win ? 4 : 0.1)); i.finish = win ? 'gold' : 'plain'; if (!win) i.name = 'Fake ' + i.name.toLowerCase(); return i; });
-  if (theme === 'flat') luck = 3;
-  if (boss) for (let i = 0; i < 7; i++) out.push(makeItem(pick(['bowling', 'bowling', 'anvil', 'barbell', 'typewriter']), depth));
-  for (let i = 0; i < n; i++) {
-    const r = Math.random();
-    const s = r < 0.012 + depth * 0.0015 ? 'safe' : r < 0.06 + depth * 0.002 ? 'trunk' : r < 0.2 ? 'box' : null;
-    if (s) { const S = SEALED[s]; out.push({ ...S, sealed: true, depth, theme, finish: 'plain', cat: null, value: Math.round((S.hint + S.hi) / 2.8 * lootMult(depth)) }); }
-    else out.push(rollItem(depth, theme, luck));
-  }
-  return out;
-}
-export function openSealed(c) {
-  const it = rollItem(c.depth, c.theme, SEALED[c.id].luck);
-  it.value = Math.round(it.value * SEALED[c.id].mult);
-  return it;
-}
-export function label(it) { return (FINISH[it.finish].name ? FINISH[it.finish].name + ' ' + it.name.toLowerCase() : it.name) + (it.broken ? ' (broken)' : ''); }
-export function priceRange(it, eye = 0) {
-  if (it.sealed) { const m = lootMult(it.depth); return `${money(it.hint * m)} to ${money(it.hi * m)}?`; }
-  if (eye >= 2 || it.id === 'key') return money(it.value);
-  const s = eye ? 0.15 : 0.45, m = it.value * (1 + (it.guess - 1) * s), r = (v) => money(v < 100 ? Math.round(v / 5) * 5 : Math.round(v / 10) * 10);
-  return `${r(m * (1 - s))} to ${r(m * (1 + s))}`;
-}
-
-// Next-floor choices: a small step, a stride and a plunge. A shut gate stops you at its keeper.
-export function floorChoices(depth, { gates = 5, express = 0 } = {}) {
-  const out = [], used = new Set(), limit = Math.min(BOTTOM, (gates + 1) * GATE), start = depth === 0 ? Math.min(express, gates) * GATE : 0;
-  for (const [a, b] of start ? [[1, 3], [start + 1, start + 3], [start + 4, start + 7]] : [[1, 2], [3, 4], [5, 7]]) {
-    const d = Math.min(limit, depth + Math.floor(rnd(a, b + 1)));
-    if (d <= depth || out.some((o) => o.depth === d)) continue;
-    if (d === limit && gates < 5) { const B = BOSSES[gates]; out.push({ depth: d, theme: B.theme, boss: gates, foes: [...B.foes] }); continue; }
-    const ok = Object.keys(THEMES).filter((t) => THEMES[t].from <= d && !used.has(t)), theme = d === BOTTOM ? 'bottom' : pick(ok), T = THEMES[theme]; used.add(theme);
-    out.push({ depth: d, theme, dark: d > 2 && theme !== 'bottom' && Math.random() < 0.12 + d * 0.004, foes: rollFoes(d), water: !!T.water, moon: !!T.grav, mystery: d > 6 && Math.random() < 0.13 });
-  }
-  return out;
-}
-
-export const BUYERS = [
-  { who: 'A nervous collector', say: 'Is it real? It looks real. Is it?', start: 1.15, step: 0.25, walk: [0.18, 0.4, 0.65, 0.85] },
-  { who: 'Your rich aunt', say: 'Darling, it would look dreadful in my hall. I must have it.', start: 1.1, step: 0.45, walk: [0.12, 0.25, 0.42, 0.6, 0.8] },
-  { who: 'A bargain hunter', say: 'I saw one of these for half that. Somewhere.', start: 0.9, step: 0.3, walk: [0.06, 0.15, 0.28, 0.45, 0.65, 0.85] },
-  { who: 'An obsessive', say: 'I have been looking for this for eleven years.', start: 1.4, step: 0.6, walk: [0.28, 0.5, 0.72, 0.9] },
-  { who: 'A man in a hurry', say: 'Double-parked. Name a price.', start: 1.3, step: 0.4, walk: [0.35, 0.6, 0.85] },
-];
-export const newRun = () => ({ day: 1, cycle: 0, cash: 0, up: {}, gear: { flash: 1 }, wanted: pick(Object.keys(CATS)) });
+export const INFO = { ...ITEM, ...SEALED, body: { name: 'A friend', kg: 24 }, cart: { name: 'Trolley', kg: 14 }, note: { name: 'A note', kg: 1 } };
+export const nameOf = (it) => (FINISH[it.finish]?.name ? FINISH[it.finish].name + ' ' + INFO[it.id].name.toLowerCase() : INFO[it.id].name);
+export const minus = (d) => (d ? '\u2212' + d : 'G');

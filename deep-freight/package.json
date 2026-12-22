@@ -1,0 +1,13 @@
+{
+  "name": "deep-freight",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "build": "node tools/build.mjs",
+    "test": "node tools/test-rules.mjs"
+  },
+  "dependencies": { "@netlify/blobs": "^10.7.13" }
+}

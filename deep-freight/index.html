@@ -3,27 +3,29 @@
 <head>
 <meta charset="utf-8">
 <title>Deep Freight</title>
-<meta name="claude:search" content="Deep Freight is a first-person 3D browser game about a freight elevator that rides down into an endless buried building. You grab and throw loot into the cab before the doors close, dodge the residents, beat five gatekeepers, watch the weight on the cable, then haggle with buyers in a street-level shop to pay the rent. Warm, colourful toy-like look with elevator music. A storage unit auction, treasure hunting and push-your-luck game for keyboard and mouse or touch.">
+<meta name="description" content="Ride a freight lift under a building that never ends. Drag out the loot, mind the residents, blame your friends. One to four players online.">
+<meta name="claude:search" content="Deep Freight is a top-down co-op looting game for one to four players. A crew rides a freight lift down into a buried building, drags breakable loot back with tethers and a trolley, avoids residents such as the Tenant and the Listener, meets a quota and spends the cash on upgrades. Similar to R.E.P.O. and Lethal Company. Keyboard and mouse, gamepad or touch.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23b5332a'/><path d='M16 26 7 15h5V6h8v9h5z' fill='%23fbeed0'/></svg>">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script>
 </head>
 <body>
-<canvas id="view" aria-label="3D game view"></canvas>
-<div id="fade"></div><div id="vig"></div><div id="white"></div>
+<canvas id="view" aria-label="Game view from above"></canvas>
+<div id="vig"></div><div id="world"></div><div id="tag" hidden></div>
 <div id="hud" hidden>
-  <div id="top"><div id="clock"><b id="sec">30</b><span id="where"></span></div><div id="boss" hidden><span id="bossname"></span><div class="bar"><i id="bossbar"></i></div></div></div>
-  <div id="load"><div class="row"><span>Cable load</span><b id="kg"></b></div><div class="bar"><i id="kgbar"></i></div><div id="kgnote"></div><div id="hearts" role="img"></div></div>
-  <div id="gear"></div>
-  <div id="cross"></div>
-  <div id="tag" hidden><b></b><span></span><em></em></div>
-  <div id="hint"></div>
-  <div id="touch" hidden><div id="stick"><i></i></div><button id="bGrab">Grab</button><button id="bThrow">Throw</button><button id="bDoor">Shut doors</button></div>
+  <div id="vitals"><div class="bar hp"><i id="hp"></i><b id="hpn"></b></div><div class="bar st"><i id="st"></i></div><div id="mates"></div></div>
+  <div id="goal"><b id="haul"></b><div class="bar"><i id="hbar"></i></div><span id="need"></span></div>
+  <div id="boss" hidden><span></span><div class="bar"><i></i></div></div>
+  <div id="gear"></div><canvas id="mini" aria-hidden="true"></canvas><div id="hint"></div>
+  <div id="touch" hidden><div class="stick" id="sl"><i></i></div><div class="stick" id="sr"><i></i></div><button id="tG">Grab</button><button id="tS">Swing</button><button id="tE">Lever</button></div>
 </div>
 <div id="toast" aria-live="polite"></div>
+<div id="corner"><button id="mic" hidden>Mic off</button><button id="menu">Menu</button></div>
 <main id="ui"></main>
-<button id="mute" aria-label="Mute sound">Sound on</button>
+<form id="chat" hidden><input maxlength="90" aria-label="Say something" placeholder="Say something" autocomplete="off"></form>
+<div id="fade"></div>
 <noscript>Deep Freight needs JavaScript and WebGL.</noscript>
 <script type="module" src="src/main.js"></script>
 </body>

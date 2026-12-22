@@ -153,3 +153,35 @@ Object.assign(props, moreProps);
 props.bottom = [props.museum[0], props.vault[1]];
 export function foeModel(id) { if (id === 'tenant') return tenantModel(); const k = kit(); foeModels[id](k); return k.g; }
 export function luxModel(id) { const k = kit(); lux[id](k); return k.g; }
+
+// The crew: round little freight handlers. Limbs are kept so the view can swing them.
+export function crewModel(color) {
+  const k = kit(), dark = '#26313a', skin = '#f3c9a2'; const legs = [-1, 1].map((s) => { const g = new THREE.Group(), q = kit(g); q.c(.085, .08, .3, dark, 0, -.3); q.b(.16, .1, .26, INK, 0, -.38, .04, { r: .04 }); g.position.set(s * .13, .38, 0); k.g.add(g); return g; });
+  const body = new THREE.Group(), b = kit(body); k.g.add(body); b.s(.29, color, 0, .62, 0, [1, 1.12, .9]); b.b(.34, .28, .08, '#fff4dc', 0, .5, .21, { r: .04 }); b.b(.12, .1, .03, color, 0, .56, .26); b.t(.275, .035, '#fff4dc', 0, .52, 0, { rx: P / 2 });
+  const arms = [-1, 1].map((s) => { const g = new THREE.Group(), q = kit(g); q.c(.07, .06, .28, color, 0, -.28); q.s(.085, '#fff', 0, -.31, 0); g.position.set(s * .3, .8, 0); g.rotation.z = s * .35; body.add(g); return g; });
+  const head = new THREE.Group(), h = kit(head); head.position.y = .95; body.add(head); h.s(.25, skin, 0, .16, 0, [1, .92, .96]); const eyes = [-1, 1].map((s) => { h.s(.06, '#fff', s * .1, .2, .2, [1, 1.2, .6]); return h.s(.03, INK, s * .1, .2, .235); }); const mouth = h.b(.13, .02, .04, '#5a1f22', 0, .06, .225, { r: .01 }); h.s(.04, '#eab48c', 0, .14, .25);
+  const cans = kit(head); for (const s of [-1, 1]) cans.c(.07, .07, .06, color, s * .25, .13, 0, { rz: P / 2 });
+  const hat = new THREE.Group(); hat.position.y = .34; head.add(hat); Object.assign(k.g.userData, { legs, arms, head, body, eyes, mouth, hat }); return k.g;
+}
+const hats = {
+  cap(k) { k.s(.235, '#7a5a3a', 0, -.02, 0, [1.05, .5, 1.1]); k.b(.28, .03, .16, '#5d4329', 0, -.03, .24); }, cone(k) { k.b(.42, .04, .42, '#ff6a1f', 0, 0, 0, { r: .02 }); k.c(.035, .17, .42, '#ff6a1f', 0, .03); k.c(.085, .115, .1, '#fff', 0, .16); },
+  party(k) { k.c(.01, .15, .36, '#ff4f9a', 0, 0); for (let i = 0; i < 6; i++) k.s(.025, ['#ffe04a', '#48e0c2'][i % 2], Math.cos(i * 2) * (.13 - i * .018), .05 + i * .045, Math.sin(i * 2) * (.13 - i * .018)); k.s(.055, '#ffe04a', 0, .36, 0); }, chef(k) { k.c(.2, .19, .16, '#fff', 0, -.02); for (let i = 0; i < 6; i++) k.s(.12, '#fff', Math.cos(i * 1.05) * .13, .2, Math.sin(i * 1.05) * .13); k.s(.15, '#fff', 0, .24, 0); },
+  shade(k) { k.c(.16, .3, .34, '#ffd48a', 0, -.1, 0, { e: .7 }); k.t(.3, .014, '#8f1d2c', 0, -.1, 0, { rx: P / 2 }); }, plunger(k) { k.c(.09, .19, .13, '#c22f35', 0, -.02); k.c(.022, .022, .46, WOOD, 0, .1); }, top(k) { k.c(.3, .3, .025, INK, 0, 0); k.c(.2, .18, .34, INK, 0, .02); k.c(.185, .183, .06, '#c22f35', 0, .04); },
+  duck(k) { k.s(.15, '#ffd12e', 0, .11, -.02, [1, .8, 1.25]); k.s(.1, '#ffd12e', 0, .27, .1); k.b(.09, .035, .1, '#ff8a22', 0, .24, .2); for (const s of [-1, 1]) k.s(.017, INK, s * .05, .3, .18); }, halo(k) { k.t(.2, .028, '#ffe46a', 0, .2, 0, { rx: P / 2, e: 1.6 }); k.c(.008, .008, .2, BRASS, 0, 0, -.18, M); },
+  horns(k) { for (const s of [-1, 1]) { k.c(.035, .07, .16, '#c22f35', s * .15, -.03, .02, { rz: -s * .5 }); k.c(.005, .037, .13, '#c22f35', s * .2, .1, .02, { rz: s * .1 }); } }, crown(k) { k.c(.21, .19, .12, '#ffc23d', 0, 0, 0, M); for (let i = 0; i < 6; i++) { const a = i * 1.047; k.c(.002, .05, .12, '#ffc23d', Math.cos(a) * .19, .11, Math.sin(a) * .19, M); k.s(.028, i % 2 ? '#e0393b' : '#39b6e0', Math.cos(a) * .19, .25, Math.sin(a) * .19); } },
+};
+export function hatModel(id) { const k = kit(); hats[id]?.(k); return k.g; }
+export function cartModel() { const k = kit(), c = '#e0a92f'; k.b(1.15, .06, 1.5, '#7a4a28', 0, .24, 0, { r: .02 }); for (const x of [-.55, .55]) k.b(.05, .3, 1.5, c, x, .28, 0); for (const z of [-.73, .73]) k.b(1.15, .3, .05, c, 0, .28, z); for (const x of [-.42, .42]) for (const z of [-.55, .55]) k.c(.12, .12, .08, INK, x, .08, z, { rz: P / 2 }).position.y = .12; for (const x of [-.4, .4]) k.c(.025, .025, .55, CHROME, x, .5, -.8, { ...M, rx: -.35 }); k.c(.03, .03, .86, '#c22f35', 0, 0, 0, { rz: P / 2 }).position.set(0, 1.02, -.9); return k.g; }
+export function noteModel() { const k = kit(); k.b(.34, .02, .44, '#fffbe6', 0, 0, 0, { e: .5 }); for (let i = 0; i < 5; i++) k.b(.24, .004, .02, INK, 0, .02, -.14 + i * .07); return k.g; }
+
+// Bakes a group into one mesh per material, so a floor full of furniture stays cheap to draw.
+export function bake(root, cast = true) {
+  root.updateMatrixWorld(true); const inv = root.matrixWorld.clone().invert(), by = new Map(), mx = new THREE.Matrix4(), nm = new THREE.Matrix3(), v = new THREE.Vector3();
+  root.traverse((o) => { if (o.isMesh) { if (!by.has(o.material)) by.set(o.material, []); by.get(o.material).push(o); } }); const g = new THREE.Group();
+  for (const [material, list] of by) {
+    let n = 0, t = 0; for (const o of list) { n += o.geometry.attributes.position.count; t += (o.geometry.index || o.geometry.attributes.position).count; } const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), idx = new (n > 65535 ? Uint32Array : Uint16Array)(t); let a = 0, b = 0;
+    for (const o of list) { mx.multiplyMatrices(inv, o.matrixWorld); nm.getNormalMatrix(mx); const p = o.geometry.attributes.position, q = o.geometry.attributes.normal, ix = o.geometry.index, flip = mx.determinant() < 0; for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(mx).toArray(pos, (a + i) * 3); v.fromBufferAttribute(q, i).applyMatrix3(nm).normalize().toArray(nor, (a + i) * 3); } const c = (ix || p).count; for (let i = 0; i < c; i++) { const j = flip ? c - 1 - i : i; idx[b + i] = a + (ix ? ix.getX(j) : j); } a += p.count; b += c; }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setIndex(new THREE.BufferAttribute(idx, 1)); const m = new THREE.Mesh(geo, material); m.castShadow = cast && !material.transparent; m.receiveShadow = !material.transparent; g.add(m);
+  }
+  return g;
+}

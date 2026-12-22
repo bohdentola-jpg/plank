@@ -118,18 +118,8 @@ clip on a grid of rigs (`&clips=run,sprint&camr=8&camy=2&ang=0.6` to frame shots
 
 # Deep Freight
 
-A second, separate game in [`deep-freight/`](deep-freight/). You run a freight lift that
-goes down further than the building does: doors open on a random floor, you grab or throw
-loot into the cab before they shut, then choose between riding deeper on a fraying cable
-and going up to haggle with buyers before rent is due.
-Thirteen residents, five gates with keepers down to −100, hidden rooms, and a keypad that
-knows floors not on the plans. Co-op is planned in [`MULTIPLAYER.md`](deep-freight/MULTIPLAYER.md).
+A top-down co-op looting game for one to four players, in [`deep-freight/`](deep-freight/). Ride a freight
+lift under a building that never ends, drag breakable loot home, avoid the residents, blame your friends.
 
-Run `python3 serve.py` and open `http://localhost:8000/deep-freight/`. Keyboard and mouse,
-or touch.
-
-```bash
-node deep-freight/tools/rules.cjs          # rule checks in a real browser
-node deep-freight/tools/shots.cjs /tmp     # plays a shift, saves screenshots (add: phone)
-node deep-freight/tools/sim.mjs 5          # economy balance, 5 grabs a floor
-```
+- **Play on your computer:** `cd deep-freight && npm start`, then open http://localhost:8080
+- **Put it online:** see [`deep-freight/README.md`](deep-freight/README.md) for Netlify

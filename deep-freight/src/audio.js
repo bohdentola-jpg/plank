@@ -12,6 +12,7 @@ export function initAudio() {
   nextT = ac.currentTime + 0.1; timer = setInterval(sched, 60);
 }
 export function setMuted(m) { muted = m; if (ac) master.gain.setTargetAtTime(m ? 0 : 0.7, ac.currentTime, 0.02); }
+let vol = .8; export function setVolume(v) { vol = v; if (ac) master.gain.setTargetAtTime(.9 * vol, ac.currentTime, .02); }
 export function pauseAudio(p) { if (ac) p ? ac.suspend() : ac.resume(); }
 const hz = (n) => 440 * Math.pow(2, (n - 69) / 12);
 function tone(f, t, dur, { type = 'sine', vol = 0.2, to, dest = master, a = 0.005 } = {}) {
@@ -67,8 +68,28 @@ const S = {
   flash: (t) => { noise(t, 0.08, { f: 6000, vol: 0.6 }); tone(2600, t + 0.05, 0.9, { to: 7000, vol: 0.05 }); },
   secret: (t) => { [0, 3, 7, 10, 14, 19].forEach((k, i) => tone(hz(62 + k), t + i * 0.09, 0.7, { vol: 0.14, type: 'triangle' })); },
   cash: (t) => { noise(t, 0.05, { f: 3200, vol: 0.3 }); tone(1568, t + 0.05, 0.4, { vol: 0.16 }); tone(2093, t + 0.11, 0.6, { vol: 0.16 }); },
+  crack: (t) => { for (let i = 0; i < 3; i++) tone(2400 + Math.random() * 1800, t + i * .02, .12, { vol: .07 }); noise(t, .1, { f: 3000, vol: .25 }); },
+  fall1: (t) => { tone(420, t, .7, { to: 60, vol: .3, type: 'sawtooth' }); noise(t + .6, .2, { f: 180, vol: .7 }); },
   no: (t) => { tone(200, t, 0.2, { type: 'square', vol: 0.09 }); tone(150, t + 0.15, 0.3, { type: 'square', vol: 0.09 }); },
   rattle: (t) => { for (let i = 0; i < 7; i++) noise(t + i * 0.09, 0.07, { f: 240 + Math.random() * 300, vol: 0.4 }); },
   reveal: (t, r = 0) => { const n = [4, 6, 9, 13][r]; for (let i = 0; i < n; i++) tone(hz(60 + [0, 4, 7, 11, 14][i % 5] + 12 * Math.floor(i / 5)), t + i * 0.06, 0.55, { vol: 0.15, type: 'triangle' }); },
 };
-export function sfx(name, x) { if (ac && ac.state === 'running') S[name](ac.currentTime + 0.005, x); }
+// Plays a sound at a volume and side: the first argument to every recipe is the time, so the output is swapped here.
+export function sfx(name, x, vol = 1, pan = 0) {
+  if (!ac || ac.state !== 'running' || !Object.hasOwn(S, name) || vol < .02) return; if (vol > .97 && !pan) return S[name](ac.currentTime + 0.005, x);
+  const real = master, g = ac.createGain(), p = ac.createStereoPanner(); g.gain.value = vol; p.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(p).connect(real); master = g; try { S[name](ac.currentTime + 0.005, x); } finally { master = real; } setTimeout(() => g.disconnect(), 4500);
+}
+/* ---- voices ---- */
+const voices = new Map(); let mic = null, meter = null, buf = null;
+export async function openMic() { const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); initAudio(); mic = s.getAudioTracks()[0]; meter = ac.createAnalyser(); meter.fftSize = 512; buf = new Float32Array(512); ac.createMediaStreamSource(s).connect(meter); return mic; }
+export function micOn(v) { if (mic) mic.enabled = v; }
+const level = (an) => { an.getFloatTimeDomainData(buf ||= new Float32Array(512)); let s = 0; for (const v of buf) s += v * v; return Math.min(1, Math.max(0, Math.sqrt(s / buf.length) * 5 - .04)); };
+export const loudness = () => (mic?.enabled && meter ? level(meter) : 0);
+export function addVoice(pid, track) {
+  if (!ac || !track) return; dropVoice(pid); const stream = new MediaStream([track]), el = new Audio(); el.srcObject = stream; el.muted = true; el.play().catch(() => {}); // Chrome only delivers remote sound once an element is playing it
+  const src = ac.createMediaStreamSource(stream), lp = ac.createBiquadFilter(), g = ac.createGain(), p = ac.createStereoPanner(), an = ac.createAnalyser(); an.fftSize = 512; lp.type = 'lowpass'; lp.frequency.value = 9000; g.gain.value = 0; src.connect(an); src.connect(lp).connect(g).connect(p).connect(master); voices.set(pid, { el, src, lp, g, p, an, want: 1 });
+}
+export function dropVoice(pid) { const v = voices.get(pid); if (!v) return; v.src.disconnect(); v.p.disconnect(); v.el.srcObject = null; voices.delete(pid); }
+export function placeVoice(pid, dist, walled, pan) { const v = voices.get(pid); if (!v) return; const t = ac.currentTime; v.g.gain.setTargetAtTime(v.want * (dist > 17 ? 0 : 1.6 / (1 + dist * dist * .035)) * (walled ? .55 : 1), t, .08); v.lp.frequency.setTargetAtTime(walled ? 750 : 9000, t, .08); v.p.pan.setTargetAtTime(Math.max(-.8, Math.min(.8, pan)), t, .08); }
+export const voiceLevel = (pid) => { const v = voices.get(pid); return v ? level(v.an) : 0; };
+export const voiceVol = (pid, v) => { const q = voices.get(pid); if (q) { if (v !== undefined) q.want = v; return q.want; } return 1; };
