@@ -63,16 +63,23 @@ export const THEMES = {
   furnace: { name: 'Boiler Deck', wall: '#5c2a1c', low: '#2a1410', floor: ['tile', '#4a3630', '#2c1d19'], fog: '#5e1d0c', light: '#ff9a4d', cats: ['machine', 'sport'], from: 40 },
   chapel: { name: 'Sunken Chapel', wall: '#54609a', low: '#2b2f5c', floor: ['diamond', '#c9c2b2', '#6c6a86'], fog: '#363c70', light: '#dfe3ff', cats: ['art', 'music'], from: 50 },
   palace: { name: 'Buried Palace', wall: '#d8b9c4', low: '#7c2350', floor: ['diamond', '#f3e6d8', '#b0446d'], fog: '#a86a86', light: '#fff0e4', cats: ['art', 'odd', 'home'], from: 64 },
-  post: { name: 'Dead Letter Office', wall: '#d8c08c', low: '#a33b2c', floor: ['wood', '#a9743f', '#8a5a2c'], fog: '#b98f58', light: '#fff0cf', cats: ['odd', 'home'], from: 6, props: 'office', sealed: 3 },
-  kitchen: { name: 'Hotel Kitchen', wall: '#e9efe9', low: '#4b7f8c', floor: ['check', '#f4f4ec', '#4b5a60'], fog: '#b9c9c4', light: '#fffbe8', cats: ['home', 'machine'], from: 9, props: 'cold' },
-  aquarium: { name: 'Aquarium', wall: '#1d4f7a', low: '#0f2c4c', floor: ['tile', '#5f9cb0', '#3f7f98'], fog: '#123a5c', light: '#c9f2ff', cats: ['odd', 'sport'], from: 14, water: true, props: 'pool' },
+  post: { name: 'Dead Letter Office', wall: '#d8c08c', low: '#a33b2c', floor: ['wood', '#a9743f', '#8a5a2c'], fog: '#b98f58', light: '#fff0cf', cats: ['odd', 'home'], from: 6, sealed: 3 },
+  kitchen: { name: 'Hotel Kitchen', wall: '#e9efe9', low: '#4b7f8c', floor: ['check', '#f4f4ec', '#4b5a60'], fog: '#b9c9c4', light: '#fffbe8', cats: ['home', 'machine'], from: 9 },
+  aquarium: { name: 'Aquarium', wall: '#1d4f7a', low: '#0f2c4c', floor: ['tile', '#5f9cb0', '#3f7f98'], fog: '#123a5c', light: '#c9f2ff', cats: ['odd', 'sport'], from: 14 },
   void: { name: 'Floor Not Found', wall: '#0c0c10', low: '#ff2bd0', floor: ['check', '#0c0c10', '#2a0f2a'], fog: '#0a0a0e', light: '#ff9df0', cats: [], from: 999, secret: 1 },
   casino: { name: 'Lucky Sevens', wall: '#9c1530', low: '#e0a92f', floor: ['diamond', '#7a1026', '#e0a92f'], fog: '#5c0d1e', light: '#ffe08a', cats: ['toy', 'art'], from: 999, secret: 1 },
   pond: { name: 'The Duck Pond', wall: '#9ed8f0', low: '#5a9e48', floor: ['dust', '#7dbb5c', '#6aa84c'], fog: '#a5dcef', light: '#ffffff', cats: ['toy'], from: 999, water: true, secret: 1 },
   flat: { name: 'The Landlord’s Flat', wall: '#4d5a3a', low: '#2b1a12', floor: ['wood', '#6b3f22', '#54301a'], fog: '#2f3322', light: '#ffd998', cats: ['art', 'home'], from: 999, secret: 1 },
-  santa: { name: 'Santa’s Stockroom', wall: '#b8232f', low: '#1f6b3c', floor: ['confetti', '#f3f6f2', '#b8232f'], fog: '#7d2a30', light: '#fff4dc', cats: ['toy'], from: 999, secret: 1, props: 'nursery', sealed: 9 },
-  library: { name: 'The Silent Library', wall: '#5a3d2a', low: '#2c1c14', floor: ['carpet', '#7a2f3a', '#662532'], fog: '#3a241a', light: '#ffdca6', cats: ['art', 'odd', 'music'], from: 999, secret: 1, props: 'office' },
+  santa: { name: 'Santa’s Stockroom', wall: '#b8232f', low: '#1f6b3c', floor: ['confetti', '#f3f6f2', '#b8232f'], fog: '#7d2a30', light: '#fff4dc', cats: ['toy'], from: 999, secret: 1, sealed: 9 },
+  library: { name: 'The Silent Library', wall: '#5a3d2a', low: '#2c1c14', floor: ['carpet', '#7a2f3a', '#662532'], fog: '#3a241a', light: '#ffdca6', cats: ['art', 'odd', 'music'], from: 999, secret: 1 },
   bottom: { name: 'The Bottom', wall: '#d9a43a', low: '#8f1d2c', floor: ['check', '#f7edd2', '#1c1716'], fog: '#c98d2d', light: '#fff0c0', cats: ['odd', 'art'], from: 999 },
+};
+// How each floor is finished: a second floor pattern, what fills the gaps and basins, wall height, how bright it is.
+export const STYLE = {
+  laundry: { two: ['tile', '#f2b8b0', '#d98f86'] }, office: { two: ['wood', '#a98a58', '#8d7145'] }, hotel: { two: ['carpet', '#3f5a63', '#4d6b74'], tall: 1.6 }, arcade: { two: ['check', '#3b2a78', '#48e0c2'], dim: .72 }, greenhouse: { two: ['dust', '#7f9a58', '#6b8647'], tall: 1.15, rough: 1, wet: '#4fa58a', cap: '#5f8f45' },
+  theatre: { two: ['wood', '#b5793f', '#95602c'], dim: .7, tall: 1.75 }, pool: { two: ['check', '#f4fbf8', '#ef8a3c'], wet: '#2fa9c9' }, cold: { two: ['check', '#dfeef6', '#8fb2cc'], dim: 1.05 }, museum: { two: ['wood', '#7a4a2c', '#653a20'], tall: 1.75 }, moon: { two: ['dust', '#8b8987', '#767472'], tall: 1.05, rough: 1, gap: '#08080c', dim: .9, cap: '#55555e' },
+  vault: { two: ['tile', '#7a6a3c', '#a88a3c'], dim: .85 }, metro: { two: ['tile', '#e8b93a', '#b98d1e'] }, hospital: { two: ['tile', '#dff0e8', '#a9cfc0'] }, nursery: { two: ['check', '#e4694a', '#ffd36b'], tall: 1.1, rough: .5, wet: 'balls', cap: '#c24f35' }, furnace: { two: ['tile', '#8a4a24', '#6d3516'], gap: 'lava', dim: .7 }, chapel: { two: ['carpet', '#7c2350', '#8d2d5e'], dim: .78, tall: 1.8 }, palace: { two: ['carpet', '#a8324f', '#bb3d5c'], tall: 1.8 },
+  post: { two: ['tile', '#8b99a0', '#76848b'] }, kitchen: { two: ['tile', '#c86a4a', '#a95338'] }, aquarium: { two: ['tile', '#2f6f8a', '#255c74'], gap: 'sea', dim: .8 }, void: { two: ['check', '#ff2bd0', '#48e0c2'], gap: '#020204', tall: .6 }, casino: { two: ['confetti', '#3a0a18', '#e0a92f'], dim: .85 }, pond: { two: ['dust', '#d8c48c', '#c4ae74'], tall: 1.1, rough: 1, wet: '#4db4d8', cap: '#4f8f3c' }, flat: { two: ['carpet', '#4d5a3a', '#5a6945'], dim: .72 }, santa: { two: ['wood', '#9c6a3c', '#7f522a'] }, library: { two: ['wood', '#6b4426', '#553319'], dim: .62, tall: 1.85 }, bottom: { two: ['diamond', '#8f1d2c', '#e2a93f'], tall: 1.8 },
 };
 export const BOTTOM = 100, GATE = 20;
 
@@ -93,19 +100,41 @@ export const FOES = {
   temp: { name: 'The Temp', from: 18, w: 3, hp: 5, r: .34, tip: 'Looks like one of you. Count yourselves.' },
   nanny: { name: 'The Nanny', from: 20, w: 2, hp: 7, r: .45, tip: 'Carries you off to bed. Friends can hit her to get you back.' },
   janitor: { name: 'The Janitor', from: 24, w: 2, hp: 22, r: .65, big: 1, tip: 'Slow, huge, and never stops. Walks through furniture.' },
+  sock: { name: 'The Odd Sock', from: 1, w: 3, hp: 1, r: .22, tip: 'Clings to your foot and slows you down. Empty your hands and swing.' },
+  stapler: { name: 'The Stapler', from: 3, w: 3, hp: 3, r: .36, tip: 'Three staples in a straight line. Get behind something.' },
+  snapper: { name: 'The Snapper', from: 4, w: 2, hp: 5, r: .5, tip: 'Rooted to the spot. Tiptoe past, or feed it something.' },
+  fin: { name: 'Something in the Water', from: 5, w: 2, hp: 5, r: .42, tip: 'It cannot leave the water. You can.' },
+  pinball: { name: 'The Pinball', from: 5, w: 2, hp: 1, r: .42, tip: 'Cannot be broken, but it can be aimed. Swing, and it flattens whoever is in the way.' },
+  inspector: { name: 'The Ticket Inspector', from: 7, w: 2, hp: 6, r: .36, tip: 'Put something down for him and he will leave you alone.' },
+  jack: { name: 'Jack', from: 8, w: 2, hp: 4, r: .36, tip: 'If the box starts to play, run.' },
+  snowman: { name: 'The Snowman', from: 8, w: 2, hp: 5, r: .45, tip: 'His snowballs do not hurt. They make you slow and drop things.' },
+  ember: { name: 'The Ember', from: 9, w: 2, hp: 2, r: .28, tip: 'Leaves a trail of fire. Water puts it out.' },
+  nurse: { name: 'The Night Nurse', from: 10, w: 2, hp: 5, r: .36, tip: 'Patches up the residents. Comes running if you are hurt, and not to help.' },
+  knight: { name: 'The Knight', from: 10, w: 2, hp: 8, r: .42, tip: 'Stands still until you take something. Hit him from behind.' },
+  visitor: { name: 'The Visitor', from: 12, w: 2, hp: 4, r: .34, tip: 'Swaps places with you. It never hurts, it is just never a good time.' },
+  ghost: { name: 'The Organist', from: 14, w: 2, hp: 9, r: .4, tip: 'Comes straight through the walls. Look at it to slow it. A flashbulb ends it.' },
   concierge: { name: 'The Concierge', boss: 1, hp: 26, r: .7, big: 1, tip: 'Rings for porters. Throw everything you have.' },
   boiler: { name: 'The Boiler', boss: 1, hp: 26, r: 1.05, big: 1, tip: 'Armoured until it charges into a wall. Then hit it.' },
   duchess: { name: 'The Duchess', boss: 1, hp: 30, r: 1, big: 1, tip: 'Watch the shadow, step away, hit her while she is down.' },
   bride: { name: 'The Bride', boss: 1, hp: 22, r: .7, big: 1, tip: 'Moves when nobody faces her.' },
   groom: { name: 'The Groom', boss: 1, hp: 22, r: .55, big: 1, tip: 'Moves while somebody faces him.' },
   landlord: { name: 'The Landlord', boss: 1, hp: 70, r: 1, big: 1, tip: 'He would like a word about the rent.' },
+  // not residents, just what some of them leave flying or burning
+  shot: { name: 'A staple', fx: 1, hp: 1, r: .1, tip: '' }, snow: { name: 'A snowball', fx: 1, hp: 1, r: .16, tip: '' }, flame: { name: 'Fire', fx: 1, hp: 1, r: .3, tip: '' },
 };
 export const FOE_IDS = Object.keys(FOES);
 export const BOSSES = [{ foes: ['concierge'], theme: 'hotel', name: 'The Concierge' }, { foes: ['boiler'], theme: 'furnace', name: 'The Boiler' }, { foes: ['duchess'], theme: 'chapel', name: 'The Duchess' }, { foes: ['bride', 'groom'], theme: 'palace', name: 'The Wedding' }, { foes: ['landlord'], theme: 'bottom', name: 'The Landlord' }];
-export function rollFoes(d, crew = 1, rooms = 6) {
-  const n = Math.min(15, Math.round((d < 3 ? 0 : .8 + d * .06) + rooms * .16 + (crew - 1) * .9 + Math.random() * .9));
-  const pool = Object.entries(FOES).filter(([, f]) => f.from <= d).flatMap(([k, f]) => Array(f.w).fill(k)), out = [];
-  for (let i = 0; i < 60 && out.length < n; i++) { const k = pick(pool); if (out.filter((q) => q === k).length < (k === 'janitor' ? 1 + (d > 60) : 2 + (d > 45))) out.push(k); }
+// Who calls which floor home. They turn up there more than anywhere else.
+export const HOME = {
+  laundry: ['sock', 'moth', 'sign'], office: ['stapler', 'temp', 'sign'], hotel: ['luggage', 'porter', 'tenant', 'sock'], arcade: ['pinball', 'jack', 'moth'], greenhouse: ['snapper', 'goose', 'fin'], theatre: ['jack', 'chandelier', 'ghost', 'tenant'], pool: ['fin', 'sign', 'nurse'], cold: ['snowman', 'hoover', 'moth'],
+  museum: ['knight', 'portrait', 'watchman'], moon: ['visitor', 'moth', 'snapper'], vault: ['watchman', 'visitor', 'knight'], metro: ['inspector', 'rat', 'luggage'], hospital: ['nurse', 'listener', 'janitor'], nursery: ['nanny', 'jack', 'sock', 'fin'], furnace: ['ember', 'janitor', 'hoover'], chapel: ['ghost', 'knight', 'chandelier'], palace: ['knight', 'portrait', 'ghost'],
+  post: ['stapler', 'porter', 'luggage'], kitchen: ['ember', 'rat', 'hoover'], aquarium: ['watchman', 'goose', 'snowman'], void: ['visitor', 'portrait', 'tenant'], bottom: ['knight', 'ghost', 'janitor'],
+};
+const WETLANDS = ['pool', 'greenhouse', 'nursery', 'pond'];
+export function rollFoes(d, crew = 1, rooms = 6, theme = '') {
+  const n = Math.min(7 + crew + (d > 50 ? 2 : 0), Math.round(1.1 + d * .05 + rooms * .12 + (crew - 1) * .8 + Math.random() * .9)), can = ([k, f]) => f.from <= d && (k !== 'fin' || WETLANDS.includes(theme));
+  const all = Object.entries(FOES).filter(can), pool = all.flatMap(([k, f]) => Array(f.w).fill(k)), home = all.map(([k]) => k).filter((k) => HOME[theme]?.includes(k)), out = [];
+  for (let i = 0; i < 80 && out.length < n; i++) { const k = home.length && Math.random() < .55 ? pick(home) : pick(pool); if (out.filter((q) => q === k).length < (k === 'rat' ? 1 : k === 'janitor' || k === 'ghost' ? 1 + (d > 60) : 2)) out.push(k); }
   return out;
 }
 

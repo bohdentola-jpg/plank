@@ -3,7 +3,7 @@
 // A round: room (dress up, shop) > cab (vote on a floor) > ride > floor (against the clock) > cab ... > sell > room.
 import * as D from './data.js';
 import { ITEM_SIZE, HOLD, holdAt } from './sizes.js';
-import { makeMap, collide, clear, field, downhill, spots, inLift, open, cell, pack, FLOOR } from './map.js';
+import { makeMap, collide, clear, field, downhill, spots, inLift, open, cell, pack, FLOOR, GAP, WET, ICE, BELT, CARS, trainAt, ventAt } from './map.js';
 import { tickFoes } from './foes.js';
 const has = (o, k) => typeof k === 'string' && Object.hasOwn(o, k); // names arrive from other people's machines
 const { rnd, clamp, pick, FOES, INFO, money, minus } = D;
@@ -18,11 +18,11 @@ export function reach(e) { if (!e) return null; const h = holdAt(e.pid ? 'body' 
 // Shared by the host and by each guest guessing ahead for their own character. You always face the way you walk.
 export function walk(map, p, i, up) {
   let mx = clamp(+i.x || 0, -1, 1), mz = clamp(+i.z || 0, -1, 1); const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
-  const moving = l > .05, sneak = i.b & BIT.sneak || l < .5; let sp = 4.7 * (1 + .08 * (up.boots || 0)) * (1 - (p.slow || 0)); if (map.water && !inLift(map, p.x, p.z)) sp *= .8; if (sneak && moving) sp = i.b & BIT.sneak ? sp * .45 : sp; if (p.down || p.carried) sp = 0;
+  const moving = l > .05, sneak = i.b & BIT.sneak || l < .5; let sp = 4.7 * (1 + .08 * (up.boots || 0)) * (1 - (p.slow || 0)); const on = cell(map, p.x, p.z), ice = on === ICE; if (on === WET) sp *= .62; if (sneak && moving) sp = i.b & BIT.sneak ? sp * .45 : sp; if (p.down || p.carried) sp = 0;
   if (moving && sp) { let d = (Math.atan2(mx, mz) - p.a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; p.a += d * Math.min(1, DT * 15); }
-  p.kx *= .86; p.kz *= .86; if (Math.abs(p.kx) + Math.abs(p.kz) < .02) p.kx = p.kz = 0; const ox = p.x, oz = p.z; p.x += (mx * sp + p.kx) * DT; p.z += (mz * sp + p.kz) * DT; if (!p.carried) { if (!p.down && !(p.jam > 8)) { const [d, r] = p.reach || [.17, .27], q = { x: p.x + Math.sin(p.a) * d, z: p.z + Math.cos(p.a) * d }, x = q.x, z = q.z; if (collide(map, q, r)) { p.x += clamp(q.x - x, -.14, .14); p.z += clamp(q.z - z, -.14, .14); } } collide(map, p, .36); } if (map.cab && p.z > map.cab.z0 + 2.5) p.z = map.cab.z0 + 2.5; 
+  const drag = ice ? .94 : .86; p.kx *= drag; p.kz *= drag; if (ice && moving) { p.kx += mx * sp * .05; p.kz += mz * sp * .05; } if (on >= BELT && !p.carried) { p.x += [1, -1, 0, 0][on - BELT] * 1.8 * DT; p.z += [0, 0, 1, -1][on - BELT] * 1.8 * DT; } if (Math.abs(p.kx) + Math.abs(p.kz) < .02) p.kx = p.kz = 0; const ox = p.x, oz = p.z; const own = ice ? .25 : 1; p.x += (mx * sp * own + p.kx) * DT; p.z += (mz * sp * own + p.kz) * DT; if (!p.carried) { if (!p.down && !(p.jam > 8)) { const [d, r] = p.reach || [.17, .27], q = { x: p.x + Math.sin(p.a) * d, z: p.z + Math.cos(p.a) * d }, x = q.x, z = q.z; if (collide(map, q, r, false, true)) { p.x += clamp(q.x - x, -.14, .14); p.z += clamp(q.z - z, -.14, .14); } } collide(map, p, .36); } if (map.cab && p.z > map.cab.z0 + 2.5) p.z = map.cab.z0 + 2.5; 
   // stuck on what they carry, though their body would fit: let it squeeze through for a moment
-  if (p.jam > 8) { if (++p.jam > 26) p.jam = 0; } else if (moving && sp && Math.hypot(p.x - ox, p.z - oz) < sp * DT * .3 && !collide(map, { x: p.x + mx * .5, z: p.z + mz * .5 }, .3)) p.jam = (p.jam || 0) + 1; else p.jam = 0;
+  if (p.jam > 8) { if (++p.jam > 26) p.jam = 0; } else if (moving && sp && on < ICE && Math.hypot(p.x - ox, p.z - oz) < sp * DT * .3 && !collide(map, { x: p.x + mx * .5, z: p.z + mz * .5 }, .3)) p.jam = (p.jam || 0) + 1; else p.jam = 0;
   p.gait = moving && sp ? (sneak ? .5 : 1) : 0;
 }
 // What the grab button would take: whatever is close, preferring what is in front of you.
@@ -59,7 +59,7 @@ export class Sim {
   kgs() { return this.cargo.reduce((a, e) => a + INFO[e.it.id].kg, 0); }
   toCab() {
     this.phase = 'cab'; this.votes.clear(); this.voteT = 0; this.setMap({ seed: 1, theme: 'hotel', kind: 'none' }); this.opts = this.stops > 0 ? D.floorChoices(this.depth, { gates: this.w.gates, express: this.up.express || 0 }) : [];
-    for (const o of this.opts) { const [cols, rows] = D.sizeOf(o.depth, this.n); o.foes = o.boss !== undefined ? [...D.rollFoes(o.depth, 1, 2).slice(0, 4), ...D.BOSSES[o.boss].foes] : D.rollFoes(o.depth, this.n, cols * rows); o.secs = this.secs(o); }
+    for (const o of this.opts) { const [cols, rows] = D.sizeOf(o.depth, this.n); o.foes = o.boss !== undefined ? [...D.rollFoes(o.depth, 1, 2).slice(0, 4), ...D.BOSSES[o.boss].foes] : D.rollFoes(o.depth, this.n, cols * rows, o.theme); o.secs = this.secs(o); }
     this.ev({ e: 'cab', st: this.cabState() }); this.crew();
   }
   secs(o) { return Math.round((o.boss !== undefined ? 150 + (this.up.doors || 0) * 8 : o.theme === 'void' ? 55 : o.theme === 'flat' ? 80 : D.doorTime(o.depth, this.up, this.n)) + (!this.stopNo && this.w.lux.coffee ? 25 : 0)); }
@@ -75,12 +75,13 @@ export class Sim {
   }
   insured(list) { return [...list].sort((a, b) => b.value - a.value).slice(0, this.up.insurance || 0); }
   /* ---- floors ---- */
-  setMap(o) { this.fl++; this.plan = o; this.map = makeMap(o); this.map.water = !!D.THEMES[o.theme].water && o.kind !== 'none'; this.items = []; this.foes = []; this.fields = new Map(); this.noises = []; this.decoy = null; this.t = 0; this.spots = this.map.rooms.length ? spots(this.map) : [[this.map.home]]; for (const p of this.players?.values() || []) { p.held = 0; p.carried = 0; p.kx = p.kz = 0; p.slow = 0; p.a = Math.PI; p.x = this.map.home.x + (p.id - 2.5) * .8; p.z = this.map.home.z - .4; p.safe = 0; p.dim = 0; } }
+  setMap(o) { this.fl++; this.plan = o; this.map = makeMap(o); this.items = []; this.foes = []; this.fields = new Map(); this.noises = []; this.decoy = null; this.t = 0; this.spots = this.map.rooms.length ? spots(this.map) : [[this.map.home]]; for (const p of this.players?.values() || []) { p.held = 0; p.carried = 0; p.kx = p.kz = 0; p.slow = 0; p.a = Math.PI; p.x = this.map.home.x + (p.id - 2.5) * .8; p.z = this.map.home.z - .4; p.safe = 0; p.dim = 0; p.chill = 0; } }
   start(f) {
-    this.f = f; const n = this.n, code = !!f.code, d = f.depth, val = code ? Math.max(12, d) : d * (f.mystery ? 1.5 : 1), [cols, rows] = code ? [3, 2] : D.sizeOf(d, n); this.crewAt = Math.max(this.crewAt, n);
-    this.setMap({ seed: Math.floor(Math.random() * 2 ** 31), theme: f.theme, cols, rows, kind: code ? 'code' : 'floor' }); this.phase = 'floor'; this.stops--; this.stopNo++; this.T = f.secs || this.secs(f); this.closing = 0; this.open = 0; this.koT = 0; this.keyed = false;
+    this.f = f; const n = this.n, code = !!f.code, d = f.depth, val = code ? Math.max(12, d) : d * (f.mystery ? 1.5 : 1), [cols, rows] = code || f.boss !== undefined ? [3, 2] : D.sizeOf(d, n); this.crewAt = Math.max(this.crewAt, n);
+    this.setMap({ seed: Math.floor(Math.random() * 2 ** 31), theme: f.theme, cols, rows, kind: code ? 'code' : f.boss !== undefined ? 'boss' : 'floor' }); this.phase = 'floor'; this.stops--; this.stopNo++; this.T = f.secs || this.secs(f); this.closing = 0; this.open = 0; this.koT = 0; this.keyed = false;
     const far = this.spots.map((l, i) => ({ l, i })).filter((r) => r.l.length && !this.map.rooms[r.i].start), free = () => pick(pick(far).l), put = (it) => { const q = free(); return this.addItem(it, q.x + rnd(-.25, .25), q.z + rnd(-.25, .25)); };
     for (const it of D.rollLoot(val, f.theme, 1 + (this.up.penny || 0) * .3, f.boss !== undefined, Math.round(7 + cols * rows * 1.9 + (n - 1) * 4))) put(it);
+    const best = this.map.rooms.findIndex((r) => r.rich); if (this.spots[best]?.length) for (let i = 0; i < 2; i++) { const q = pick(this.spots[best]); this.addItem(D.rollItem(val + 4, f.theme, 2), q.x, q.z); } // the furthest corner is always worth the walk
     for (const s of this.map.secrets) for (const [x, z] of [[-.7, -.6], [.7, .5], [-.5, .8]]) this.addItem(D.rollItem(val + 6, f.theme, 2.6), s.cx + x, s.cz + z);
     const unread = D.NOTES.map((_, i) => i).filter((i) => !this.w.notes.includes(i)); if (unread.length && f.boss === undefined && Math.random() < .5) { const q = free(); this.addItem({ id: 'note', n: pick(unread.slice(0, 5)) }, q.x, q.z); }
     const cursed = Math.min(2, this.cargo.filter((e) => INFO[e.it.id].cursed).length), list = [...(f.foes || []), ...D.rollFoes(Math.max(30, d), 1, 6).slice(0, cursed)]; for (const k of list) for (let i = k === 'rat' ? 3 : 1, a = null; i--;) a = this.addFoe(k, a && a.x + rnd(-.6, .6), a && a.z + rnd(-.6, .6)); if (f.theme === 'flat') for (const t of this.foes) if (t.k === 'landlord') t.asleep = true;
@@ -90,9 +91,9 @@ export class Sim {
   }
   farSpot(t) { const l = this.spots.flat(); let b = pick(l); for (let i = 0; i < 12; i++) { const q = pick(l); if (Math.hypot(q.x - t.x, q.z - t.z) > Math.hypot(b.x - t.x, b.z - t.z)) b = q; } return b; }
   addFoe(k, x, z) {
-    const F = FOES[k]; if (!(x > 0) || !open(this.map, x, z) || inLift(this.map, x, z)) { const l = this.spots.flat().filter((q) => q.far > 11), q = pick(l.length ? l : this.spots.flat()); x = q.x; z = q.z; }
+    const F = FOES[k]; if (!(x > 0) || !open(this.map, x, z) || inLift(this.map, x, z)) { const all = this.spots.flat(), l = all.filter((q) => q.far > 11 && (k !== 'fin' || cell(this.map, q.x, q.z) === WET)), q = pick(l.length ? l : all); x = q.x; z = q.z; }
     const hp = Math.round(F.hp * (F.boss ? .7 + .3 * this.n : 1) * (1 + this.depth * .006)), t = { id: this.nid++, k, x, z, y: 0, a: rnd(6), r: F.r, hp, max: hp, delay: F.boss ? 1.5 : 2, stun: 0, st: '', t: rnd(1, 4), age: rnd(9), rest: 0 };
-    if (k === 'luggage' && this.t < 1) t.st = 'trunk'; if (k === 'chandelier') { t.st = 'hang'; t.y = 2.9; } this.foes.push(t); return t;
+    if (k === 'luggage' && this.t < 1) t.st = 'trunk'; if (k === 'jack') t.st = 'box'; if (k === 'knight') t.st = 'post'; if (F.fx) t.delay = 0; if (k === 'chandelier') { t.st = 'hang'; t.y = 2.9; } this.foes.push(t); return t;
   }
   /* ---- things ---- */
   addItem(it, x, z, extra) { const e = { id: this.nid++, it, x, z, y: 0, vx: 0, vz: 0, vy: 0, a: rnd(6), val: it.value || 0, r: radius(it.id), by: [], stow: 0, foe: 0, hot: 1, ...extra }; this.items.push(e); if (this.t > 0) this.ev({ e: 'add', i: this.pack(e) }); return e; }
@@ -113,13 +114,13 @@ export class Sim {
   /* ---- what foes can ask ---- */
   noise(x, z, r) { this.noises.push({ x, z, r, at: this.t }); if (this.noises.length > 30) this.noises.shift(); }
   heard(t, k = 1) { let b = null; for (const n of this.noises) if (n.at > (t.ear || 0) && Math.hypot(n.x - t.x, n.z - t.z) < n.r * k && (!b || n.r > b.r)) b = n; if (b) t.ear = this.t; return b; }
-  wide(x, z, X, Z, r) { const d = Math.hypot(X - x, Z - z) || 1, nx = -(Z - z) / d * r * .8, nz = (X - x) / d * r * .8, m = this.map, line = (a, b, c, e) => { const n = Math.ceil(d / .3); for (let i = 1; i <= n; i++) { const px = a + (c - a) * i / n, pz = b + (e - b) * i / n; if (cell(m, px, pz) !== FLOOR || m.cover[Math.floor(pz) * m.W + Math.floor(px)]) return false; } return true; }; return line(x + nx, z + nz, X + nx, Z + nz) && line(x - nx, z - nz, X - nx, Z - nz); }
+  wide(x, z, X, Z, r) { const d = Math.hypot(X - x, Z - z) || 1, nx = -(Z - z) / d * r * .8, nz = (X - x) / d * r * .8, m = this.map, line = (a, b, c, e) => { const n = Math.ceil(d / .3); for (let i = 1; i <= n; i++) { const px = a + (c - a) * i / n, pz = b + (e - b) * i / n; if (!open(m, px, pz) || inLift(m, px, pz) || m.cover[Math.floor(pz) * m.W + Math.floor(px)]) return false; } return true; }; return line(x + nx, z + nz, X + nx, Z + nz) && line(x - nx, z - nz, X - nx, Z - nz); }
   route(t, x, z) { const big = !!FOES[t.k].big, key = Math.floor(x) + ',' + Math.floor(z) + big; let f = this.fields.get(key); if (!f) { if (this.fields.size > 60) this.fields.clear(); f = field(this.map, x, z, { ghost: big }); this.fields.set(key, f); } return downhill(this.map, f, t.x, t.z); }
   closest(t, r) { let b = null, d = r; for (const p of this.alive()) { if (inLift(this.map, p.x, p.z)) continue; const q = Math.hypot(p.x - t.x, p.z - t.z); if (q < d) { d = q; b = p; } } return b; }
   spot(t, r) { let b = null, d = r; for (const p of this.alive()) { if (inLift(this.map, p.x, p.z)) continue; const q = Math.hypot(p.x - t.x, p.z - t.z), far = p.gait === .5 ? r * .5 : r; if (q < d && q < far && clear(this.map, t.x, t.z, p.x, p.z)) { d = q; b = p; } } return b; }
   watched(t) { return this.alive().some((p) => { const dx = t.x - p.x, dz = t.z - p.z, d = Math.hypot(dx, dz); return d < 13 && (d < .01 || (dx * Math.sin(p.a) + dz * Math.cos(p.a)) / d > .5) && clear(this.map, p.x, p.z, t.x, t.z); }); }
   meet(t) { if (t.met) return; t.met = 1; this.ev({ e: 'meet', k: t.k, x: t.x, z: t.z }); if (['tenant', 'listener', 'portrait', 'nanny', 'janitor', 'chandelier'].includes(t.k) || FOES[t.k].boss) this.sfx('tenant', t.x, t.z); }
-  drop(t) { if (!t) return; const p = this.players.get(t.carry); t.carry = 0; if (p) { p.carried = 0; p.safe = this.t + 1; collide(this.map, p, .36); } const e = this.item(t.loot); t.loot = 0; if (e) { e.foe = 0; e.vy = 3; e.hot = 1; } for (const it of t.bag || []) { const q = this.addItem(it, t.x, t.z); q.vx = rnd(-3, 3); q.vz = rnd(-3, 3); q.vy = 4; } if (t.bag) t.bag = []; }
+  drop(t) { if (!t) return; t.on = 0; const p = this.players.get(t.carry); t.carry = 0; if (p) { p.carried = 0; p.safe = this.t + 1; collide(this.map, p, .36); } const e = this.item(t.loot); t.loot = 0; if (e) { e.foe = 0; e.vy = 3; e.hot = 1; } for (const it of t.bag || []) { const q = this.addItem(it, t.x, t.z); q.vx = rnd(-3, 3); q.vz = rnd(-3, 3); q.vy = 4; } if (t.bag) t.bag = []; }
   hurt(p, n, t, kick = 7) {
     if (p.down || this.t < p.safe || this.phase !== 'floor' || inLift(this.map, p.x, p.z)) return; p.safe = this.t + 1.6; p.hp -= n; const dx = p.x - (t?.x ?? p.x), dz = p.z - (t?.z ?? p.z), d = Math.hypot(dx, dz) || 1; p.kx = dx / d * kick * 1.4; p.kz = dz / d * kick * 1.4; this.letGo(p);
     this.sfx('ouch', p.x, p.z); this.ev({ e: 'hurt', p: p.id, n }); this.noise(p.x, p.z, 5); if (p.hp > 0) return; if (p.carried) this.drop(this.foes.find((f) => f.id === p.carried));
@@ -127,10 +128,12 @@ export class Sim {
   }
   revive(p, hp) { const b = this.items.find((e) => e.pid === p.id); if (b) { const h = this.players.get(b.by[0]); if (h) h.score.saves++; p.x = b.x; p.z = b.z; this.removeItem(b); } p.down = false; p.hp = hp; p.kx = p.kz = 0; p.safe = this.t + 2; collide(this.map, p, .36); this.sfx('secret', p.x, p.z); this.toast(`${p.name} is back`, 'good'); }
   strike(t, dmg, stun = .6, by) {
-    if (t.asleep) t.hp -= dmg; else { if (t.guard) { this.sfx('clang', t.x, t.z); this.ev({ e: 'word', x: t.x, z: t.z, t: 'Armoured' }); return; } if (t.st === 'hang' || t.y > 1.6) return; t.hp -= dmg; if (!FOES[t.k].boss) t.stun = Math.max(t.stun, FOES[t.k].big ? stun * .3 : stun); else if (stun > 2) t.stun = Math.max(t.stun, 1.5); }
+    if (FOES[t.k].fx) { if (t.k !== 'flame') { this.foes = this.foes.filter((f) => f !== t); this.sfx('bump', t.x, t.z); } return; } if (t.k === 'jack' && t.st === 'box' && dmg < 9) { t.hp -= .01; return; }
+    if (t.asleep) t.hp -= dmg; else { if (t.k === 'pinball') { if (by) { const dx = t.x - by.x, dz = t.z - by.z, l = Math.hypot(dx, dz) || 1; t.dx = dx / l; t.dz = dz / l; t.st = ''; t.t = 6; t.hot = 3; t.by = by.id; t.stun = 0; this.sfx('clang', t.x, t.z); this.meet(t); } return; } if (t.k === 'ghost' && dmg < 9) { this.ev({ e: 'word', x: t.x, z: t.z, t: 'Straight through' }); return; } if (t.k === 'knight' && by && t.st !== 'post' && !(t.stun > 0)) { const dx = by.x - t.x, dz = by.z - t.z; if ((dx * Math.sin(t.a) + dz * Math.cos(t.a)) / (Math.hypot(dx, dz) || 1) > .25) { this.sfx('clang', t.x, t.z); this.ev({ e: 'word', x: t.x, z: t.z, t: 'Shield' }); return; } }
+      if (t.guard) { this.sfx('clang', t.x, t.z); this.ev({ e: 'word', x: t.x, z: t.z, t: 'Armoured' }); return; } if (t.st === 'hang' || t.y > 1.6) return; t.hp -= dmg; if (!FOES[t.k].boss) t.stun = Math.max(t.stun, FOES[t.k].big ? stun * .3 : stun); else if (stun > 2) t.stun = Math.max(t.stun, 1.5); }
     this.sfx('thwack', t.x, t.z); this.ev({ e: 'word', x: t.x, z: t.z, t: t.hp > 0 ? 'Whack' : 'Out!' }); if (by) by.score.hits++; if (t.st === 'flop') t.st = ''; if (t.carry || t.loot) { if (t.carry && by) by.score.saves++; this.drop(t); t.delay = 2; } if (t.hp > 0) return;
     this.foes = this.foes.filter((f) => f !== t); this.drop(t); this.ev({ e: 'poof', x: t.x, z: t.z, big: FOES[t.k].big ? 2 : 1 }); this.meet(t); const up = (it, x) => { const e = this.addItem(it, t.x, t.z, x); e.vx = rnd(-3, 3); e.vz = rnd(-3, 3); e.vy = 4; return e; };
-    if (t.k === 'luggage') up(D.sealed('trunk', this.depth, this.map.theme)); else if (!FOES[t.k].boss && !['moth', 'rat'].includes(t.k) && Math.random() < .5) up(D.rollItem(this.depth, this.map.theme, 1.6));
+    if (t.k === 'luggage') up(D.sealed('trunk', this.depth, this.map.theme)); else if (!FOES[t.k].boss && !FOES[t.k].fx && !['moth', 'rat', 'sock'].includes(t.k) && Math.random() < .5) up(D.rollItem(this.depth, this.map.theme, 1.6));
     if (!FOES[t.k].boss) return; if (t.k === 'bride' || t.k === 'groom') { const o = this.foes.find((f) => f.k === 'bride' || f.k === 'groom'); if (o) return this.toast(`${FOES[o.k].name} is furious`, 'bad'); }
     this.sfx('secret', t.x, t.z); for (let i = 0; i < 4; i++) up(D.rollItem(this.depth + 10, this.map.theme, 3)); if (this.f?.boss !== undefined) { up(this.f.boss === 4 ? D.makeItem('key', this.depth) : { id: 'gatekey', finish: 'plain', value: 0 }, { gate: 1 }); this.toast('The key! Get it to the lift', 'gold'); } else this.toast(`${FOES[t.k].name} is down`, 'gold');
   }
@@ -159,7 +162,7 @@ export class Sim {
     if (g === 'salts') { const b = this.items.filter((e) => e.pid).sort((a, c) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(c.x - p.x, c.z - p.z))[0]; if (!b || Math.hypot(b.x - p.x, b.z - p.z) > 3) return deny('Nobody here needs waking'); p.score.saves++; this.revive(this.players.get(b.pid), 2); }
     if (g === 'wedge') { if (this.closing) return deny('Too late'); this.T += 25; this.toast('25 more seconds', 'good'); this.sfx('load', p.x, p.z); }
     if (g === 'splice') { if (this.strands >= 3) return deny('The cable is fine'); this.strands++; this.toast('Cable mended', 'good'); this.sfx('load', p.x, p.z); }
-    if (g === 'flash') { this.ev({ e: 'flash', x: p.x, z: p.z, a: p.a }); this.sfx('flash', p.x, p.z); for (const t of [...this.foes]) { const dx = t.x - p.x, dz = t.z - p.z, d = Math.hypot(dx, dz) || 1; if (d < 10 && (dx * fx + dz * fz) / d > .3 && clear(this.map, p.x, p.z, t.x, t.z) && t.st !== 'hang') { this.drop(t); t.stun = FOES[t.k].boss ? 2 : 5; if (t.k === 'moth') this.strike(t, 9); } } }
+    if (g === 'flash') { this.ev({ e: 'flash', x: p.x, z: p.z, a: p.a }); this.sfx('flash', p.x, p.z); for (const t of [...this.foes]) { const dx = t.x - p.x, dz = t.z - p.z, d = Math.hypot(dx, dz) || 1; if (d < 10 && (dx * fx + dz * fz) / d > .3 && clear(this.map, p.x, p.z, t.x, t.z) && t.st !== 'hang' && !FOES[t.k].fx) { this.drop(t); t.stun = FOES[t.k].boss ? 2 : 5; if (t.k === 'moth' || t.k === 'ghost') this.strike(t, 99); } } }
     if (g === 'decoy') this.decoy = { ...at(4), t: 9 };
     if (g === 'cracker') { const q = at(3.5); this.sfx('boom', q.x, q.z); this.ev({ e: 'poof', x: q.x, z: q.z, big: 3 }); this.ev({ e: 'shake', x: q.x, z: q.z, r: 9 }); this.noise(q.x, q.z, 20); for (const t of [...this.foes]) if (Math.hypot(t.x - q.x, t.z - q.z) < 3.2 + t.r) this.strike(t, 8, 3, p); for (const w of this.map.secrets) if (Math.hypot(w.x - q.x, w.z - q.z) < 3.6) this.openWall(w); for (const e of [...this.items]) if (!e.stow && Math.hypot(e.x - q.x, e.z - q.z) < 2) this.breakIt(e, p); }
     G[g]--; this.save();
@@ -173,24 +176,36 @@ export class Sim {
   tickPlayer(p) {
     let i = p.q.shift(); if (i) { p.ack = i.s; p.dry = 0; p.last = i; } else if (++p.dry > 8) p.last = i = { ...p.last, x: 0, z: 0, b: 0, v: 0 }; else i = p.last;
     const was = p.b || 0, down = (b) => i.b & b && !(was & b); p.b = i.b; p.v = i.v; if (this.phase !== 'floor') return; const e = this.item(p.held), slip = this.t < (p.slipT || 0);
-    p.slow = e ? 1 - 1 / (1 + this.kg(e) / (45 + 18 * (this.up.arms || 0))) : 0; p.reach = reach(e); walk(this.map, p, slip ? { ...i, x: 0, z: 0 } : i, this.up); if (p.down) return; const home = inLift(this.map, p.x, p.z);
+    p.slow = e ? 1 - 1 / (1 + this.kg(e) / (45 + 18 * (this.up.arms || 0))) : 0; const drag = Math.min(.55, (this.t < (p.chill || 0) ? .35 : 0) + .28 * this.foes.filter((t) => t.on === p.id).length); if (drag) p.slow = 1 - (1 - p.slow) * (1 - drag); p.reach = reach(e); walk(this.map, p, slip ? { ...i, x: 0, z: 0 } : i, this.up); if (p.down) return; const home = inLift(this.map, p.x, p.z);
     if (p.gait >= 1 && !home && (p.stepT = (p.stepT || 0) + DT) > .34) { p.stepT = 0; this.sfx('step', p.x, p.z); this.noise(p.x, p.z, 4); }
     if (i.v > .12 && !home && (p.vT = (p.vT || 0) + DT) > .4) { p.vT = 0; p.score.noise++; this.noise(p.x, p.z, 4 + i.v * 14); }
     if (p.carried) { if (down(BIT.act) && ++p.wriggle > 9) { const t = this.foes.find((f) => f.id === p.carried); this.drop(t); t.stun = 2; } return; }
     if (!home) p.keep = false; if (e && home && !p.keep) { if (e.pid) { const q = this.players.get(e.pid); if (q) this.revive(q, 1); } else if (!this.stow(e, p)) { p.keep = true; this.toast('The lift is packed full', 'bad', p.id); } } if (home && p.pocket.length) for (const it of p.pocket.splice(0)) { const q = this.addItem(it, p.x, p.z); q.lastBy = p.id; this.stow(q, p); }
     p.cool -= DT; if (down(BIT.grab)) this.grab(p); if (down(BIT.shut)) this.shut(p); if (!down(BIT.act) || p.cool > 0) return; const h = this.item(p.held); if (h) { p.cool = .25; return this.toss(p, h); }
     p.cool = .45; this.ev({ e: 'swing', p: p.id }); this.sfx('toss', p.x, p.z); const fx = Math.sin(p.a), fz = Math.cos(p.a), hit = (o, r) => { const dx = o.x - p.x, dz = o.z - p.z, d = Math.hypot(dx, dz) || 1; return d < 1.35 + r && ((dx * fx + dz * fz) / d > .2 || d < .7); };
-    for (const t of [...this.foes]) if (hit(t, t.r)) this.strike(t, 1 * (1 + .14 * (this.up.arms || 0)), .7, p); for (const o of this.alive()) if (o !== p && hit(o, .3)) { o.kx = fx * 9; o.kz = fz * 9; this.sfx('thwack', o.x, o.z); }
+    for (const t of [...this.foes]) if (t.on === p.id || hit(t, t.r)) this.strike(t, 1 * (1 + .14 * (this.up.arms || 0)), .7, p); for (const o of this.alive()) if (o !== p && hit(o, .3)) { o.kx = fx * 9; o.kz = fz * 9; this.sfx('thwack', o.x, o.z); }
   }
   shut(p) { if (this.closing || this.open < 1) return; if (!inLift(this.map, p.x, p.z)) return this.toast('Get in the lift first', '', p.id); const out = [...this.players.values()].filter((q) => q.down || !inLift(this.map, q.x, q.z)); if (!out.length) { this.T = 0; return; } if (this.T <= 8) return; this.T = 8; this.toast(`${p.name} hit the button. 8 seconds!`, 'bad'); this.sfx('horn'); }
+  sink(e) { // over the edge: some floors give it back, some do not
+    const burn = ['lava', '#020204'].includes(D.STYLE[this.map.theme]?.gap) && !e.pid && !['gatekey', 'key'].includes(e.it.id); this.ev({ e: 'poof', x: e.x, z: e.z, big: .7 }); this.sfx(burn ? 'smash' : 'slip', e.x, e.z); if (burn) { this.ev({ e: 'word', x: e.x, z: e.z, t: 'Gone' }); return this.removeItem(e); } e.x = e.ox ?? this.map.home.x; e.z = e.oz ?? this.map.home.z; collide(this.map, e, .4); e.vx = e.vz = 0; e.vy = 3; e.thrown = 0; e.hot = 1;
+  }
+  // trains, burners and lasers: they keep to a timetable, everybody's screen can work it out from the clock
+  hazards() {
+    const m = this.map; for (const k of m.tracks) {
+      const r = trainAt(k, this.t); if (r.warn !== k.on) { k.on = r.warn; if (r.warn) { const p = this.alive().sort((a, b) => Math.abs(a.z - k.z) - Math.abs(b.z - k.z))[0]; if (p) { this.sfx('horn', p.x, k.z); this.sfx('rattle', p.x, k.z); } } } if (r.x === null) continue; const hit = (o, w) => Math.abs(o.x - r.x) < CARS / 2 + w && Math.abs(o.z - k.z) < 1.35 + w;
+      for (const p of this.alive()) if (hit(p, .2) && this.t >= p.safe) this.hurt(p, 1, { x: r.x - k.dir * 3, z: k.z + (p.z > k.z ? -4 : 4) }, 15); for (const t of [...this.foes]) if (!FOES[t.k].fx && t.y < 1 && hit(t, 0) && !(t.shy > 0)) { t.shy = 1; this.strike(t, 20, 2); } for (const e of this.items) if (!e.by.length && !e.foe && !e.stow && e.y < .5 && hit(e, 0)) { e.vx = k.dir * 5; e.vz = (e.z > k.z ? 1 : -1) * 7; e.vy = 5; e.y = .1; e.hot = 1; this.breakIt(e); }
+    }
+    for (const v of m.vents) if (ventAt(v, this.t) === 1) for (const p of this.alive()) if (Math.abs(p.x - v.x) < v.w / 2 + .22 && Math.abs(p.z - v.z) < v.d / 2 + .15 && this.t >= p.safe) { this.hurt(p, 1, { x: v.x, z: v.z }, 8); if (m.theme === 'vault') { this.sfx('whistle', p.x, p.z); this.noise(p.x, p.z, 26); this.toast('The alarm. Everyone heard that', 'bad'); } }
+  }
   tickItem(e) {
     if (e.stow) return; if (e.foe) { const f = this.foes.find((t) => t.id === e.foe); if (f) { e.x = f.x; e.z = f.z; e.y = 1; e.hot = 1; } else e.foe = 0; return; }
     if (e.by.length) { const p = this.players.get(e.by[0]); if (!p || p.held !== e.id) { e.by = []; return; } const d = holdAt(e.pid ? 'body' : e.it.id).at; e.x = p.x + Math.sin(p.a) * d; e.z = p.z + Math.cos(p.a) * d; e.y = HOLD; e.a = p.a; e.hot = 1; return; }
+    const ground = cell(this.map, e.x, e.z); if (ground === GAP && e.y <= 0) return this.sink(e); if (ground !== GAP) { e.ox = e.x; e.oz = e.z; } if (ground >= BELT && e.y <= 0 && !e.vx && !e.vz) { e.x += [1, -1, 0, 0][ground - BELT] * 1.8 * DT; e.z += [0, 0, 1, -1][ground - BELT] * 1.8 * DT; collide(this.map, e, Math.min(.48, e.r)); e.hot = 1; }
     const moving = e.y > 0 || e.vy || e.vx || e.vz; if (moving) {
       e.hot = 1; if (e.y > 0 || e.vy > 0) { e.vy -= (this.map.theme === 'moon' ? 6 : 17) * DT; e.y += e.vy * DT; if (e.y <= 0) { e.y = 0; const v = -e.vy; e.vy = v > 3 ? v * .25 : 0; if (v > 2.5) { this.sfx('drop', e.x, e.z); this.noise(e.x, e.z, 6 + this.kg(e) * .1); } } }
       const f = e.y > .02 ? .995 : .84; e.vx *= f; e.vz *= f; if (Math.abs(e.vx) + Math.abs(e.vz) < .05) e.vx = e.vz = 0; const sp = Math.hypot(e.vx, e.vz), kg = this.kg(e), by = this.players.get(e.lastBy), steps = Math.ceil(sp * DT / .3) || 1;
       for (let s = 0; s < steps; s++) {
-        e.x += e.vx * DT / steps; e.z += e.vz * DT / steps; const h = collide(this.map, e, Math.min(.48, e.r)); if (h) { const v = -(e.vx * h.x + e.vz * h.z); if (kg >= 5 && v > 5) for (const w of this.map.secrets) if (!w.open && Math.hypot(w.x - e.x, w.z - e.z) < 1.3) this.openWall(w); if (v > 0) { e.vx += h.x * v * 1.3; e.vz += h.z * v * 1.3; if (v > .8) { this.sfx('bump', e.x, e.z); this.noise(e.x, e.z, 7 + kg * .1); } if (v > 4.5) this.breakIt(e, by); } }
+        e.x += e.vx * DT / steps; e.z += e.vz * DT / steps; const h = collide(this.map, e, Math.min(.48, e.r), false, !!e.thrown); if (h) { const v = -(e.vx * h.x + e.vz * h.z); if (kg >= 5 && v > 5) for (const w of this.map.secrets) if (!w.open && Math.hypot(w.x - e.x, w.z - e.z) < 1.3) this.openWall(w); if (v > 0) { e.vx += h.x * v * 1.3; e.vz += h.z * v * 1.3; if (v > .8) { this.sfx('bump', e.x, e.z); this.noise(e.x, e.z, 7 + kg * .1); } if (v > 4.5) this.breakIt(e, by); } }
         if (sp > 4 && e.y < 1.7) { for (const t of [...this.foes]) if (!(t.shy > 0) && t.y < 1.6 && Math.hypot(t.x - e.x, t.z - e.z) < t.r + e.r + .08) { t.shy = .4; this.strike(t, clamp(Math.sqrt(kg) * sp * .13, 1, 10), 1.2, by); e.vx *= -.3; e.vz *= -.3; this.breakIt(e, by); break; } if (e.thrown) for (const p of this.alive()) if (p.id !== e.lastBy && Math.hypot(p.x - e.x, p.z - e.z) < .3 + e.r) { p.kx = e.vx * .7; p.kz = e.vz * .7; e.vx *= .2; e.vz *= .2; this.sfx('thwack', p.x, p.z); } }
       }
       e.a += clamp(sp * .03, 0, .2) * (e.id % 2 ? 1 : -1);
@@ -208,7 +223,7 @@ export class Sim {
     if (this.koT > 0 && (this.koT -= DT) <= 0) { const it = this.items.filter((e) => e.stow && !e.gate && !['gatekey', 'key'].includes(e.it.id)).map((e) => e.it); return this.sell(it, 'ko'); }
     for (const e of [...this.items]) this.tickItem(e); const ps = this.alive(); for (const a of ps) for (const b of ps) if (a.id < b.id) { const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || .01; if (d < .78) { const o = (.78 - d) * 3; a.kx -= dx / d * o; a.kz -= dz / d * o; b.kx += dx / d * o; b.kz += dz / d * o; } }
     if (this.decoy) { const q = this.decoy; q.t -= DT; if (Math.floor(q.t * 2) !== q.l) { q.l = Math.floor(q.t * 2); this.sfx('quack', q.x, q.z); this.noise(q.x, q.z, 13); } if (q.t < 0) this.decoy = null; }
-    tickFoes(this, DT); if (this.koT > 0) return;
+    this.hazards(); tickFoes(this, DT); if (this.koT > 0) return;
     if (this.closing) { this.open = Math.max(0, this.open - DT / 1.5); if (this.open <= 0) this.depart(); return; } if (this.open < 1) { this.open = Math.min(1, this.open + DT / .7); return; }
     const b = Math.ceil(this.T); this.T -= DT; if (Math.ceil(this.T) !== b) { if (b === 31) { this.toast('30 seconds', 'bad'); this.sfx('horn'); } if (this.T < 10) this.sfx('beep'); } if (this.T <= 0) { this.closing = 1; this.sfx('doors'); }
   }

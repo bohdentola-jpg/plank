@@ -10,6 +10,11 @@ Loot a building that never ends, one lift ride at a time. For one to four player
    Too much weight snaps the cable. Knocked-out friends can be carried back.
 4. **Go deeper, or ride up and sell.** Take turns haggling with buyers. Rent is due every third day.
 
+Every kind of floor has its own layout: bedrooms off hotel corridors, one huge office, a theatre with stalls and
+stage, islands over lava, caves, a mirrored palace, metro platforms with a live train. The ground differs too:
+water slows you, ice slides, belts carry, burners and lasers keep time. 28 kinds of resident and 6 bosses live down
+there, each with favourite floors. A floor holds 2 to about 13 of them, depending on depth and crew size.
+
 Solo is the same game without the vote. Solo and hosted crews keep separate tills.
 
 Walk with WASD or arrows (you face the way you walk). Click or E grabs, Space throws or swings, Shift sneaks,
@@ -43,10 +48,11 @@ too, so two windows can play each other.
 
 | File | What it does |
 | --- | --- |
-| `src/sim.js`, `src/foes.js`, `src/map.js` | All the rules, with no graphics |
+| `src/sim.js`, `src/foes*.js`, `src/map.js` | All the rules, with no graphics |
+| `src/plans.js` | The layout of every kind of floor |
 | `src/data.js` | Items, residents, prices, codes |
 | `src/net.js`, `netlify/` | Connections, voice lines, room codes |
-| `src/view.js` | Floors, seen from above |
+| `src/view.js`, `src/ground.js` | Floors, seen from above |
 | `src/stage.js`, `src/world.js` | The room, the lift and the shop |
 | `src/angler.js` | The crew: one anglerfish model and all its moves (`node tools/studio.mjs - check` tests that nothing overlaps) |
 | `src/models*.js` | Residents, hats and things |
@@ -54,5 +60,7 @@ too, so two windows can play each other.
 
 ## Checks
 
-`npm test` plays the rules. `node tools/test-server.mjs` checks room codes, `node tools/test-online.mjs` runs three
-real browsers through a game with voice, and `node tools/bot.mjs` measures pace. The browser checks need Playwright.
+`npm test` plays the rules, every kind of floor and every resident. `node tools/test-walk.mjs` holds a real key down
+and checks that you walk. `node tools/tour.mjs outDir hotel,metro` photographs whole floors from above. `node tools/test-server.mjs` checks room codes, `node tools/test-online.mjs` runs three
+real browsers through a game with voice, and `node tools/bot.mjs` measures pace. The browser checks need
+Playwright.

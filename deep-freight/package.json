@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node tools/serve.mjs",
     "build": "node tools/build.mjs",
-    "test": "node tools/test-rules.mjs"
+    "test": "node tools/test-rules.mjs && node tools/test-floors.mjs"
   },
   "dependencies": { "@netlify/blobs": "^10.7.13" }
 }

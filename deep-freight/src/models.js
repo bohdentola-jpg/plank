@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { anglerModel, HAT_FIT } from './angler.js';
 import { more, moreProps, foeModels, lux } from './models2.js';
+import { foes3, props3, train } from './models3.js';
 
 const mats = new Map(), geos = new Map();
 export function mat(color, o = {}) {
@@ -32,7 +33,10 @@ export function roundBox(w, h, d, r = 0.04) {
     return g;
   });
 }
-export function kit(g = new THREE.Group()) {
+// lite: far fewer triangles, for furniture that is only ever seen from high up
+const liteBox = (w, h, d, r = .04) => { r = Math.min(r, w / 2.01, h / 2.01, d / 2.01); return cached(`q${w},${h},${d},${r}`, () => { if (Math.min(w, h, d) < .3) return new THREE.BoxGeometry(w, h, d); const g = new THREE.BoxGeometry(w, h, d, 3, 3, 3), p = g.attributes.position, S = [w, h, d], v = [0, 0, 0]; for (let i = 0; i < p.count; i++) { let e = 0; for (let a = 0; a < 3; a++) { const c = p.getComponent(i, a), H = S[a] / 2; v[a] = Math.abs(c) > H - 1e-4 ? c : Math.sign(c) * (H - r); if (Math.abs(c) > H - 1e-4) e++; } const k = e > 1 ? r * (e > 2 ? .42 : .29) : 0; for (let a = 0; a < 3; a++) if (Math.abs(v[a]) > S[a] / 2 - 1e-4) v[a] -= Math.sign(v[a]) * k; p.setXYZ(i, ...v); } g.computeVertexNormals(); return g; }); };
+export function kit(g = new THREE.Group(), lite = false) {
+  const R = lite ? .5 : 1, L = lite ? 'q' : '';
   const add = (geo, c, x, y, z, o) => {
     const m = new THREE.Mesh(geo, typeof c === 'string' ? mat(c, o) : c);
     m.position.set(x, y, z); m.rotation.set(o.rx || 0, o.ry || 0, o.rz || 0);
@@ -40,10 +44,11 @@ export function kit(g = new THREE.Group()) {
   };
   return {
     g,
-    b: (w, h, d, c, x = 0, y = 0, z = 0, o = {}) => add(roundBox(w, h, d, o.r), c, x, y + h / 2, z, o),
-    c: (rt, rb, h, c, x = 0, y = 0, z = 0, o = {}) => add(cached(`c${rt},${rb},${h},${o.n}`, () => new THREE.CylinderGeometry(rt, rb, h, o.n || 24)), c, x, y + h / 2, z, o),
-    s: (r, c, x = 0, y = 0, z = 0, sc, o = {}) => { const m = add(cached(`s${r}`, () => new THREE.SphereGeometry(r, 24, 16)), c, x, y, z, o); if (sc) m.scale.set(...sc); return m; },
-    t: (R, r, c, x = 0, y = 0, z = 0, o = {}) => add(cached(`t${R},${r},${o.arc}`, () => new THREE.TorusGeometry(R, r, 10, 28, o.arc || Math.PI * 2)), c, x, y, z, o),
+    p: (x, y, z) => { const h = new THREE.Group(); h.position.set(x, y, z); g.add(h); return kit(h, lite); }, // a part that can turn on its own
+    b: (w, h, d, c, x = 0, y = 0, z = 0, o = {}) => add((lite ? liteBox : roundBox)(w, h, d, o.r), c, x, y + h / 2, z, o),
+    c: (rt, rb, h, c, x = 0, y = 0, z = 0, o = {}) => add(cached(`${L}c${rt},${rb},${h},${o.n}`, () => new THREE.CylinderGeometry(rt, rb, h, lite ? (Math.max(rt, rb) < .1 ? 6 : 14) : o.n || 24)), c, x, y + h / 2, z, o),
+    s: (r, c, x = 0, y = 0, z = 0, sc, o = {}) => { const m = add(cached(`${L}s${r}`, () => new THREE.SphereGeometry(r, 24 * R * (lite && r < .06 ? .5 : 1), 16 * R * (lite && r < .06 ? .5 : 1))), c, x, y, z, o); if (sc) m.scale.set(...sc); return m; },
+    t: (R, r, c, x = 0, y = 0, z = 0, o = {}) => add(cached(`${L}t${R},${r},${o.arc}`, () => new THREE.TorusGeometry(R, r, lite ? 5 : 10, lite ? 16 : 28, o.arc || Math.PI * 2)), c, x, y, z, o),
     l: (pts, c, x = 0, y = 0, z = 0, o = {}) => add(cached('l' + pts.join(), () => { const g2 = new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(p[0], p[1])), 28); return g2; }), c, x, y, z, { ...o, d: 1 }),
     i: (r, c, x = 0, y = 0, z = 0, sc, o = {}) => { const m = add(cached(`i${r}`, () => new THREE.IcosahedronGeometry(r, 0)), c, x, y, z, o); if (sc) m.scale.set(...sc); return m; },
   };
@@ -150,9 +155,12 @@ export const props = {
   moon: [(k) => { k.i(.8, '#8f8d8a', 0, .35, 0, [1.1, .75, 1]); k.i(.4, '#7b7977', .6, .2, .3); }, (k) => { k.b(1.1, .5, 1.1, '#e8a72c', 0, .5, 0, { ...M, r: .1 }); k.c(.25, .4, .3, '#e9e6de', 0, 1); for (const a of [.8, 2.4, 3.9, 5.5]) k.c(.03, .03, .75, CHROME, Math.cos(a) * .6, 0, Math.sin(a) * .6, { m: 1, rz: Math.cos(a) * .4, rx: -Math.sin(a) * .4 }); }],
   vault: [(k) => { k.b(1.8, 2, .55, '#6b747c', 0, 0, 0, { m: .5, rough: .4 }); for (let i = 0; i < 24; i++) { const x = -.74 + (i % 6) * .295, y = .1 + Math.floor(i / 6) * .47; k.b(.27, .43, .03, '#98a2a9', x, y, .275, { m: .6, rough: .35 }); k.s(.02, BRASS, x, y + .2, .3, null, M); } }, (k) => { for (let r = 0; r < 3; r++) for (let i = 0; i < 4 - r; i++) for (const z of [-.24, .24]) k.b(.34, .16, .42, '#ffbe3d', -.54 + r * .18 + i * .36, r * .17, z, { ...M, r: .03 }); }],
 };
-Object.assign(props, moreProps);
+Object.assign(props, moreProps, props3); Object.assign(foeModels, foes3);
+export function trainModel() { const k = kit(); train(k); return bake(k.g); }
 props.bottom = [props.museum[0], props.vault[1]];
-export function foeModel(id) { if (id === 'tenant') return tenantModel(); if (id === 'temp') return anglerModel('#9aa0a4', '#55595f'); const k = kit(); foeModels[id](k); return k.g; }
+export function foeModel(id) { if (id === 'tenant') return tenantModel(); if (id === 'temp') return anglerModel('#9aa0a4', '#55595f'); const k = kit(); foeModels[id](k); const u = k.g.userData; return u.anim ? tidy(k.g) : u.door ? k.g : bake(k.g); }
+// Merges what sits still inside every moving part, so a resident costs a few draws and not forty.
+function tidy(g) { for (const c of [...g.children]) if (c.isGroup) tidy(c); const still = new THREE.Group(); for (const c of [...g.children]) if (c.isMesh) still.add(c); if (still.children.length) g.add(...bake(still).children.slice()); return g; }
 export function luxModel(id) { const k = kit(); lux[id](k); return k.g; }
 
 // The crew: round little freight handlers. Limbs are kept so the view can swing them.

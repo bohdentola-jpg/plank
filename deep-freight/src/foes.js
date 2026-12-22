@@ -1,5 +1,6 @@
 // Everyone who lives down there. `s` is the simulation (sim.js). Nobody here knows how many players there are.
 import { FOES, rnd, pick, clamp } from './data.js';
+import second from './foes2.js';
 import { collide, inLift, block, open, clear } from './map.js';
 const turn = (t, a, k) => { let d = (a - t.a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; t.a += d * Math.min(1, k); };
 export function go(s, t, x, z, sp, dt) {
@@ -85,12 +86,13 @@ const B = {
 function pair(s, t, dt, move) { const lone = !s.foes.some((f) => f !== t && (f.k === 'bride' || f.k === 'groom')); if (!move && !lone) return; const p = hunt(s, t, lone ? 3.6 : 3.1, dt, 16); if (near(t, p, .5)) bite(s, t, p, 1.8, 9); }
 function step(s, t, every) { if (!t.walk) return; const n = Math.floor(t.age / every); if (n !== t.stepN) { t.stepN = n; s.sfx('stomp', t.x, t.z); } }
 
+Object.assign(B, second({ go, near, wander, hunt, bite, quake, step, turn }));
 export function tickFoes(s, dt) {
   for (const t of [...s.foes]) {
-    t.age += dt; t.walk = 0; t.shy = Math.max(0, (t.shy || 0) - dt);
+    if (!s.foes.includes(t)) continue; t.age += dt; t.walk = 0; t.shy = Math.max(0, (t.shy || 0) - dt);
     if (t.asleep) { if (s.heard(t) || t.hp < t.max) { t.asleep = false; t.delay = 1; s.sfx('growl', t.x, t.z); s.toast('He woke up', 'bad'); } continue; }
     if (t.stun > 0) { t.stun -= dt; continue; } if ((t.delay -= dt) > 0) continue;
-    if (!t.met && s.spot(t, 8) && !['trunk', 'hang'].includes(t.st) && !['temp', 'sign'].includes(t.k)) s.meet(t);
+    if (!t.met && !FOES[t.k].fx && !['trunk', 'hang', 'box', 'post'].includes(t.st) && !['temp', 'sign', 'sock', 'fin', 'ghost', 'nurse'].includes(t.k) && s.spot(t, 8)) s.meet(t);
     B[t.k](s, t, dt);
   }
 }
