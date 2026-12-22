@@ -1,7 +1,7 @@
 // Online play. The host's browser runs the game; friends connect straight to it over WebRTC.
 // Two channels each: "sure" (ordered, for events and the floor) and "fast" (newest wins, for movement).
 // Voice goes to the host, who passes each voice on, so everyone needs just one connection.
-const V = 3, API = 'api/room', sleep = (ms) => new Promise((r) => setTimeout(r, ms)), uid = (n = 20) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
+const V = 4, API = 'api/room', sleep = (ms) => new Promise((r) => setTimeout(r, ms)), uid = (n = 20) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join('');
 export class NetError extends Error {}
 async function api(m) {
   let r; try { r = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ v: V, ...m }) }); } catch { throw new NetError('Cannot reach the lobby server. Check your connection.'); }

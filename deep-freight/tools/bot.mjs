@@ -1,10 +1,42 @@
-// A careless bot plays alone, or as a crew, to check pace and danger: node tools/bot.mjs [crew]
-import { Sim, BIT, DT } from '../src/sim.js'; import { field, downhill, inLift, clear } from '../src/map.js'; import * as D from '../src/data.js'; const n = +process.argv[2] || 1;
-for (const L of [1, 2, 3, 5, 7, 10, 13, 17]) { const T = [], out = [], by = {}, broke = []; for (let g = 0; g < (n > 1 ? 5 : 10); g++) {
-  const s = new Sim({ level: L }); for (let i = 0; i < n; i++) s.join({ name: 'b' + i }); const lv = Math.min(5, Math.floor(L / 3)); s.up = { arms: lv, boots: lv, heart: Math.min(6, lv + 1), pan: lv, padding: lv }; for (const p of s.players.values()) p.hp = s.maxHp(); s.start(); const B = new Map(); let t = 0; const h0 = s.hurt.bind(s); s.hurt = (p, d, f, k) => { const was = p.hp; h0(p, d, f, k); if (p.hp !== was) by[f?.k] = (by[f?.k] || 0) + 1; };
-  for (; t < 600 && s.phase === 'floor' && s.haul < s.quota; t += DT) { for (const p of s.players.values()) { if (p.down) { s.input(p.id, [{ s: p.ack + 1, x: 0, z: 0, ax: 0, az: 1, b: 0, v: 0 }]); continue; } const b = B.get(p.id) || {}; B.set(p.id, b); const held = s.item(p.held); let tx, tz; if (held) { tx = s.map.home.x + (p.id - 1.5) * .5; tz = s.map.home.z; b.cool = 0; } else { if (!s.item(b.want) || s.item(b.want).by.length || inLift(s.map, s.item(b.want).x, s.item(b.want).z) || (b.age = (b.age || 0) + DT) > 14) { const l = s.items.filter((e) => (e.val > 0 || e.pid) && !e.foe && !inLift(s.map, e.x, e.z) && s.kg(e) < 45 && !e.by.length && field1(s, e)).sort((a, c) => score(a, p) - score(c, p)); b.want = l[Math.floor(Math.random() * Math.min(2, l.length))]?.id; b.age = 0; } const w = s.item(b.want); if (!w) { s.input(p.id, [{ s: p.ack + 1, x: 0, z: 0, ax: 0, az: 1, b: 0, v: 0 }]); continue; } tx = w.x; tz = w.z; }
-      const f = field(s.map, tx, tz, { lift: true }), d = Math.hypot(tx - p.x, tz - p.z), to = d < 1.5 && clear(s.map, p.x, p.z, tx, tz) ? { x: tx, z: tz } : downhill(s.map, f, p.x, p.z) || { x: tx, z: tz }, l = Math.hypot(to.x - p.x, to.z - p.z) || 1; let foe = s.foes.filter((q) => q.st !== 'trunk' && q.st !== 'hang').sort((a, c) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(c.x - p.x, c.z - p.z))[0]; if (foe && Math.hypot(foe.x - p.x, foe.z - p.z) > 1.9) foe = null; const home = held && inLift(s.map, held.x, held.z) && inLift(s.map, p.x, p.z), grab = held ? !home : d < 2.2, flick = Math.floor(t / DT) % 4 < 2;
-      s.input(p.id, [{ s: p.ack + 1, x: (to.x - p.x) / l, z: (to.z - p.z) / l, ax: foe && !held ? foe.x - p.x : held ? (to.x - p.x) / l * -1 : tx - p.x, az: foe && !held ? foe.z - p.z : held ? (to.z - p.z) / l * -1 : tz - p.z, b: (grab && (held || flick) ? 1 : 0) | (foe && !held && flick ? BIT.shove : 0), v: 0 }]); } s.step(); s.events.length = 0; }
-  if (s.haul >= s.quota) T.push(t); out.push(s.phase === 'over' ? 'x' : s.haul >= s.quota ? '.' : 't'); broke.push(s.lost / s.quota); }
-  T.sort((a, b) => a - b); console.log(`floor ${D.minus(L * 5)}`.padEnd(11), out.join(''), 'quota in', Math.round(T[T.length >> 1] || 0), 's, broke', Math.round(broke.reduce((a, b) => a + b) / broke.length * 100) + '%', JSON.stringify(by)); }
-function score(e, p) { return Math.hypot(e.x - p.x, e.z - p.z) - Math.min(12, Math.sqrt(e.val) * .25) - (e.pid ? 30 : 0); } function field1(s, e) { s.reach ||= field(s.map, s.map.home.x, s.map.home.z, { lift: true }); return s.reach[Math.floor(e.z) * s.map.W + Math.floor(e.x)] > 0; }
+// A careless bot works whole shifts, to check pace, danger and money: node tools/bot.mjs [crew] [days]
+import { Sim, BIT, DT, newWorld } from '../src/sim.js';
+import { field, downhill, inLift, clear } from '../src/map.js';
+import * as D from '../src/data.js';
+const n = +process.argv[2] || 1, days = +process.argv[3] || 9, runs = +process.argv[4] || 3, by = {}, end = Date.now() + 65e3;
+const score = (e, p) => Math.hypot(e.x - p.x, e.z - p.z) - Math.min(9, Math.sqrt(e.val) * .3) - (e.pid ? 40 : 0);
+for (let g = 0; g < runs; g++) {
+  const s = new Sim(newWorld()), why = [], log = [], mem = new Map(), items = []; let frames = 0, before = 0;
+  for (let i = 0; i < n; i++) s.join({ name: 'b' + i });
+  const h0 = s.hurt.bind(s); s.hurt = (p, d, f, k) => { const was = p.hp; h0(p, d, f, k); if (p.hp !== was) by[f?.k] = (by[f?.k] || 0) + 1; };
+  const s0 = s.sell.bind(s); s.sell = (h, y, l, d) => { why.push(y); s0(h, y, l, d); };
+  const all = (m) => { for (const p of [...s.players.values()]) s.act(p.id, m); };
+  while (log.length < days && Date.now() < end) {
+    if (s.phase === 'room') {
+      const r = s.w.run, keep = D.rentFor(r.cycle, n) * ((r.day - 1) % 3 + 1) / 3;
+      for (const u of Object.keys(D.UPGRADES).filter((k) => k !== 'express' && (r.up[k] || 0) < D.UPGRADES[k].max).sort((a, b) => D.upCost(a, r.up[a] || 0) - D.upCost(b, r.up[b] || 0))) if (r.cash - D.upCost(u, r.up[u] || 0) > keep) s.act(1, { a: 'up', u });
+      all({ a: 'ready', on: true });
+    }
+    if (s.phase === 'cab') { const full = s.kgs() > s.cap() * .9; before = s.cargo.length; all({ a: 'vote', c: s.stopNo && (full || !s.opts.length) ? 'up' : s.opts[1] && s.opts[1].boss === undefined && log.length > 1 ? '1' : '0' }); }
+    if (s.phase === 'sell' && s.stage) { const k = s.stage; if (k.k === 'sum' && !log.includes(k)) log.push(k); s.act(k.who || 1, { a: k.k === 'buyer' ? 'take' : 'next' }); }
+    if (s.phase === 'floor' && !s.closing) for (const p of s.players.values()) {
+      if (p.down) { s.input(p.id, [{ s: p.ack + 1, x: 0, z: 0, b: 0, v: 0 }]); continue; }
+      const M = s.map, m = mem.get(p.id) || {}; mem.set(p.id, m); if (m.fl !== s.fl) { m.fl = s.fl; m.want = 0; m.back = field(M, M.home.x, M.home.z, { lift: true }); }
+      const at = (e) => m.back[Math.floor(e.z) * M.W + Math.floor(e.x)], held = s.item(p.held), late = s.T < at(p) / 3.2 + 6 || s.load() > s.cap() * .95; let tx = M.home.x + (p.id - 2.5) * .6, tz = M.home.z, b = 0;
+      if (!held && !late) {
+        const w = s.item(m.want); m.age = (m.age || 0) + DT;
+        if (!w || w.by.length || w.stow || m.age > 25) { const l = s.items.filter((e) => (e.val > 0 || e.pid) && !e.foe && !e.stow && !e.by.length && s.kg(e) < 45 && at(e) >= 0 && Math.hypot(e.x - p.x, e.z - p.z) < 22).sort((a, c) => score(a, p) - score(c, p)); m.want = l[Math.floor(Math.random() * Math.min(2, l.length))]?.id; m.age = 0; m.f = null; }
+        const e = s.item(m.want); if (e) { tx = e.x; tz = e.z; if (Math.hypot(e.x - p.x, e.z - p.z) < 1.1 && Math.floor(s.t * 6) % 2) b |= BIT.grab; }
+      }
+      const home = inLift(M, p.x, p.z); if (late && home && Math.floor(s.t * 3) % 2) b |= BIT.shut;
+      const key = Math.floor(tx) + ',' + Math.floor(tz); if (!m.f || m.key !== key + s.fl) { m.key = key + s.fl; m.f = field(M, tx, tz, { lift: true }); }
+      const d = Math.hypot(tx - p.x, tz - p.z), to = d < 1.5 && clear(M, p.x, p.z, tx, tz) ? { x: tx, z: tz } : downhill(M, m.f, p.x, p.z) || { x: tx, z: tz }, l = Math.hypot(to.x - p.x, to.z - p.z) || 1;
+      let x = (to.x - p.x) / l, z = (to.z - p.z) / l; if (d < .3) x = z = 0;
+      const foe = s.foes.find((q) => !['trunk', 'hang'].includes(q.st) && Math.hypot(q.x - p.x, q.z - p.z) < 1.7); if (foe && Math.floor(s.t * 8) % 2) { x = foe.x - p.x; z = foe.z - p.z; b |= BIT.act; }
+      s.input(p.id, [{ s: p.ack + 1, x, z, b, v: 0 }]);
+    }
+    const ph = s.phase; s.step(); if (ph === 'floor') { frames++; if (s.phase === 'cab') items.push(s.cargo.length - before); } s.events.length = 0;
+  }
+  console.log(`crew ${n} run ${g + 1}: ${log.map((l) => `d${l.day} ${l.deep}m $${l.total}${l.rent ? ` rent ${l.rent}` : ''}${l.bust ? ' EVICTED' : ''}`).join(', ')}`);
+  console.log(`   ends ${why.join(' ')}; ${(items.reduce((a, b) => a + b, 0) / (items.length || 1)).toFixed(1)} things a floor, ${(frames * DT / (log.length || 1) / 60).toFixed(1)} min a day on floors`);
+}
+console.log('hurt by', JSON.stringify(by));

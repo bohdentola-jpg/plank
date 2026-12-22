@@ -1,7 +1,7 @@
 // Introduces players to each other. A host opens a room and gets a four-letter code; friends leave a
 // connection offer under that code; the host collects it and leaves an answer. After that the browsers
 // talk directly and this is no longer involved. `db` is any store with get, set, del and list.
-export const VERSION = 3, STALE = 150e3;
+export const VERSION = 4, STALE = 150e3;
 const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ', rand = (n, set) => Array.from(crypto.getRandomValues(new Uint32Array(n)), (v) => set[v % set.length]).join('');
 const CODE = /^[B-Z]{4}$/, ID = /^[a-zA-Z0-9]{8,40}$/, sdp = (o) => typeof o === 'string' && o.startsWith('v=0') && o.length < 20000;
 const reply = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });

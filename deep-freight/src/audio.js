@@ -71,6 +71,10 @@ const S = {
   crack: (t) => { for (let i = 0; i < 3; i++) tone(2400 + Math.random() * 1800, t + i * .02, .12, { vol: .07 }); noise(t, .1, { f: 3000, vol: .25 }); },
   fall1: (t) => { tone(420, t, .7, { to: 60, vol: .3, type: 'sawtooth' }); noise(t + .6, .2, { f: 180, vol: .7 }); },
   no: (t) => { tone(200, t, 0.2, { type: 'square', vol: 0.09 }); tone(150, t + 0.15, 0.3, { type: 'square', vol: 0.09 }); },
+  honk: (t) => { for (const k of [0, .16]) { tone(330, t + k, .13, { to: 290, type: 'sawtooth', vol: .22 }); tone(495, t + k, .13, { to: 430, type: 'square', vol: .06 }); } },
+  hum: (t) => { tone(92, t, .7, { to: 98, type: 'sawtooth', vol: .1, a: .1 }); noise(t, .7, { f: 900, vol: .08 }); },
+  whistle: (t) => { for (let i = 0; i < 4; i++) tone(2300 + (i % 2) * 260, t + i * .09, .1, { vol: .16, type: 'triangle' }); },
+  slip: (t) => { tone(500, t, .4, { to: 1500, vol: .2 }); noise(t + .4, .15, { f: 200, vol: .6 }); },
   rattle: (t) => { for (let i = 0; i < 7; i++) noise(t + i * 0.09, 0.07, { f: 240 + Math.random() * 300, vol: 0.4 }); },
   reveal: (t, r = 0) => { const n = [4, 6, 9, 13][r]; for (let i = 0; i < n; i++) tone(hz(60 + [0, 4, 7, 11, 14][i % 5] + 12 * Math.floor(i / 5)), t + i * 0.06, 0.55, { vol: 0.15, type: 'triangle' }); },
 };

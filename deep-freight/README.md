@@ -1,12 +1,25 @@
 # Deep Freight
 
-Top-down co-op looting for one to four players, in the browser.
+Loot a building that never ends, one lift ride at a time. For one to four players, in the browser.
+
+## A round
+
+1. **The room.** Everyone lines up in front of the lift. Shop, change hats, dance, press Ready.
+2. **The lift.** First person, crew beside you. Vote on a floor, or type a secret one on the keypad.
+3. **The floor.** Top-down and against the clock. Grab things, walk them into the lift, mind the residents.
+   Too much weight snaps the cable. Knocked-out friends can be carried back.
+4. **Go deeper, or ride up and sell.** Take turns haggling with buyers. Rent is due every third day.
+
+Solo is the same game without the vote. Solo and hosted crews keep separate tills.
+
+Walk with WASD or arrows (you face the way you walk). Click or E grabs, Space throws or swings, Shift sneaks,
+Q shuts the doors, 1 to 7 use supplies, T chats, V turns the microphone on, G points. Touch and gamepads work too.
 
 ## Put it on Netlify
 
 1. In Netlify, choose **Add new project**, then **Import an existing project**, and pick this repository and branch.
 2. Set **Base directory** to `deep-freight`. Leave the rest: `netlify.toml` fills it in.
-3. Deploy, open the site, press **Start a crew online**, and send friends the link or the four-letter code.
+3. Deploy, open the site, press **Open a crew**, and send friends the link or the four-letter code.
 
 Dragging a folder onto Netlify will not work for online play, because the room-code function needs the build.
 
@@ -33,7 +46,9 @@ too, so two windows can play each other.
 | `src/sim.js`, `src/foes.js`, `src/map.js` | All the rules, with no graphics |
 | `src/data.js` | Items, residents, prices, codes |
 | `src/net.js`, `netlify/` | Connections, voice lines, room codes |
-| `src/view.js`, `src/models*.js` | The picture |
+| `src/view.js` | Floors, seen from above |
+| `src/stage.js`, `src/world.js` | The room, the lift and the shop |
+| `src/models*.js` | People, residents and things |
 | `src/main.js` | Controls and screens |
 
 ## Checks

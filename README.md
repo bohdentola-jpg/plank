@@ -118,8 +118,8 @@ clip on a grid of rigs (`&clips=run,sprint&camr=8&camy=2&ang=0.6` to frame shots
 
 # Deep Freight
 
-A top-down co-op looting game for one to four players, in [`deep-freight/`](deep-freight/). Ride a freight
-lift under a building that never ends, drag breakable loot home, avoid the residents, blame your friends.
+A looting game for one to four players, in [`deep-freight/`](deep-freight/). Ride a freight
+lift under a building that never ends, vote on a floor, grab what you can before the doors shut, and haggle for rent.
 
 - **Play on your computer:** `cd deep-freight && npm start`, then open http://localhost:8080
 - **Put it online:** see [`deep-freight/README.md`](deep-freight/README.md) for Netlify
