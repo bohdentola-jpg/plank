@@ -1,5 +1,6 @@
 // Every object in the building, built from primitives. Origin = centre of the base.
 import * as THREE from 'three';
+import { anglerModel, HAT_FIT } from './angler.js';
 import { more, moreProps, foeModels, lux } from './models2.js';
 
 const mats = new Map(), geos = new Map();
@@ -151,32 +152,18 @@ export const props = {
 };
 Object.assign(props, moreProps);
 props.bottom = [props.museum[0], props.vault[1]];
-export function foeModel(id) { if (id === 'tenant') return tenantModel(); if (id === 'temp') return crewModel('#8d9296'); const k = kit(); foeModels[id](k); return k.g; }
+export function foeModel(id) { if (id === 'tenant') return tenantModel(); if (id === 'temp') return anglerModel('#9aa0a4', '#55595f'); const k = kit(); foeModels[id](k); return k.g; }
 export function luxModel(id) { const k = kit(); lux[id](k); return k.g; }
 
 // The crew: round little freight handlers. Limbs are kept so the view can swing them.
-// The crew are anglers: deep-sea fish in work boots, who bring their own lamp. +z is forwards.
-export function crewModel(color) {
-  const k = kit(), dark = '#22303a', c = new THREE.Color(color), deep = '#' + c.clone().multiplyScalar(.45).getHexString(), belly = '#' + c.clone().lerp(new THREE.Color('#fff2d8'), .62).getHexString();
-  const legs = [-1, 1].map((s) => { const g = new THREE.Group(), q = kit(g); q.c(.075, .07, .22, dark, 0, -.2); q.b(.19, .13, .3, '#f0b13c', 0, -.33, .05, { r: .05 }); q.b(.2, .04, .32, INK, 0, -.34, .05, { r: .015 }); g.position.set(s * .17, .34, 0); k.g.add(g); return g; });
-  const body = new THREE.Group(), b = kit(body); k.g.add(body); b.s(.4, color, 0, .72, -.03, [1.02, .92, 1.05], { rough: .35 }); b.s(.36, belly, 0, .6, .03, [1, .82, 1.02], { rough: .4 });
-  b.t(.385, .035, dark, 0, .5, 0, { rx: P / 2 }); b.b(.36, .2, .06, dark, 0, .38, .3, { r: .03 }); for (const s of [-1, 1]) b.b(.06, .42, .05, dark, s * .2, .5, -.36, { r: .02 }); b.s(.03, '#ffce3a', -.13, .56, .37); b.s(.03, '#ffce3a', .13, .56, .37);
-  const fin = (x, y, z, sx, sy, sz, o) => b.s(.2, deep, x, y, z, [sx, sy, sz], o); fin(0, .86, -.5, .16, 1.15, .55); fin(0, .52, -.52, .16, .8, .5); for (let i = 0; i < 3; i++) fin(0, 1.06 - i * .05, -.12 - i * .13, .12, .75 - i * .12, .3); for (let i = 0; i < 5; i++) b.s(.035, deep, Math.sin(i * 2.4) * .3, .9 + (i % 2) * .08, -.2 + (i % 3) * .06, [1, .5, 1]);
-  const arms = [-1, 1].map((s) => { const g = new THREE.Group(), q = kit(g); q.s(.17, color, 0, -.14, 0, [.42, 1.15, .75], { rough: .4 }); q.s(.08, '#fff6e0', 0, -.31, .01, [.8, .8, 1]); g.position.set(s * .38, .74, .06); g.rotation.z = s * .5; body.add(g); return g; });
-  const head = new THREE.Group(), h = kit(head); head.position.set(0, .72, 0); body.add(head); h.b(.5, .1, .16, '#5a1522', 0, -.04, .3, { r: .05 }); for (let i = 0; i < 5; i++) h.c(.028, .002, .09, '#fffbe8', -.18 + i * .09, -.035, .39 - Math.abs(i - 2) * .018);
-  const eyes = [-1, 1].map((s) => { h.s(.115, '#fff', s * .19, .2, .25, [1, 1.08, .8], { rough: .1 }); h.s(.05, INK, s * .18, .2, .345, [1, 1.15, .5]); return h.b(.22, .05, .1, color, s * .19, .285, .27, { r: .02, rz: -s * .22 }); });
-  const mouth = new THREE.Group(), j = kit(mouth); mouth.position.set(0, -.08, .02); head.add(mouth); j.s(.33, belly, 0, -.06, .1, [.98, .42, .98], { rough: .4 }); for (let i = 0; i < 6; i++) j.c(.002, .03, .11, '#fffbe8', -.21 + i * .084, .02, .4 - Math.abs(i - 2.5) * .022);
-  const lure = new THREE.Group(), l = kit(lure); lure.position.set(0, .33, .1); head.add(lure); [[0, .06, .02], [0, .15, .07], [0, .22, .16], [0, .26, .27], [0, .25, .38], [0, .2, .47]].forEach(([x, y, z]) => l.s(.028, deep, x, y, z)); const bulb = l.s(.085, '#fff3b0', 0, .13, .52, null, { e: 2.6 });
-  const hat = new THREE.Group(); hat.position.set(0, .36, -.08); head.add(hat); Object.assign(k.g.userData, { legs, arms, head, body, eyes, mouth, hat, lure, bulb }); return k.g;
-}
 const hats = {
   cap(k) { k.s(.235, '#7a5a3a', 0, -.02, 0, [1.05, .5, 1.1]); k.b(.28, .03, .16, '#5d4329', 0, -.03, .24); }, cone(k) { k.b(.42, .04, .42, '#ff6a1f', 0, 0, 0, { r: .02 }); k.c(.035, .17, .42, '#ff6a1f', 0, .03); k.c(.085, .115, .1, '#fff', 0, .16); },
   party(k) { k.c(.01, .15, .36, '#ff4f9a', 0, 0); for (let i = 0; i < 6; i++) k.s(.025, ['#ffe04a', '#48e0c2'][i % 2], Math.cos(i * 2) * (.13 - i * .018), .05 + i * .045, Math.sin(i * 2) * (.13 - i * .018)); k.s(.055, '#ffe04a', 0, .36, 0); }, chef(k) { k.c(.2, .19, .16, '#fff', 0, -.02); for (let i = 0; i < 6; i++) k.s(.12, '#fff', Math.cos(i * 1.05) * .13, .2, Math.sin(i * 1.05) * .13); k.s(.15, '#fff', 0, .24, 0); },
   shade(k) { k.c(.16, .3, .34, '#ffd48a', 0, -.1, 0, { e: .7 }); k.t(.3, .014, '#8f1d2c', 0, -.1, 0, { rx: P / 2 }); }, plunger(k) { k.c(.09, .19, .13, '#c22f35', 0, -.02); k.c(.022, .022, .46, WOOD, 0, .1); }, top(k) { k.c(.3, .3, .025, INK, 0, 0); k.c(.2, .18, .34, INK, 0, .02); k.c(.185, .183, .06, '#c22f35', 0, .04); },
-  duck(k) { k.s(.15, '#ffd12e', 0, .11, -.02, [1, .8, 1.25]); k.s(.1, '#ffd12e', 0, .27, .1); k.b(.09, .035, .1, '#ff8a22', 0, .24, .2); for (const s of [-1, 1]) k.s(.017, INK, s * .05, .3, .18); }, halo(k) { k.t(.2, .028, '#ffe46a', 0, .2, 0, { rx: P / 2, e: 1.6 }); k.c(.008, .008, .2, BRASS, 0, 0, -.18, M); },
+  duck(k) { k.s(.15, '#ffd12e', 0, .11, -.02, [1, .8, 1.25]); k.s(.1, '#ffd12e', 0, .27, .1); k.b(.09, .035, .1, '#ff8a22', 0, .24, .2); for (const s of [-1, 1]) k.s(.017, INK, s * .05, .3, .18); }, halo(k) { k.t(.2, .028, '#ffe46a', 0, .2, 0, { rx: P / 2, e: 1.6 }); k.c(.008, .008, .33, BRASS, 0, -.13, -.19, M); },
   horns(k) { for (const s of [-1, 1]) { k.c(.035, .07, .16, '#c22f35', s * .15, -.03, .02, { rz: -s * .5 }); k.c(.005, .037, .13, '#c22f35', s * .2, .1, .02, { rz: s * .1 }); } }, crown(k) { k.c(.21, .19, .12, '#ffc23d', 0, 0, 0, M); for (let i = 0; i < 6; i++) { const a = i * 1.047; k.c(.002, .05, .12, '#ffc23d', Math.cos(a) * .19, .11, Math.sin(a) * .19, M); k.s(.028, i % 2 ? '#e0393b' : '#39b6e0', Math.cos(a) * .19, .25, Math.sin(a) * .19); } },
 };
-export function hatModel(id) { const k = kit(); hats[id]?.(k); return k.g; }
+export function hatModel(id) { const k = kit(), f = HAT_FIT[id] || [1, 0]; hats[id]?.(k); k.g.scale.setScalar(f[0]); k.g.position.set(0, f[1], f[2] || 0); return k.g; }
 export function noteModel() { const k = kit(); k.b(.34, .02, .44, '#fffbe6', 0, 0, 0, { e: .5 }); for (let i = 0; i < 5; i++) k.b(.24, .004, .02, INK, 0, .02, -.14 + i * .07); return k.g; }
 
 // Bakes a group into one mesh per material, so a floor full of furniture stays cheap to draw.

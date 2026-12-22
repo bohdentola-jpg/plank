@@ -2,7 +2,7 @@
 // inputs and draws what it reports. No graphics, no DOM, so tools/test-rules.mjs can play it at full speed.
 // A round: room (dress up, shop) > cab (vote on a floor) > ride > floor (against the clock) > cab ... > sell > room.
 import * as D from './data.js';
-import { ITEM_SIZE } from './sizes.js';
+import { ITEM_SIZE, HOLD, holdAt } from './sizes.js';
 import { makeMap, collide, clear, field, downhill, spots, inLift, open, cell, pack, FLOOR } from './map.js';
 import { tickFoes } from './foes.js';
 const has = (o, k) => typeof k === 'string' && Object.hasOwn(o, k); // names arrive from other people's machines
@@ -13,12 +13,17 @@ export const radius = (id) => (id === 'body' ? .35 : id === 'note' ? .25 : clamp
 export const packed = (list) => pack(list, (e) => size(e.it.id));
 export const newWorld = () => ({ run: D.newRun(), lux: {}, gates: 0, found: {}, notes: [], bottom: false, best: 0 });
 
+// How far ahead someone reaches: their chin, or whatever they are carrying. Nothing pokes through a wall.
+export function reach(e) { if (!e) return null; const h = holdAt(e.pid ? 'body' : e.it.id); return [h.at, Math.min(.3, h.d / 2)]; }
 // Shared by the host and by each guest guessing ahead for their own character. You always face the way you walk.
 export function walk(map, p, i, up) {
   let mx = clamp(+i.x || 0, -1, 1), mz = clamp(+i.z || 0, -1, 1); const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
   const moving = l > .05, sneak = i.b & BIT.sneak || l < .5; let sp = 4.7 * (1 + .08 * (up.boots || 0)) * (1 - (p.slow || 0)); if (map.water && !inLift(map, p.x, p.z)) sp *= .8; if (sneak && moving) sp = i.b & BIT.sneak ? sp * .45 : sp; if (p.down || p.carried) sp = 0;
   if (moving && sp) { let d = (Math.atan2(mx, mz) - p.a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; p.a += d * Math.min(1, DT * 15); }
-  p.kx *= .86; p.kz *= .86; if (Math.abs(p.kx) + Math.abs(p.kz) < .02) p.kx = p.kz = 0; p.x += (mx * sp + p.kx) * DT; p.z += (mz * sp + p.kz) * DT; if (!p.carried) collide(map, p, .3); if (map.cab && p.z > map.cab.z0 + 2.75) p.z = map.cab.z0 + 2.75; p.gait = moving && sp ? (sneak ? .5 : 1) : 0;
+  p.kx *= .86; p.kz *= .86; if (Math.abs(p.kx) + Math.abs(p.kz) < .02) p.kx = p.kz = 0; const ox = p.x, oz = p.z; p.x += (mx * sp + p.kx) * DT; p.z += (mz * sp + p.kz) * DT; if (!p.carried) { if (!p.down && !(p.jam > 8)) { const [d, r] = p.reach || [.17, .27], q = { x: p.x + Math.sin(p.a) * d, z: p.z + Math.cos(p.a) * d }, x = q.x, z = q.z; if (collide(map, q, r)) { p.x += clamp(q.x - x, -.14, .14); p.z += clamp(q.z - z, -.14, .14); } } collide(map, p, .36); } if (map.cab && p.z > map.cab.z0 + 2.5) p.z = map.cab.z0 + 2.5; 
+  // stuck on what they carry, though their body would fit: let it squeeze through for a moment
+  if (p.jam > 8) { if (++p.jam > 26) p.jam = 0; } else if (moving && sp && Math.hypot(p.x - ox, p.z - oz) < sp * DT * .3 && !collide(map, { x: p.x + mx * .5, z: p.z + mz * .5 }, .3)) p.jam = (p.jam || 0) + 1; else p.jam = 0;
+  p.gait = moving && sp ? (sneak ? .5 : 1) : 0;
 }
 // What the grab button would take: whatever is close, preferring what is in front of you.
 export function reachFor(map, p, items) {
@@ -114,13 +119,13 @@ export class Sim {
   spot(t, r) { let b = null, d = r; for (const p of this.alive()) { if (inLift(this.map, p.x, p.z)) continue; const q = Math.hypot(p.x - t.x, p.z - t.z), far = p.gait === .5 ? r * .5 : r; if (q < d && q < far && clear(this.map, t.x, t.z, p.x, p.z)) { d = q; b = p; } } return b; }
   watched(t) { return this.alive().some((p) => { const dx = t.x - p.x, dz = t.z - p.z, d = Math.hypot(dx, dz); return d < 13 && (d < .01 || (dx * Math.sin(p.a) + dz * Math.cos(p.a)) / d > .5) && clear(this.map, p.x, p.z, t.x, t.z); }); }
   meet(t) { if (t.met) return; t.met = 1; this.ev({ e: 'meet', k: t.k, x: t.x, z: t.z }); if (['tenant', 'listener', 'portrait', 'nanny', 'janitor', 'chandelier'].includes(t.k) || FOES[t.k].boss) this.sfx('tenant', t.x, t.z); }
-  drop(t) { if (!t) return; const p = this.players.get(t.carry); t.carry = 0; if (p) { p.carried = 0; p.safe = this.t + 1; collide(this.map, p, .3); } const e = this.item(t.loot); t.loot = 0; if (e) { e.foe = 0; e.vy = 3; e.hot = 1; } for (const it of t.bag || []) { const q = this.addItem(it, t.x, t.z); q.vx = rnd(-3, 3); q.vz = rnd(-3, 3); q.vy = 4; } if (t.bag) t.bag = []; }
+  drop(t) { if (!t) return; const p = this.players.get(t.carry); t.carry = 0; if (p) { p.carried = 0; p.safe = this.t + 1; collide(this.map, p, .36); } const e = this.item(t.loot); t.loot = 0; if (e) { e.foe = 0; e.vy = 3; e.hot = 1; } for (const it of t.bag || []) { const q = this.addItem(it, t.x, t.z); q.vx = rnd(-3, 3); q.vz = rnd(-3, 3); q.vy = 4; } if (t.bag) t.bag = []; }
   hurt(p, n, t, kick = 7) {
     if (p.down || this.t < p.safe || this.phase !== 'floor' || inLift(this.map, p.x, p.z)) return; p.safe = this.t + 1.6; p.hp -= n; const dx = p.x - (t?.x ?? p.x), dz = p.z - (t?.z ?? p.z), d = Math.hypot(dx, dz) || 1; p.kx = dx / d * kick * 1.4; p.kz = dz / d * kick * 1.4; this.letGo(p);
     this.sfx('ouch', p.x, p.z); this.ev({ e: 'hurt', p: p.id, n }); this.noise(p.x, p.z, 5); if (p.hp > 0) return; if (p.carried) this.drop(this.foes.find((f) => f.id === p.carried));
     p.hp = 0; p.down = true; p.score.downs++; this.spill(p); this.sfx('fall1', p.x, p.z); this.addItem({ id: 'body' }, p.x, p.z, { pid: p.id, vy: 2 }); if ([...this.players.values()].every((q) => q.down)) { this.koT = 1.8; this.toast('Lights out', 'bad'); } else this.toast(`${p.name} is out cold. Carry them to the lift`, 'bad');
   }
-  revive(p, hp) { const b = this.items.find((e) => e.pid === p.id); if (b) { const h = this.players.get(b.by[0]); if (h) h.score.saves++; p.x = b.x; p.z = b.z; this.removeItem(b); } p.down = false; p.hp = hp; p.kx = p.kz = 0; p.safe = this.t + 2; collide(this.map, p, .3); this.sfx('secret', p.x, p.z); this.toast(`${p.name} is back`, 'good'); }
+  revive(p, hp) { const b = this.items.find((e) => e.pid === p.id); if (b) { const h = this.players.get(b.by[0]); if (h) h.score.saves++; p.x = b.x; p.z = b.z; this.removeItem(b); } p.down = false; p.hp = hp; p.kx = p.kz = 0; p.safe = this.t + 2; collide(this.map, p, .36); this.sfx('secret', p.x, p.z); this.toast(`${p.name} is back`, 'good'); }
   strike(t, dmg, stun = .6, by) {
     if (t.asleep) t.hp -= dmg; else { if (t.guard) { this.sfx('clang', t.x, t.z); this.ev({ e: 'word', x: t.x, z: t.z, t: 'Armoured' }); return; } if (t.st === 'hang' || t.y > 1.6) return; t.hp -= dmg; if (!FOES[t.k].boss) t.stun = Math.max(t.stun, FOES[t.k].big ? stun * .3 : stun); else if (stun > 2) t.stun = Math.max(t.stun, 1.5); }
     this.sfx('thwack', t.x, t.z); this.ev({ e: 'word', x: t.x, z: t.z, t: t.hp > 0 ? 'Whack' : 'Out!' }); if (by) by.score.hits++; if (t.st === 'flop') t.st = ''; if (t.carry || t.loot) { if (t.carry && by) by.score.saves++; this.drop(t); t.delay = 2; } if (t.hp > 0) return;
@@ -164,11 +169,11 @@ export class Sim {
     if (e.it.id === 'note') { this.news = e.it.n; if (!this.w.notes.includes(e.it.n)) this.w.notes.push(e.it.n); this.ev({ e: 'note', n: e.it.n, p: p.id }); this.sfx('secret', e.x, e.z); this.removeItem(e); return; }
     e.by = [p.id]; p.held = e.id; p.keep = inLift(this.map, p.x, p.z); e.lastBy = p.id; e.vx = e.vz = e.vy = 0; e.thrown = 0; this.sfx('pick', p.x, p.z); if (e.stow) { e.stow = 0; this.restow(); }
   }
-  toss(p, e) { const kg = this.kg(e), v = (10.5 / (1 + kg / 32) + 1.6) * (1 + .14 * (this.up.arms || 0)) * (this.map.theme === 'moon' ? 1.3 : 1); p.held = 0; e.by = []; if (!clear(this.map, p.x, p.z, e.x, e.z) || !open(this.map, e.x, e.z)) { e.x = p.x; e.z = p.z; } e.vx = Math.sin(p.a) * v; e.vz = Math.cos(p.a) * v; e.vy = 2.8; e.y = .7; e.thrown = this.t; e.lastBy = p.id; p.keep = false; this.sfx('toss', p.x, p.z); }
+  toss(p, e) { const kg = this.kg(e), v = (10.5 / (1 + kg / 32) + 1.6) * (1 + .14 * (this.up.arms || 0)) * (this.map.theme === 'moon' ? 1.3 : 1); p.held = 0; e.by = []; this.ev({ e: 'throw', p: p.id }); if (!clear(this.map, p.x, p.z, e.x, e.z) || !open(this.map, e.x, e.z)) { e.x = p.x; e.z = p.z; } e.vx = Math.sin(p.a) * v; e.vz = Math.cos(p.a) * v; e.vy = 2.8; e.y = .7; e.thrown = this.t; e.lastBy = p.id; p.keep = false; this.sfx('toss', p.x, p.z); }
   tickPlayer(p) {
     let i = p.q.shift(); if (i) { p.ack = i.s; p.dry = 0; p.last = i; } else if (++p.dry > 8) p.last = i = { ...p.last, x: 0, z: 0, b: 0, v: 0 }; else i = p.last;
     const was = p.b || 0, down = (b) => i.b & b && !(was & b); p.b = i.b; p.v = i.v; if (this.phase !== 'floor') return; const e = this.item(p.held), slip = this.t < (p.slipT || 0);
-    p.slow = e ? 1 - 1 / (1 + this.kg(e) / (45 + 18 * (this.up.arms || 0))) : 0; walk(this.map, p, slip ? { ...i, x: 0, z: 0 } : i, this.up); if (p.down) return; const home = inLift(this.map, p.x, p.z);
+    p.slow = e ? 1 - 1 / (1 + this.kg(e) / (45 + 18 * (this.up.arms || 0))) : 0; p.reach = reach(e); walk(this.map, p, slip ? { ...i, x: 0, z: 0 } : i, this.up); if (p.down) return; const home = inLift(this.map, p.x, p.z);
     if (p.gait >= 1 && !home && (p.stepT = (p.stepT || 0) + DT) > .34) { p.stepT = 0; this.sfx('step', p.x, p.z); this.noise(p.x, p.z, 4); }
     if (i.v > .12 && !home && (p.vT = (p.vT || 0) + DT) > .4) { p.vT = 0; p.score.noise++; this.noise(p.x, p.z, 4 + i.v * 14); }
     if (p.carried) { if (down(BIT.act) && ++p.wriggle > 9) { const t = this.foes.find((f) => f.id === p.carried); this.drop(t); t.stun = 2; } return; }
@@ -180,7 +185,7 @@ export class Sim {
   shut(p) { if (this.closing || this.open < 1) return; if (!inLift(this.map, p.x, p.z)) return this.toast('Get in the lift first', '', p.id); const out = [...this.players.values()].filter((q) => q.down || !inLift(this.map, q.x, q.z)); if (!out.length) { this.T = 0; return; } if (this.T <= 8) return; this.T = 8; this.toast(`${p.name} hit the button. 8 seconds!`, 'bad'); this.sfx('horn'); }
   tickItem(e) {
     if (e.stow) return; if (e.foe) { const f = this.foes.find((t) => t.id === e.foe); if (f) { e.x = f.x; e.z = f.z; e.y = 1; e.hot = 1; } else e.foe = 0; return; }
-    if (e.by.length) { const p = this.players.get(e.by[0]); if (!p || p.held !== e.id) { e.by = []; return; } const d = .38 + e.r * .75; e.x = p.x + Math.sin(p.a) * d; e.z = p.z + Math.cos(p.a) * d; e.y = .42; e.a = p.a; e.hot = 1; return; }
+    if (e.by.length) { const p = this.players.get(e.by[0]); if (!p || p.held !== e.id) { e.by = []; return; } const d = holdAt(e.pid ? 'body' : e.it.id).at; e.x = p.x + Math.sin(p.a) * d; e.z = p.z + Math.cos(p.a) * d; e.y = HOLD; e.a = p.a; e.hot = 1; return; }
     const moving = e.y > 0 || e.vy || e.vx || e.vz; if (moving) {
       e.hot = 1; if (e.y > 0 || e.vy > 0) { e.vy -= (this.map.theme === 'moon' ? 6 : 17) * DT; e.y += e.vy * DT; if (e.y <= 0) { e.y = 0; const v = -e.vy; e.vy = v > 3 ? v * .25 : 0; if (v > 2.5) { this.sfx('drop', e.x, e.z); this.noise(e.x, e.z, 6 + this.kg(e) * .1); } } }
       const f = e.y > .02 ? .995 : .84; e.vx *= f; e.vz *= f; if (Math.abs(e.vx) + Math.abs(e.vz) < .05) e.vx = e.vz = 0; const sp = Math.hypot(e.vx, e.vz), kg = this.kg(e), by = this.players.get(e.lastBy), steps = Math.ceil(sp * DT / .3) || 1;
@@ -201,7 +206,7 @@ export class Sim {
     if (this.phase === 'sell') { this.stageT += DT; if (this.stage?.auto > 0 && (this.stage.auto -= DT) <= 0) this.go(this.stage.k === 'buyer' ? 'take' : 'next'); return; }
     if (this.phase !== 'floor') return;
     if (this.koT > 0 && (this.koT -= DT) <= 0) { const it = this.items.filter((e) => e.stow && !e.gate && !['gatekey', 'key'].includes(e.it.id)).map((e) => e.it); return this.sell(it, 'ko'); }
-    for (const e of [...this.items]) this.tickItem(e); const ps = this.alive(); for (const a of ps) for (const b of ps) if (a.id < b.id) { const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || .01; if (d < .5) { const o = (.5 - d) * 3; a.kx -= dx / d * o; a.kz -= dz / d * o; b.kx += dx / d * o; b.kz += dz / d * o; } }
+    for (const e of [...this.items]) this.tickItem(e); const ps = this.alive(); for (const a of ps) for (const b of ps) if (a.id < b.id) { const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || .01; if (d < .78) { const o = (.78 - d) * 3; a.kx -= dx / d * o; a.kz -= dz / d * o; b.kx += dx / d * o; b.kz += dz / d * o; } }
     if (this.decoy) { const q = this.decoy; q.t -= DT; if (Math.floor(q.t * 2) !== q.l) { q.l = Math.floor(q.t * 2); this.sfx('quack', q.x, q.z); this.noise(q.x, q.z, 13); } if (q.t < 0) this.decoy = null; }
     tickFoes(this, DT); if (this.koT > 0) return;
     if (this.closing) { this.open = Math.max(0, this.open - DT / 1.5); if (this.open <= 0) this.depart(); return; } if (this.open < 1) { this.open = Math.min(1, this.open + DT / .7); return; }

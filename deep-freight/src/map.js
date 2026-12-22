@@ -52,9 +52,9 @@ function finish(m, carve, home) {
   m.grid ||= new Uint8Array(m.W * m.H); carve?.((x, z, v) => { m.grid[z * m.W + x] = v; });
   m.home = { x: home.x + .5, z: home.z + .5 }; m.near = Array(m.W * m.H); m.props.forEach((p, i) => eachCell(m, p, 0, (c) => (m.near[c] ||= []).push(i))); block(m); return m;
 }
-function eachCell(m, p, shrink, f) { for (let z = Math.floor(p.z - p.d / 2 + shrink); z <= Math.floor(p.z + p.d / 2 - shrink); z++) for (let x = Math.floor(p.x - p.w / 2 + shrink); x <= Math.floor(p.x + p.w / 2 - shrink); x++) if (x >= 0 && z >= 0 && x < m.W && z < m.H) f(z * m.W + x); }
+function eachCell(m, p, shrink, f) { const sx = Math.min(shrink, p.w / 2 - .001), sz = Math.min(shrink, p.d / 2 - .001); for (let z = Math.floor(p.z - p.d / 2 + sz); z <= Math.floor(p.z + p.d / 2 - sz); z++) for (let x = Math.floor(p.x - p.w / 2 + sx); x <= Math.floor(p.x + p.w / 2 - sx); x++) if (x >= 0 && z >= 0 && x < m.W && z < m.H) f(z * m.W + x); }
 // which cells furniture covers: 1 blocks walking, 2 also blocks sight
-export function block(m) { m.cover = new Uint8Array(m.W * m.H); for (const p of m.props) if (!p.dead) { eachCell(m, p, .12, (c) => { m.cover[c] ||= 1; }); if (p.h > 1.5) eachCell(m, p, .3, (c) => { m.cover[c] = 2; }); } }
+export function block(m) { m.cover = new Uint8Array(m.W * m.H); for (const p of m.props) if (!p.dead) { eachCell(m, p, .12, (c) => { m.cover[c] ||= 1; }); if (p.h > 1.5 && Math.min(p.w, p.d) > .6) eachCell(m, p, .3, (c) => { m.cover[c] = 2; }); } }
 export const cell = (m, x, z) => (x < 0 || z < 0 || x >= m.W || z >= m.H ? SOLID : m.grid[Math.floor(z) * m.W + Math.floor(x)]);
 export const open = (m, x, z) => { const c = cell(m, x, z); return c === FLOOR || c === LIFT; };
 export const inLift = (m, x, z) => cell(m, x, z) === LIFT;

@@ -1,10 +1,11 @@
 // The player's side: input, screens and the wire. The rules live in sim.js; the pictures in view.js and stage.js.
 import * as D from './data.js';
-import { Sim, walk, BIT, DT, radius, reachFor, newWorld } from './sim.js';
+import { Sim, walk, reach, BIT, DT, radius, reachFor, newWorld } from './sim.js';
 import { makeMap, clear, inLift } from './map.js';
 import { View, itemLook } from './view.js';
 import { Stage } from './stage.js';
 import { foeModel } from './models.js';
+import { HOLD, holdAt } from './sizes.js';
 import { Host, Guest } from './net.js';
 import * as A from './audio.js';
 import * as THREE from 'three';
@@ -35,7 +36,7 @@ function onSnap(s) {
   const old = new Map(W.players.map((p) => [p.id, p])); W.players = s.p.map((q) => { const [id, x, z, a, hp, held, bits, ack, kx, kz, pk, slow, gait, v] = q, c = W.crew.get(id) || {}, p = old.get(id) || { id, x, z, a }; Object.assign(p, { X: x, Z: z, A: a, hp, held, down: bits & 1, carried: bits & 2, safe: bits & 4, dim: bits & 8, slip: bits & 16, ack, kx, kz, pk, slow, name: c.name || '', hat: c.hat || 'none', ready: c.ready, color: COLORS[(id - 1) % 4] }); if (id !== me) { p.gait = gait; p.talk = v; } if (Math.hypot(p.x - x, p.z - z) > 4) { p.x = x; p.z = z; p.a = a; } return p; }); if (s.ph !== 'floor') return;
   for (const i of s.i) { const e = W.items.get(i[0]); if (e) setThing(e, i); } const held = new Map(W.players.map((p) => [p.held, p])); for (const e of W.items.values()) e.held = held.get(e.id) || null;
   const ids = new Set(); for (const f of s.f) { const [id, k, x, z, y, a, st, hp, stun, walk_, asleep, mad] = f; ids.add(id); let o = W.foes.get(id); if (!o) W.foes.set(id, o = { id, k: D.FOE_IDS[k], x, z, y, a }); Object.assign(o, { X: x, Z: z, Y: y, A: a, st, hp, stun, walk: walk_, asleep, mad }); if (Math.hypot(o.x - x, o.z - z) > 5) { o.x = x; o.z = z; } } for (const id of W.foes.keys()) if (!ids.has(id)) W.foes.delete(id);
-  const p = W.players.find((q) => q.id === me); if (!p) return; pending = pending.filter((i) => i.s > p.ack); const n = { x: p.X, z: p.Z, a: p.A, kx: p.kx, kz: p.kz, slow: p.slow, down: p.down, carried: p.carried, gait: mine?.gait || 0 }; if (role === 'guest') for (const i of pending) walk(map, n, p.slip ? { ...i, x: 0, z: 0 } : i, W.up);
+  const p = W.players.find((q) => q.id === me); if (!p) return; pending = pending.filter((i) => i.s > p.ack); const n = { x: p.X, z: p.Z, a: p.A, kx: p.kx, kz: p.kz, slow: p.slow, down: p.down, carried: p.carried, gait: mine?.gait || 0, jam: mine?.jam || 0, reach: reach(p.held && W.items.get(p.held)) }; if (role === 'guest') for (const i of pending) walk(map, n, p.slip ? { ...i, x: 0, z: 0 } : i, W.up);
   if (mine) { const dx = mine.x - n.x, dz = mine.z - n.z; if (role === 'guest' && Math.hypot(dx, dz) < 2) { mine.ex = (mine.ex || 0) + dx; mine.ez = (mine.ez || 0) + dz; n.ex = mine.ex; n.ez = mine.ez; if (prev) { prev.x -= dx; prev.z -= dz; } } } prev ||= { ...n }; mine = n;
 }
 const hear = (e) => { if (e.x === undefined || !W.focus || phase !== 'floor') return [1, 0]; const dx = e.x - W.focus.x, dz = e.z - W.focus.z, d = Math.hypot(dx, dz); return [d > 26 ? 0 : 1 / (1 + d * d * .022), clamp(dx / 14, -.8, .8)]; };
@@ -48,7 +49,7 @@ function onEvent(e) {
     case 'worldis': W.world = e.w; if (phase === 'room') render(); break;
     case 'room': fade(); phase = 'room'; sale = cab = ride = null; leaveFloor(); A.motorOn(0); A.mood(3600, .3); render(); break;
     case 'cab': { const fresh = phase !== 'cab' || !cab; if (fresh) { if (phase === 'floor' || phase === 'room') fade(); leaveFloor(); ride = null; pad = false; padCode = ''; } phase = 'cab'; cab = { ...e.st, votes: new Map(e.st.votes) }; cargoKey++; A.motorOn(0); A.mood(3400, .34); render(); break; }
-    case 'votes': if (cab) { cab.votes = new Map(e.l); render(); } break;
+    case 'votes': if (cab) { for (const [id, v] of e.l) if (cab.votes.get(id) !== v) stage.act(id, 'vote'); cab.votes = new Map(e.l); render(); } break;
     case 'ride': phase = 'ride'; ride = { from: e.from, to: e.dest, theme: e.theme, code: e.code, t: 0 }; A.motorOn(.55); render(); break;
     case 'snap': stage.shake = 1.4; if (cab) cab.strands = e.left; break;
     case 'fall': phase = 'fall'; if (ride) ride.fall = true; A.motorOn(0); break;
@@ -61,7 +62,7 @@ function onEvent(e) {
     case 'word': label(e.x, e.z, e.t, 'word', .8, 1.6); break;
     case 'prop': view.dropProp(e.i); break; case 'wall': view.openWall(e.i); view.shake = .8; break;
     case 'poof': view.poof(e.x, e.z, e.big); break; case 'shake': if (near(e.r + 7)) view.shake = 1; view.ringAt(e.x, e.z, e.r); break;
-    case 'flash': view.bolt(e.x, e.z, e.a); break; case 'swing': view.swing(e.p); break; case 'dance': stage.dance(e.p); break;
+    case 'flash': view.bolt(e.x, e.z, e.a); break; case 'swing': view.act(e.p, 'swing'); break; case 'throw': view.act(e.p, 'throw'); break; case 'dance': stage.act(e.p, 'dance'); break;
     case 'hurt': if (e.p === me) { view.shake = .9; hurtT = 1; } break;
     case 'meet': { const F = D.FOES[e.k]; if (F && !save.foes[e.k]) { save.foes[e.k] = 1; store(); toast(`${F.name}. ${F.tip}`, 'bad'); } break; }
     case 'say': say(e.p, e.t); break;
@@ -132,7 +133,7 @@ function draw() {
   if (phase !== 'floor') { if (ride) ride.t += dt; $('hud').hidden = true; $('tag').hidden = true; $('vig').style.opacity = 0; stage.frame(phase === 'room' ? 'room' : phase === 'sell' ? 'shop' : 'cab', W, dt, { me, cover: cover(), cargo: cab?.cargo || [], cargoKey, depth: cab?.depth || 0, strands: snap.sr, ride: phase === 'cab' ? null : ride, stage: sale, lux: W.world.lux }); words(dt); for (const p of W.players) if (p.id !== me) A.placeVoice(p.id, 2, false, 0); const v = $('vt'); if (v) { const s = String(Math.ceil(phase === 'sell' ? snap.at : snap.vt) || ''); if (v.textContent !== s) v.textContent = s; } return; }
   if (!map) return; const k = 1 - Math.exp(-dt * 17), sp = (a, b, q) => { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return a + d * q; };
   for (const p of W.players) if (p.id !== me || !mine) { p.x += (p.X - p.x) * k; p.z += (p.Z - p.z) * k; p.a = sp(p.a, p.A, k); } if (m && mine) { const a = clamp(acc / DT, 0, 1), q = Math.exp(-dt * 10); mine.ex = (mine.ex || 0) * q; mine.ez = (mine.ez || 0) * q; m.x = prev.x + (mine.x - prev.x) * a + mine.ex; m.z = prev.z + (mine.z - prev.z) * a + mine.ez; m.a = mine.a; if (m.carried) { m.x = m.X; m.z = m.Z; } m.gait = mine.gait; m.talk = A.loudness(); }
-  for (const e of W.items.values()) { const h = e.held; if (h && h.x !== undefined) { const d = .38 + e.r * .75; e.x = h.x + Math.sin(h.a) * d; e.z = h.z + Math.cos(h.a) * d; e.y += (.42 - e.y) * k; e.a = h.a; } else { e.x += (e.X - e.x) * k; e.z += (e.Z - e.z) * k; e.y += (e.Y - e.y) * k; e.a = sp(e.a, e.A, k); } } for (const e of W.foes.values()) { e.x += (e.X - e.x) * k; e.z += (e.Z - e.z) * k; e.y += (e.Y - e.y) * k; e.a = sp(e.a, e.A, k); }
+  for (const e of W.items.values()) { const h = e.held; if (h && h.x !== undefined) { if (e.grip !== h.id) { e.grip = h.id; e.from = [e.x, e.z]; e.gt = 0; } e.gt = Math.min(1, e.gt + dt / .13); const d = holdAt(e.pid ? 'body' : e.it.id).at, q = e.gt; e.x = e.from[0] + (h.x + Math.sin(h.a) * d - e.from[0]) * q; e.z = e.from[1] + (h.z + Math.cos(h.a) * d - e.from[1]) * q; e.y += (HOLD - e.y) * k; e.a = sp(e.a, h.a, q); } else { e.grip = 0; e.x += (e.X - e.x) * k; e.z += (e.Z - e.z) * k; e.y += (e.Y - e.y) * k; e.a = sp(e.a, e.A, k); } } for (const e of W.foes.values()) { e.x += (e.X - e.x) * k; e.z += (e.Z - e.z) * k; e.y += (e.Y - e.y) * k; e.a = sp(e.a, e.A, k); }
   W.focus = m && !m.down ? m : W.players.find((p) => p.id === watchId && !p.down) || W.players.find((p) => !p.down) || m; W.zoom = innerWidth < innerHeight ? 17 : 15.5; if (!W.focus) return;
   W.target = m && !m.down && !m.carried ? (m.held ? W.items.get(m.held) : reachFor(map, m, W.items.values())) : null; view.frame(W, dt); words(dt); tag(); for (const p of W.players) if (p.id !== me) A.placeVoice(p.id, Math.hypot(p.x - W.focus.x, p.z - W.focus.z), !clear(map, p.x, p.z, W.focus.x, W.focus.z), (p.x - W.focus.x) / 10);
   $('vig').style.opacity = Math.max(hurtT * .8, m?.hp === 1 && !m.down ? .28 : 0, snap.T < 10 ? .5 : 0); if ((hudT -= dt) < 0) { hudT = .1; hud(m); }
@@ -220,7 +221,7 @@ let thumbs = null; function book() {
 }
 /* ---------- the scene behind the title ---------- */
 let D0 = null; function demoSet() {
-  const m = makeMap({ seed: 41, theme: 'hotel', cols: 2, rows: 1, kind: 'floor' }), h = m.home; view.build(m, [], {}); const P = [[-1.2, -1.5, .5, 'cone'], [.9, -2.6, 2.9, 'none'], [-1.3, .5, 1, 'shade'], [1.2, .3, -.6, 'crown']].map(([x, z, a, hat], i) => ({ id: i + 1, x: h.x + x, z: h.z + z, a, hat, held: i === 1 ? 101 : 0 })), I = new Map([['jukebox', .75, -3.3, 2.8], ['duck', -.4, 1.4, .5], ['vase', .5, 1.5, 0], ['idol', -1.7, -.4, 1], ['tv', 1.7, 1.7, -.4], ['guitar', -1.6, 1.8, 1]].map(([id, x, z, a], i) => [101 + i, { id: 101 + i, stow: 1, it: { id }, x: h.x + x, z: h.z + z, y: 0, a, val: 1 }]));
+  const m = makeMap({ seed: 41, theme: 'hotel', cols: 2, rows: 1, kind: 'floor' }), h = m.home; view.build(m, [], {}); const P = [[-1.2, -1.6, .5, 'cone'], [.7, -2.6, 2.9, 'none'], [-1.1, -.1, .9, 'shade'], [1.1, -.2, -.6, 'crown']].map(([x, z, a, hat], i) => ({ id: i + 1, x: h.x + x, z: h.z + z, a, hat, held: i === 1 ? 101 : 0 })), I = new Map([['jukebox', .75, -3.3, 2.8], ['duck', -.4, 1.4, .5], ['vase', .5, 1.5, 0], ['idol', -1.7, -.4, 1], ['tv', 1.7, 1.7, -.4], ['guitar', -1.6, 1.8, 1]].map(([id, x, z, a], i) => [101 + i, { id: 101 + i, stow: 1, it: { id }, x: h.x + x, z: h.z + z, y: 0, a, val: 1 }]));
   D0 = { players: P, items: I, foes: new Map([[1, { id: 1, k: 'tenant', x: h.x - .4, z: h.z - 6.4, y: 0, a: 0, st: '' }]]), up: {}, focus: P[0], target: null, zoom: 11 }; for (let i = 0; i < 9; i++) view.look([]); }
 function demo(dt) { if (!D0) demoSet(); const m = view.map.home; D0.focus = { x: m.x, z: m.z - 1.6, a: Math.PI, main: 1 }; D0.shift = innerWidth > 900 ? -3.1 : 0; D0.zoom = innerWidth > 900 ? 12 : 17; if (innerWidth <= 900) D0.focus.z += 4; D0.players.forEach((p, i) => { p.talk = Math.max(0, Math.sin(view.t * 3 + i * 2)) * .4; }); view.frame(D0, dt); }
 

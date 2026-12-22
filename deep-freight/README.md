@@ -48,7 +48,8 @@ too, so two windows can play each other.
 | `src/net.js`, `netlify/` | Connections, voice lines, room codes |
 | `src/view.js` | Floors, seen from above |
 | `src/stage.js`, `src/world.js` | The room, the lift and the shop |
-| `src/models*.js` | People, residents and things |
+| `src/angler.js` | The crew: one anglerfish model and all its moves (`node tools/studio.mjs - check` tests that nothing overlaps) |
+| `src/models*.js` | Residents, hats and things |
 | `src/main.js` | Controls and screens |
 
 ## Checks
