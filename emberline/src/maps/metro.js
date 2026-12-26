@@ -11,7 +11,7 @@ export function train(w, x, z, rot, o = {}) {
     if (!o.off) for (const q of [-5, 0, 5]) w.lamp(q, 3.1, 0, 0xe0ecff, 5, 7, { fl: r.chance(.4) }); w.inside = 0; });
 }
 export default {
-  id: 'metro', name: 'LINE 2 UNDERGROUND', blurb: 'Stations, flooded tunnels and a train depot, all interior', music: 'metro', indoor: true,
+  id: 'metro', name: 'Line 2 Underground', blurb: 'Stations, flooded tunnels and a train depot, all interior', music: 'metro', indoor: true,
   build(w, ctx) {
     const r = w.r, lit = ctx.o.lit ?? .6; w.bounds = { x0: -112, z0: -34, x1: 112, z1: 76 }; w.inside = 1;
     const TZ = [-9, 9], TH = 6.2, X0 = -108, X1 = 108; // two running tracks

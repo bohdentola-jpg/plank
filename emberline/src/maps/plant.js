@@ -8,7 +8,7 @@ import { skyline } from './downtown.js';
 import * as THREE from 'three';
 
 export default {
-  id: 'plant', name: 'IRONLIGHT STATION', blurb: 'Turbine hall, boiler house, catwalks and a live switchyard', music: 'plant',
+  id: 'plant', name: 'Ironlight Station', blurb: 'Turbine hall, boiler house, catwalks and a live switchyard', music: 'plant',
   build(w, ctx) {
     const r = w.r, lit = ctx.o.lit ?? .7; w.bounds = { x0: -124, z0: -104, x1: 124, z1: 104 };
     w.box('concrete', 0, -2, 0, 270, 2, 230, { seg: 6, c: 0x8a8882, skip: F.ny }); w.box('asphalt', 0, 0, 62, 250, .03, 12, { nc: 1 }); w.box('asphalt', 84, 0, 0, 12, .03, 190, { nc: 1 });

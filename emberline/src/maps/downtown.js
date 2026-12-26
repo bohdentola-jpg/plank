@@ -8,7 +8,7 @@ const PITCH = 78, B = 58, C = [-117, -39, 39, 117];
 const TOW = [['glasstower', 0xffffff], ['office', 0xd8d2c6], ['office', 0xb8a890], ['glasstower', 0xc8d8dc], ['apartment', 0xffffff], ['apartment', 0xd8c0a8]];
 
 export default {
-  id: 'downtown', name: 'HALCYON DOWNTOWN', blurb: 'Boulevards, towers, a parking structure and the Spire lobby', music: 'city', surf: 'city',
+  id: 'downtown', name: 'Halcyon Downtown', blurb: 'Boulevards, towers, a parking structure and the Spire lobby', music: 'city', surf: 'city',
   build(w, ctx) {
     const r = w.r, wreck = ctx.o.war ?? .5, lit = ctx.o.lit ?? .7; w.bounds = { x0: -160, z0: -160, x1: 160, z1: 160 };
     w.box('asphalt', 0, -2, 0, 330, 2, 330, { skip: F.ny | F.px | F.nx | F.pz | F.nz, seg: 6 });

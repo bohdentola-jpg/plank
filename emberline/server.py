@@ -11,6 +11,8 @@ import asyncio, base64, hashlib, json, mimetypes, os, re, secrets, socket, struc
 from urllib.parse import parse_qs, unquote, urlsplit
 
 ROOT = os.path.realpath(os.path.dirname(os.path.abspath(__file__)))
+if '-h' in sys.argv or '--help' in sys.argv:
+    sys.exit(__doc__)
 LAN = '--lan' in sys.argv
 PORT = next((int(a) for a in sys.argv[1:] if a.isdigit()), 8090)
 SEATS, MAX_MSG, MAX_ROOMS, RATE = 16, 16384, 200, 120  # players, bytes, rooms, messages per second

@@ -7,7 +7,7 @@ import { skyline } from './downtown.js';
 
 const TINT = [0xf2dcb8, 0xe8b890, 0xf4ead8, 0xd89a78, 0xe8cf9a, 0xc8d0c0, 0xf0c8a8, 0xd8b8a0];
 export default {
-  id: 'oldtown', name: 'THE OLD QUARTER', blurb: 'Tight streets, rooftops and a market square on two levels', music: 'oldtown',
+  id: 'oldtown', name: 'The Old Quarter', blurb: 'Tight streets, rooftops and a market square on two levels', music: 'oldtown',
   build(w, ctx) {
     const r = w.r, lit = ctx.o.lit ?? .5; w.bounds = { x0: -126, z0: -126, x1: 126, z1: 126 };
     w.box('cobble', 0, -2, 42, 300, 2, 216, { seg: 5, skip: F.ny }); const UP = 3.06; w.box('cobble', 0, -2, -108, 300, 2 + UP, 84, { seg: 5, skip: F.ny | F.pz });

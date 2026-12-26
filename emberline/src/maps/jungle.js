@@ -9,7 +9,7 @@ import { fbm2, smooth, clamp, lerp } from '../util.js';
 const river = (z) => Math.sin(z * .021) * 38 + Math.sin(z * .05 + 1) * 9 + 6;
 const FLAT = [[-92, -84, 30, 7.2], [88, 70, 27, 6.4], [-84, 78, 25, 3.2], [92, -92, 22, 9], [70, -10, 13, 6]]; // temple, camp, village, ridge post, cave mouth
 export default {
-  id: 'jungle', name: 'VERDE BASIN', blurb: 'Rainforest, river, a stepped temple and a jungle signals camp', music: 'jungle',
+  id: 'jungle', name: 'Verde Basin', blurb: 'Rainforest, river, a stepped temple and a jungle signals camp', music: 'jungle',
   build(w, ctx) {
     const r = w.r; w.bounds = { x0: -165, z0: -165, x1: 165, z1: 165 };
     const h = (x, z) => { let y = 5 + (fbm2(x * .013 + 5, z * .013 + 2, 5) - .5) * 17 + (fbm2(x * .06, z * .06, 3) - .5) * 1.9; const e = Math.max(Math.abs(x), Math.abs(z)); y += smooth(142, 200, e) * 46 * (.6 + .8 * fbm2(x * .02, z * .02, 3)); for (const [cx, cz, R, fy] of FLAT) { const d = Math.hypot(x - cx, z - cz); y = lerp(fy, y, smooth(R * .75, R * 1.5, d)); } const d = Math.abs(x - river(z)); y = lerp(-2.4, y, smooth(5, 21, d)); return y; };

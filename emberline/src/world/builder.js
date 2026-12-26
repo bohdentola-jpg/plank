@@ -1,5 +1,6 @@
 // World builder: tessellated boxes, walls with openings, kit parts, glass and
 // lamps go in; chunked meshes with baked light + sky visibility come out.
+import { pack, bakeAll } from './bake.js';
 import * as THREE from 'three';
 import { Kit } from '../models/kit.js';
 import { MATS } from '../gfx/texgen.js';
@@ -139,6 +140,7 @@ export class World {
   opening(q, t, o) {
     const w = q.w, h = q.h, fc = q.c ?? o.fc ?? 0x3a3630, b = q.fw || .07, m = q.fm || 'paint';
     this.kit((k) => {
+      k.minB = .09;
       if (q.type === 'win') {
         for (const s of [-1, 1]) k.box(m, s * (w / 2 - b / 2), h / 2, 0, b, h, t * .55, { t: fc, b: .008 });
         for (const s of [0, 1]) k.box(m, 0, s ? h - b / 2 : b / 2, 0, w - b * 2, b, t * .55, { t: fc, b: .008 });
@@ -146,11 +148,11 @@ export class World {
         if (q.mh) k.box(m, 0, h * q.mh, 0, w - b * 2, .045, .06, { t: fc, b: .006 });
         if (!q.bare) k.box('concrete', 0, -.04, t / 2 + .05, w + .24, .08, .2, { t: o.trim ?? 0xd8d2c6, b: .015 });
         if (q.lintel) k.box('concrete', 0, h + .09, t / 2 + .02, w + .3, .18, .1, { t: o.trim ?? 0xd8d2c6, b: .015 });
-        if (q.shut) for (const s of [-1, 1]) { k.at(s * (w / 2 + w * .25 + .03), h / 2, t / 2 + .035); k.box(m, 0, 0, 0, w * .5, h, .04, { t: q.shut, b: .008 }); for (let i = 0; i < 9; i++) k.box(m, 0, -h / 2 + h * (i + .5) / 9, .02, w * .42, h / 13, .02, { t: q.shut, b: .004, rx: .5 }); k.end(); }
+        if (q.shut) for (const s of [-1, 1]) { k.at(s * (w / 2 + w * .25 + .03), h / 2, t / 2 + .035); k.box(m, 0, 0, 0, w * .5, h, .04, { t: q.shut, b: .008 }); for (let i = 0; i < 9; i++) k.geo(m, new THREE.PlaneGeometry(w * .42, h / 10.5), { x: 0, y: -h / 2 + h * (i + .5) / 9, z: .034, t: q.shut, rx: -.38 }); k.end(); }
       } else if (q.type === 'door') {
         for (const s of [-1, 1]) k.box(m, s * (w / 2 - .04), h / 2, 0, .09, h, t + .05, { t: fc, b: .01 });
         k.box(m, 0, h - .04, 0, w, .09, t + .05, { t: fc, b: .01 });
-        if (q.leaf !== undefined) { k.at(-(w / 2 - .09), 0, -t / 2 - .02, 0, q.leaf); k.box(q.lm || 'planks', w * .46, h / 2 - .03, 0, w * .88, h - .12, .05, { t: q.lc ?? 0x8a6a4a, b: .01 }); k.sph('steel', w * .82, h * .47, .05, .032); k.sph('steel', w * .82, h * .47, -.05, .032); k.end(); }
+        if (q.leaf !== undefined) { k.at(-(w / 2 - .09), 0, -t / 2 - .02, 0, q.leaf); k.box(q.lm || 'planks', w * .46, h / 2 - .03, 0, w * .88, h - .12, .05, { t: q.lc ?? 0x8a6a4a, b: .01 }); k.sph('steel', w * .82, h * .47, .05, .032, { seg: 7, seg2: 5 }); k.sph('steel', w * .82, h * .47, -.05, .032, { seg: 7, seg2: 5 }); k.end(); }
       }
     }, { in: 0 });
     if (q.type === 'win' && !q.noglass) this.glass(0, b, 0, w - b * 2, h - b * 2);
@@ -159,46 +161,32 @@ export class World {
   // ------------------------------------------------------------- finalising
   async finish(progress = () => {}) {
     const P = this.phys;
-    // lamps into a coarse grid
-    const LG = 12, lg = new Map(), lk = (i, j) => i * 4096 + j;
-    for (const l of this.lamps) for (let i = Math.floor((l.x - l.R) / LG); i <= Math.floor((l.x + l.R) / LG); i++) for (let j = Math.floor((l.z - l.R) / LG); j <= Math.floor((l.z + l.R) / LG); j++) { const k = lk(i, j); (lg.get(k) || lg.set(k, []).get(k)).push(l); }
-    const dirs = [[.0, 1, 0], [.8, .55, .2], [-.6, .6, .55], [.1, .35, -.93], [-.85, .1, -.5], [.55, .15, .82]].map((d) => { const l = Math.hypot(...d); return d.map((v) => v / l); });
-    let total = 0, done = 0; for (const b of this.batches.values()) total += b.pos.n / 3;
-    let t0 = performance.now(); const cache = new Map();
+    // merge vertices that would bake the same, light those once, on every core
+    let total = 0; for (const b of this.batches.values()) if (!b.mat.startsWith('glow')) total += b.pos.n / 3;
+    let cap = 1 << 16; while (cap < total * 1.5) cap *= 2; const HK = new Float64Array(cap).fill(-1), HV = new Int32Array(cap); let U = 0, pts = new Float32Array(1 << 18); const ext = { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 }; let t0 = performance.now();
     for (const b of this.batches.values()) {
-      const n = b.pos.n / 3, L = new Uint8Array(n * 4), glow = b.mat.startsWith('glow'), BK = b.bk.a, NR = b.nor.a, SK = b.sky.a;
-      if (!glow) for (let i = 0; i < n; i++) {
-        const a = i * 3, x = BK[a], y = BK[a + 1], z = BK[a + 2], nx = NR[a], ny = NR[a + 1], nz = NR[a + 2];
-        const key = Math.round(x * 3) + ',' + Math.round(y * 3) + ',' + Math.round(z * 3) + ',' + Math.round(nx * 2) + Math.round(ny * 2) + Math.round(nz * 2) + SK[i];
-        let e = cache.get(key);
-        if (e === undefined) {
-          let R = 0, G = 0, B = 0, sky = 1;
-          const ls = lg.get(lk(Math.floor(x / LG), Math.floor(z / LG)));
-          if (ls) for (const l of ls) {
-            const dx = l.x - x, dy = l.y - y, dz = l.z - z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > l.R * l.R) continue;
-            const d = Math.sqrt(d2) + 1e-4, nl = (dx * nx + dy * ny + dz * nz) / d; let k = nl > 0 ? .3 + .7 * nl : .16; const wn = 1 - d2 / (l.R * l.R); k *= l.I * 2.3 / (d2 * .62 + 1.2) * wn; if (k < .006) continue;
-            if (P.ray(x, y, z, dx / d, dy / d, dz / d, d - .15, 3)) k *= .1;
-            R += l.r * k; G += l.g * k; B += l.b * k;
-          }
-          if (SK[i]) {
-            sky = 0;
-            for (const q of dirs) { const dn = q[0] * nx + q[1] * ny + q[2] * nz, s = dn < 0 ? -1 : 1; const hx = q[0] * s + nx * .35, hy = q[1] * s + ny * .35, hz = q[2] * s + nz * .35, hl = Math.hypot(hx, hy, hz); if (!P.ray(x, y, z, hx / hl, hy / hl, hz / hl, 34, 3)) sky += hy > -.1 ? 1 : .35; }
-            sky = clamp(.07 + sky / dirs.length * 1.15);
-          }
-          const en = (v) => Math.min(255, Math.sqrt(v / 14) * 255) | 0; e = [en(R), en(G), en(B), sky * 255 | 0];
-          cache.set(key, e);
-        }
-        L[i * 4] = e[0]; L[i * 4 + 1] = e[1]; L[i * 4 + 2] = e[2]; L[i * 4 + 3] = e[3];
-        if (++done % 1500 === 0 && performance.now() - t0 > 40) { progress('Baking light', done / total); await breathe(); t0 = performance.now(); }
+      if (b.mat.startsWith('glow')) continue; const n = b.pos.n / 3, BK = b.bk.a, NR = b.nor.a, SK = b.sky.a, id = b.ids = new Int32Array(n);
+      for (let i = 0; i < n; i++) {
+        const a = i * 3, x = BK[a], y = BK[a + 1], z = BK[a + 2], nx = NR[a], ny = NR[a + 1], nz = NR[a + 2], sk = SK[i] ? 1 : 0;
+        const key = ((((Math.round(x * 3) + 8192) * 16384 + Math.round(z * 3) + 8192) * 4096 + Math.round(y * 3) + 1024) * 128 + (Math.round(nx * 2) + 2) * 25 + (Math.round(ny * 2) + 2) * 5 + Math.round(nz * 2) + 2) * 2 + sk;
+        let h = (Math.imul(key % 4294967296 | 0, 0x9E3779B1) ^ Math.imul(key / 4294967296 | 0, 0x85EBCA6B)) >>> 0; h = (h ^ h >>> 15) & (cap - 1);
+        while (HK[h] !== -1 && HK[h] !== key) h = (h + 1) & (cap - 1);
+        if (HK[h] === -1) { HK[h] = key; HV[h] = U; const o = U * 7; if (o + 7 > pts.length) { const q = new Float32Array(pts.length * 2); q.set(pts); pts = q; } pts[o] = x; pts[o + 1] = y; pts[o + 2] = z; pts[o + 3] = nx; pts[o + 4] = ny; pts[o + 5] = nz; pts[o + 6] = sk; if (x < ext.x0) ext.x0 = x; if (x > ext.x1) ext.x1 = x; if (z < ext.z0) ext.z0 = z; if (z > ext.z1) ext.z1 = z; U++; }
+        id[i] = HV[h];
       }
-      if (cache.size > 400000) cache.clear();
+      if (performance.now() - t0 > 40) { await breathe(); t0 = performance.now(); }
+    }
+    const lit = await bakeAll(pack(P, this.lamps, ext), pts.subarray(0, U * 7), (k) => progress('Baking light', k)), lit32 = new Uint32Array(lit.buffer);
+    for (const b of this.batches.values()) {
+      const n = b.pos.n / 3, L = new Uint8Array(n * 4), glow = b.mat.startsWith('glow');
+      if (!glow) { const L32 = new Uint32Array(L.buffer), id = b.ids; for (let i = 0; i < n; i++) L32[i] = lit32[id[i]]; b.ids = null; }
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(b.pos.done(), 3)); g.setAttribute('normal', new THREE.BufferAttribute(Int8Array.from(b.nor.done(), (v) => Math.round(v * 127)), 3, true));
       g.setAttribute('uv', new THREE.BufferAttribute(b.uv.done(), 2)); g.setAttribute('color', new THREE.BufferAttribute(b.col.done(), 3));
       if (!glow) g.setAttribute('aL', new THREE.BufferAttribute(L, 4, true));
       if (b.mix) g.setAttribute('aMix', new THREE.Float32BufferAttribute(b.mix, 1));
       g.computeBoundingSphere();
-      const m = new THREE.Mesh(g, b.matObj || worldMat(b.mat)); m.castShadow = !glow && !b.fine; m.receiveShadow = !glow; m.matrixAutoUpdate = false; this.group.add(m); if (b.fine) (this.fine ||= []).push({ m, x: b.cx, z: b.cz });
+      const m = new THREE.Mesh(g, b.matObj || worldMat(b.mat)); m.userData.mk = b.mat; m.castShadow = !glow && !b.fine; m.receiveShadow = !glow; m.matrixAutoUpdate = false; this.group.add(m); if (b.fine) (this.fine ||= []).push({ m, x: b.cx, z: b.cz });
     }
     this.batches.clear();
     // window panes: one instanced, individually breakable set

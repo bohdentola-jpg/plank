@@ -7,7 +7,7 @@ import { fbm2, smooth, clamp, lerp } from '../util.js';
 
 const FLAT = [[-100, 100, 26, 24], [-96, 8, 24, 24], [96, 8, 26, 24], [92, 92, 28, 17], [-30, 96, 16, 14], [30, 110, 14, 12]];
 export default {
-  id: 'highland', name: 'KESTREL DAM', blurb: 'Snow, pine forest, a walkable dam with galleries, and a relay station', music: 'highland',
+  id: 'highland', name: 'Kestrel Dam', blurb: 'Snow, pine forest, a walkable dam with galleries, and a relay station', music: 'highland',
   build(w, ctx) {
     const r = w.r; w.bounds = { x0: -150, z0: -60, x1: 150, z1: 150 }; const DY = 24;
     // gorge runs along z through x=0; the dam spans it at z=8, reservoir to the north

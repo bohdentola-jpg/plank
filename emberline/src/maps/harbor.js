@@ -7,7 +7,7 @@ import { MISC } from '../world/signs.js';
 import { skyline } from './downtown.js';
 
 export default {
-  id: 'harbor', name: 'PIER 9', blurb: 'Container canyons, cranes, warehouses and a boarded freighter', music: 'harbor',
+  id: 'harbor', name: 'Pier 9', blurb: 'Container canyons, cranes, warehouses and a boarded freighter', music: 'harbor',
   build(w, ctx) {
     const r = w.r, lit = ctx.o.lit ?? .8; w.bounds = { x0: -140, z0: -110, x1: 140, z1: 118 };
     w.box('concrete', 0, -6, -26, 300, 6, 168, { seg: 6, skip: F.ny, c: 0x9a9890 }); w.box('concrete', 0, -.02, 57, 300, .32, 2, { c: 0xc0b050 }); for (let x = -140; x < 145; x += 12) w.kit((k) => { k.at(x, 0, 56.2); k.cyl('rust', 0, .4, 0, .26, .8, { seg: 14, t: 0x4a4a4a }); k.cyl('rust', 0, .84, 0, .38, .16, { seg: 14, t: 0x4a4a4a }); k.end(); k.box('rubber', x + 5, -1, 58.3, 2, 2.6, .5, { t: 0x141414 }); });
