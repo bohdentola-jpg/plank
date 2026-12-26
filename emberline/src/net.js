@@ -23,7 +23,7 @@ class Shared extends Base {
     const R = await room(); if (!R) throw new Error('Live rooms are not available in this view.'); const r = this.r = await R.join('ember-' + code.toLowerCase()); const mine = () => (r.peers().find((p) => p.sameTab) || {}).peer; for (let i = 0; i < 60 && !(this.id = mine()); i++) await new Promise((q) => setTimeout(q, 100)); if (!this.id) throw new Error('The room did not answer.');
     this.un.push(r.on('fx', (m) => { if (!m.sameTab && m.kind === 'viewer') this.onEvent(m.peer, m.data); }, () => this.onLost()), r.onPeers((c) => { for (const p of [...c.joined, ...c.updated]) if (!p.sameTab && p.kind === 'viewer' && p.presence.s) this.onState(p.peer, p.presence.s); for (const p of c.left) this.onLeave(p.peer); })); return this;
   }
-  state(d) { this.r?.presence({ s: d }).catch(() => {}); } event(d) { this.r?.emit('fx', d).catch((e) => { if (e?.code === 'not_permitted') this.denied = true; }); } close() { this.done = true; for (const u of this.un) u(); this.r?.leave().catch(() => {}); }
+  state(d) { this.r?.presence({ s: d }).catch(() => {}); } event(d) { this.r?.emit('fx', d).catch((e) => { if (e?.code === 'not_permitted' && !this.denied) { this.denied = true; this.onDenied?.(); } }); } close() { this.done = true; for (const u of this.un) u(); this.r?.leave().catch(() => {}); }
 }
 export async function transport() { // which one this page can use, if any
   if (globalThis.claude?.use) return (await room()) ? 'room' : null; if (!/^https?:$/.test(location.protocol)) return null; try { const r = await fetch('api/emberline', { cache: 'no-store' }); return r.ok && (await r.json()).relay ? 'relay' : null; } catch { return null; }

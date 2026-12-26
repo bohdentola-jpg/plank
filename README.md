@@ -163,4 +163,4 @@ These need Node and Playwright:
 node emberline/tools/bot.mjs 0
 ```
 
-`bot.mjs` plays a story chapter (0 to 7) with real inputs. `moves.mjs` checks every movement, `duo.mjs` connects two clients through the server, and `flow.mjs` clicks through the menus.
+`bot.mjs` plays a story chapter (0 to 7) with real inputs. `moves.mjs` checks every movement, `duo.mjs` connects two clients through the server, `room.mjs` does the same through a stand-in for claude.ai rooms, and `flow.mjs` clicks through the menus.

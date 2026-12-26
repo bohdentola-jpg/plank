@@ -53,3 +53,5 @@ kbd{font:600 12px var(--f);border:1px solid rgba(243,236,226,.45);padding:1px 6p
 .note{font-size:15px;color:var(--dim);line-height:1.45;max-width:64ch}.lobby{margin:12px 0}.lobby li{list-style:none;padding:8px 10px;border-top:1px solid var(--line);font-size:18px;display:flex;justify-content:space-between}.err{color:#ff8a6a}
 @media (max-width:820px){.radar canvas{width:120px;height:120px}.obj{left:18px;top:18px;max-width:46vw}.vital,.radar{left:18px}.vital{width:190px}.gun{right:18px}.am b{font-size:42px}.feed{right:18px;top:90px}.set{grid-template-columns:1fr}.menu.hub,.menu.sheet{background:rgba(6,7,9,.6)}}
 @media (prefers-reduced-motion:reduce){.obj.new,.card,.feed div{animation:none}.nav button,.mp canvas{transition:none}}
+
+.shr[hidden]{display:none}.shr{--claude-color:#f3ece2;--claude-background:transparent}.menu.hub>.shr{position:absolute;right:5vw;top:5vh}
