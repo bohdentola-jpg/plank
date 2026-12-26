@@ -1,0 +1,22 @@
+// QA viewer: ?map=downtown&cam=x,y,z&at=x,y,z  (used by tools/shot.mjs)
+import * as THREE from 'three';
+import { Pipeline } from '../src/gfx/pipeline.js';
+import { Sky } from '../src/gfx/sky.js';
+import { initMaterials, env } from '../src/gfx/materials.js';
+import { FX, Weather } from '../src/gfx/particles.js';
+import { buildMap, LOOK } from '../src/maps/index.js';
+const q = new URLSearchParams(location.search), v = (k, d) => (q.get(k) || d).split(',').map(Number);
+const pipe = new Pipeline(document.getElementById('c')); pipe.setQuality(q.get('q') || 'high');
+initMaterials(pipe.r, 512);
+const scene = new THREE.Scene(), sky = new Sky(pipe.r, scene), cam = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, .05, 1200);
+const id = q.get('map'), look = [q.get('sky') || LOOK[id][0], q.get('wx') || LOOK[id][1]];
+sky.set(look[0]); sky.shadows(2048, 80); env.uNight.value = sky.p.night || (look[0] === 'dusk' ? .6 : look[0] === 'storm' ? .5 : 0); env.uWet.value = look[1] === 'rain' ? 1 : 0; env.uSnow.value = look[1] === 'snow' ? 1 : 0;
+const fx = new FX(scene, {}); const t0 = performance.now();
+const w = await buildMap(id, scene, pipe.r, fx, { grass: 9000, war: .6, lit: q.has('lit') ? +q.get('lit') : undefined }, () => {});
+const info = { ms: performance.now() - t0 | 0, boxes: w.phys.boxes.length, nav: w.nav.n, main: w.nav.mainNodes.length, lamps: w.lamps.length, panes: w.panes.length };
+const wx = look[1] ? new Weather(scene, look[1]) : null;
+fx.u.uAmb.value.copy(sky.p.mid).multiplyScalar(.9); fx.u.fogColor.value.copy(scene.fog.color); fx.u.fogNear.value = scene.fog.near; fx.u.fogFar.value = scene.fog.far;
+window.W = w; window.T3 = THREE;
+window.view = (c, a, n = 1) => { cam.position.set(...c); cam.lookAt(...a); cam.updateMatrixWorld(); const f = new THREE.Vector3(); cam.getWorldDirection(f); sky.follow(cam.position, f); for (let i = 0; i < (window.warm ? 2 : 160); i++) { fx.update(.1, cam.position); } window.warm = 1; w.update(.5, cam.position, 1); w.update(.5, cam.position, 2); env.uTime.value = 3; if (wx) wx.update(.1, w.probe(...c).sky < .3 ? 1 : 0, 1); pipe.render(scene, cam, null, null, sky, .016); return { calls: pipe.r.info.render.calls, tris: pipe.r.info.render.triangles }; };
+window.info = info; window.reach = () => Object.entries(w.P).map(([k, p]) => { const n = w.nav.nearest(p.x, p.y, p.z, 6); return [k, n >= 0 ? w.nav.comp[n] === w.nav.main : false, n >= 0 ? +w.nav.y[n].toFixed(1) : null, p.y]; }).filter((e) => !e[1] || Math.abs(e[2] - e[3]) > .9);
+window.ready = 1;

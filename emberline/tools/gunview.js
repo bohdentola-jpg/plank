@@ -1,0 +1,12 @@
+import * as THREE from 'three';
+import { Pipeline } from '../src/gfx/pipeline.js';
+import { Sky } from '../src/gfx/sky.js';
+import { initMaterials } from '../src/gfx/materials.js';
+import { initGuns, makeGun, GUNS, OPTICS } from '../src/models/guns.js';
+const pipe = new Pipeline(document.getElementById('c')); pipe.setQuality('high'); initMaterials(pipe.r, 512); initGuns(pipe.r);
+const scene = new THREE.Scene(), sky = new Sky(pipe.r, scene); sky.set('golden', { az: 40, el: 40 }); sky.shadows(0); scene.fog.near = 0; scene.environmentIntensity = 1.6; const cam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, .01, 50);
+sky.dome.visible = false; scene.background = new THREE.Color(.16, .17, .18);
+const q = new URLSearchParams(location.search), ids = (q.get('g') || Object.keys(GUNS).join()).split(','), cols = +q.get('c') || 3, sx = +q.get('sx') || .86, sy = .36;
+const rows = Math.ceil(ids.length / cols), opts = ['iron', 'dot', 'holo', 'acog'];
+ids.forEach((id, i) => { const g = makeGun(id, { optic: q.get('o') || GUNS[id].opt || opts[i % 4] }); const H = new THREE.Group(); g.position.z = .1; H.add(g); H.rotation.set(.12, +(q.get('ry') || 1.45) , 0); H.position.set((i % cols - (cols - 1) / 2) * sx, -(Math.floor(i / cols) - (rows - 1) / 2) * sy, 0); scene.add(H); });
+cam.position.set(0, 0, +(q.get('d') || (cols * sx) / 2 / Math.tan(.2618) / (innerWidth / innerHeight) * 1.02)); pipe.fx.vig = 0; pipe.render(scene, cam, null, null, null, .016); window.ready = 1; window.info = pipe.r.info.render.triangles;
