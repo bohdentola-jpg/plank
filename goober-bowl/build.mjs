@@ -13,7 +13,7 @@ const js = r.outputFiles[0].text.replace(/<\/script/g, '<\\/script');
 const css = readFileSync(new URL('./src/style.css', import.meta.url), 'utf8');
 const html = `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>GOOBER BOWL</title><style>${fonts}\n${css}</style></head>
+<title>GOOBER BOWL</title><meta name="claude:search" content="GOOBER BOWL is a cartoon 5-on-5 football video game set in space, in the spirit of backyard sports games. Players pick plays, throw, run and lateral across 27 planets, with a comedic story mode, free roam, shops and practice stadiums. Bright 3D graphics; keyboard, mouse or PS5 controller."><style>${fonts}\n${css}</style></head>
 <body><canvas id="gl"></canvas><div id="ui"></div><script>${js}</script></body></html>`;
 writeFileSync(new URL('./GOOBER-BOWL.html', import.meta.url), html);
 console.log('GOOBER-BOWL.html', (html.length / 1048576).toFixed(2) + ' MB');

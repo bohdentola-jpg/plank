@@ -37,16 +37,16 @@ Curl Up|spread|u12 di1.5 s|u12 di1.5 s|u5 i1 s|b||Turn around, there's the ball.
 Sail Away|trips|u25|u11 o12|uo5 o8|b||High, middle, low on one side.`),
   ...parse('short', 'base', `
 Slant Dance|spread|u2.5 uii14|u2.5 uii14|o6 uo4|b||Quick and slicing. Beats the blitz.
-Mesh Potato|spread|u2 ui1 i24|u3.5 ui1 i24|uo3 u5 s|b||Two shallow crossers with extra gravy.
-Screen Door|single|u6 k|u6 k|b.6 dl5 s|b.8 ul5 k||Let the rush through, then dump it over their heads.
+Mesh Potato|spread|u4 ui2 i24|u6 ui2 i24|uo3 u5 s|b||Two shallow crossers with extra gravy.
+Screen Door|single|u4 k|u4 k|b.2 l6 u3 s|b.9 ul4 k||Let the rush through, then dump it over their heads.
 Quick Hitch|bunch|u5 di.5 s|uo4 o6|u6 i4 s|b||Three easy targets in one spot.
 Stick It|trips|u22|o6 uo2|u6 s|b||The stick route always moves the chains.`),
   ...parse('run', 'base', `
 Dive Bomb|single|u8 k|u8 k|u8|k|H.45|Straight ahead. Lower the shoulder.
 Toss Salad|pistol|u5 k|i2 u4 k|r7 uur6|ur2 k|H.35|Pitch it wide and win the race.
-Counter Culture|single|u5 k|u5 k|r1.3 w.1 ul4.8 u10|ul1 k|H.5|Step right, go left. Everybody falls for it.
+Counter Culture|single|u5 k|u5 k|r1 w.1 ul4 u10|k|H.5|Step right, go left. Everybody falls for it.
 Speed Option|split|u6 k|u6 k|dr1 r11 ur8|k||You keep it. Pitch (L1) to the back when they commit.
-Quarterback Sneak Attack|spread|u10 k|u10 k|u5 k|k||Fake the drop, then YOU run it.`),
+Quarterback Sneak Attack|spread|u3 k|u3 k|u2 k|k||Fake the drop, then YOU run it.`),
   ...parse('special', 'base', `
 Flea Flicker|pistol|u11 uui12|u38|u4 w.6 b|b|H.45 Q1.25|Hand it off, get it back, bombs away.
 Hook & Ladder|spread|u8 di1 s|u25|uul7 ul8 l6|b||Hit X on the hook, then lateral (L1) to the back flying by.

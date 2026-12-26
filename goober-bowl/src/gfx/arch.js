@@ -21,7 +21,7 @@ const tree = (c1, c2, h = 3, r = 1.2) => grp(cyl(.16, .26, h * .55, mat(c1)), sp
 const lamp = (w, h = 3) => grp(cyl(.07, .12, h, mat(shade(w.pal.roof, -.3))), sph(.26, glowMat(w.pal.glow, 2), 0, h + .15));
 
 export const THEMES = {
-  suburb: { wall: 'siding', floor: 'plank',
+  suburb: { wall: 'siding', floor: 'tile',
     build: (w, k, n, i) => { const c = ['#f6d98a', '#8fc4e8', '#f2a7a0', '#a8d8a0'][i % 4], roof = ['#c8553d', '#5a6fa8', '#7a4a6a', '#4f7a5a'][i % 4]; return shop(w, k, n, grp(bx(4.2, 3.1, 3, patMat('siding', c, c, [2, 2]), 0, 0, 0, { r: .1 }), ext([[-2.5, 0], [2.5, 0], [0, 2]], 3.2, patMat('shingle', roof, roof, [.4, .4]), 0, 3, 0, .08), bx(.6, 1.5, .6, patMat('brick', '#b5563f', '#d9b8a8'), 1.3, 3.8, -.4, { r: .04 }), door(w, -1.1).translateZ(1.52), win(w, .9, 1).translateZ(1.52), awning(w, .9, 2.35, 1.7).translateZ(1.5), bx(4.6, .2, 1.4, mat('#d9d2c0'), 0, 0, 2, { r: .06 })), { sy: 3.75, sz: 1.85, sw: 3, ty: null }); },
     prop: (w, r) => [() => tree('#8a5a34', r.pick(['#5fb84a', '#4fa53f', '#7ac552'])), () => grp(bx(.12, 1, .12, mat('#f4f4f4'), 0, 0, 0), bx(.5, .34, .34, mat('#d9443c'), 0, 1, .05, { r: .1 })), () => grp(...[0, 1, 2, 3, 4].map(i => ext([[-.14, 0], [.14, 0], [.14, .8], [0, 1], [-.14, .8]], .06, mat('#ffffff'), i * .36 - .7, 0, 0, .02)), bx(1.9, .1, .06, mat('#f0f0f0'), 0, .55, -.06, { r: .02 })), () => grp(sph(.5, mat('#4fa53f'), 0, .35, 0, [1.2, .8, 1]), sph(.1, mat('#ff6b8a'), .2, .7, .3), sph(.1, mat('#ffd23f'), -.3, .6, .35))][r.int(0, 3)]() },
   cheese: { wall: 'cheese', floor: 'cheese', night: 1,
