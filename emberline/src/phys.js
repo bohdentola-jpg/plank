@@ -229,10 +229,10 @@ export class Nav {
         cand.sort((a, b) => a - b);
         let last = -1e9;
         for (const y of cand) {
-          if (y - last < 0.25) continue;
           let ok = true;
           for (let k = 0; k < bs.length; k += 2) if (bs[k] < y + 1.7 && bs[k + 1] > y + 0.5) { ok = false; break; }
           if (!ok) continue;
+          if (y - last < 0.55) { ys[ys.length - 1] = last = y; continue; } // ramp toe over floor
           last = y; ys.push(y); cols.push(i * nz + j);
         }
       }

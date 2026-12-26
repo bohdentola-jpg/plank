@@ -45,8 +45,8 @@ export const MATS = {
     float t=h1(id,24,3), n=fb(uv,48,4,7), big=fb(uv,3,4,17);
     vec3 bc=mix(S(128.,62.,46.),S(168.,92.,68.),t); bc=mix(bc,S(94.,54.,46.),ss(.82,.86,h1(id,24,9)));
     o.c=mix(S(168.,160.,148.)*(.8+.3*n),bc*(.72+.5*n),b)*(.75+.42*big); o.h=b*(.75+.25*t)+.3*n; o.r=mix(.96,.8+.15*n,b); o.ao=.55+.45*b;` },
-  plaster: { tile: 4, bump: 1.0, g: `
-    float a=fb(uv,5,6,1), b=fb(uv,40,3,2); float chip=ss(.735,.755,fb(uv,4,5,23)); float ck=cracks(uv,4,31,.018)*ss(.5,.62,fb(uv,2,3,66)); float gr=ss(.4,.9,fb(uv,3,4,44));
+  plaster: { tile: 6, bump: 1.0, g: `
+    float a=fb(uv,5,6,1), b=fb(uv,40,3,2); float chip=ss(.75,.765,fb(uv,9,5,23)*.75+fb(uv,2,3,5)*.3); float ck=cracks(uv,4,31,.018)*ss(.5,.62,fb(uv,2,3,66)); float gr=ss(.4,.9,fb(uv,3,4,44));
     o.h=.35*a+.2*b-.9*chip-.7*ck; o.c=mix(mix(S(214.,208.,196.),S(236.,231.,220.),a),S(150.,136.,120.)*(.7+.5*b),chip)*(1.-.45*ck)*(1.-.16*gr);
     o.r=.86+.1*b; o.ao=1.-.4*chip-.3*ck;` },
   drywall: { tile: 3, bump: .35, g: `
