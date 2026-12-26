@@ -12,7 +12,7 @@ import { PEOPLE } from '../models/human.js';
 import { GUNS } from '../models/guns.js';
 import { clamp, lerp, damp, breathe, rand } from '../util.js';
 const _v = new THREE.Vector3(), _f = new THREE.Vector3();
-export const DIFF = { recruit: { dmgIn: .45, aiErr: 1.5, aiGap: 1.35, regen: 1 }, regular: { dmgIn: .68, aiErr: 1.1, aiGap: 1.05, regen: 1 }, veteran: { dmgIn: 1.0, aiErr: .85, aiGap: .9, regen: 1 } };
+export const DIFF = { recruit: { dmgIn: .32, aiErr: 1.6, aiGap: 1.5, aiSlots: 1 }, regular: { dmgIn: .42, aiErr: 1.25, aiGap: 1.2, aiSlots: 2 }, veteran: { dmgIn: .8, aiErr: .9, aiGap: .95, aiSlots: 4 } };
 export class Game {
   constructor(app) { this.app = app; this.pipe = app.pipe; this.input = app.input; this.sfx = app.sfx; this.music = app.music; this.ui = app.ui; this.set = app.set; this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, .06, 1400); this.actors = []; this.time = 0; this.frame = 0; this.drops = []; this.uses = []; this.torch = false; this.freeze = false; this.over = false; this.paused = false; this.supp = 0; this.probeT = 0; this.pr = { sky: 1, r: 0, g: 0, b: 0 }; this.sunV = 1; this.sunT = 0; this.markers = []; }
   async load(id, o = {}, progress = () => {}) {

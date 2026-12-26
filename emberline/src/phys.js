@@ -305,13 +305,14 @@ export class Nav {
   }
 
   random(r = Math.random) { return this.mainNodes[Math.floor(r() * this.mainNodes.length)]; }
-  randomNear(x, y, z, rMin, rMax, tries = 24) {
+  randomNear(x, y, z, rMin, rMax, tries = 24) { // always on the same connected ground as the origin
+    const o = this.nearest(x, y, z, 14), home = o < 0 ? this.main : this.comp[o];
     for (let t = 0; t < tries; t++) {
       const a = Math.random() * 6.283, d = lerp(rMin, rMax, Math.random());
       const k = this.nearest(x + Math.cos(a) * d, y, z + Math.sin(a) * d, 2);
-      if (k >= 0 && Math.abs(this.y[k] - y) < 5) return k;
+      if (k >= 0 && this.comp[k] === home && Math.abs(this.y[k] - y) < 5) return k;
     }
-    return this.nearest(x, y, z, 14);
+    return o;
   }
   pos(n) { return { x: this.px(n), y: this.y[n], z: this.pz(n) }; }
 
