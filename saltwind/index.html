@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Saltwind</title>
+<meta name="claude:search" content="Saltwind is an open-world 3D driving game set on a fictional volcanic island with a car festival, day and night, and changing weather. Drive five original cars, enter races and rallies, chain drift and near-miss skills, rewind mistakes, fast travel on a map, buy and paint cars in the garage, and take pictures in photo mode. Racing game, driving simulator, sandbox, realistic graphics.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:ital,wght@0,500;0,600;0,700;1,800;1,900&display=swap">
+<link rel="stylesheet" href="game.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="view" aria-label="Game view"></canvas>
+<div id="fade"></div>
+
+<div id="hud" hidden>
+  <div id="skill"><b id="skpts"></b><span id="skname"></span><i id="skmul"></i></div>
+  <div id="race"><div><b id="rpos"></b><small id="rof"></small></div><div><b id="rtime"></b><small id="rprog"></small></div></div>
+  <canvas id="mini" width="440" height="440"></canvas>
+  <div id="place"></div>
+  <canvas id="dial" width="560" height="440"></canvas>
+  <div id="count"></div>
+  <div id="prompt"></div>
+  <div id="toast" role="status"></div>
+  <div id="wallet"></div>
+  <div id="rew">Rewinding</div>
+</div>
+<div id="touch" hidden><button data-k="left" aria-label="Steer left">◀</button><button data-k="right" aria-label="Steer right">▶</button><button data-k="brk">Brake</button><button data-k="thr">Gas</button><button data-k="hb">Drift</button><button data-k="menu">Menu</button></div>
+
+<section id="load" class="screen">
+  <h1>Saltwind</h1><p id="ltext">Raising the island</p><div class="bar"><i id="lbar"></i></div>
+</section>
+
+<section id="title" class="screen" hidden>
+  <h1>Saltwind</h1>
+  <p>One island, thirty-nine kilometres of road, and a festival at the middle of it.</p>
+  <nav><button id="bdrive" class="go">Drive</button><button data-open="garage">Garage</button><button data-open="settings">Settings</button><button data-open="help">Controls</button></nav>
+</section>
+
+<section id="pause" class="panel" hidden>
+  <h2>Paused</h2>
+  <nav><button id="bresume" class="go">Resume</button><button data-open="map">Map</button><button data-open="garage">Garage</button><button id="bphoto">Photo mode</button><button data-open="settings">Settings</button><button data-open="help">Controls</button><button id="bquit" hidden>Leave event</button></nav>
+  <div id="stats"></div>
+</section>
+
+<section id="map" class="panel wide" hidden>
+  <header><h2>Island map</h2><p id="mapinfo">Select a marker for details, or anywhere on a road to set a route.</p><button class="x" data-back>Close</button></header>
+  <div id="mapbox"><canvas id="mapc" width="1024" height="1024"></canvas><div id="pins"></div></div>
+  <footer id="mapact"></footer>
+</section>
+
+<section id="garage" class="panel side" hidden>
+  <header><h2>Garage</h2><button class="x" data-back>Done</button></header>
+  <div id="cars"></div><h3 id="gname"></h3><div id="gspec"></div><div id="paints"></div><div id="gbuy"></div>
+</section>
+
+<section id="settings" class="panel" hidden>
+  <header><h2>Settings</h2><button class="x" data-back>Done</button></header>
+  <label>Graphics<select id="sq"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select></label>
+  <label>Adapt resolution to keep it smooth<input type="checkbox" id="sdyn"></label>
+  <label>Time of day<input type="range" id="stime" min="0" max="24" step="0.1"></label>
+  <label>Time moves<input type="checkbox" id="sflow"></label>
+  <label>Weather<select id="sweather"><option value="auto">Changing</option><option value="clear">Clear</option><option value="cloud">Cloudy</option><option value="rain">Rain</option></select></label>
+  <label>Driving aids<select id="said"><option value="full">Full</option><option value="sport">Sport</option><option value="off">Off</option></select></label>
+  <label>Driving line<select id="sline"><option value="on">On routes</option><option value="off">Off</option></select></label>
+  <label>Units<select id="sunit"><option value="kmh">km/h</option><option value="mph">mph</option></select></label>
+  <label>Motion blur<input type="range" id="sblur" min="0" max="1" step="0.1"></label>
+  <label>Effects volume<input type="range" id="svol" min="0" max="1" step="0.05"></label>
+  <label>Radio volume<input type="range" id="smus" min="0" max="1" step="0.05"></label>
+</section>
+
+<section id="help" class="panel" hidden>
+  <header><h2>Controls</h2><button class="x" data-back>Done</button></header>
+  <table><thead><tr><th>Action</th><th>Keyboard</th><th>Gamepad</th></tr></thead><tbody id="keys"></tbody></table>
+</section>
+
+<section id="result" class="panel" hidden><h2 id="rtitle"></h2><ol id="rlist"></ol><p id="rwin"></p><nav><button id="bagain">Run it again</button><button id="bdone" class="go">Continue</button></nav></section>
+
+<section id="photo" hidden><div id="pbar">
+  <label>Zoom<input type="range" id="pfov" min="8" max="90" value="38"></label><label>Exposure<input type="range" id="pex" min="-2" max="2" step="0.1" value="0"></label><label>Colour<input type="range" id="psat" min="0" max="2" step="0.05" value="1"></label><label>Tilt<input type="range" id="proll" min="-30" max="30" value="0"></label>
+  <button id="phide">Hide controls</button><button id="pexit" class="go">Exit</button></div></section>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
