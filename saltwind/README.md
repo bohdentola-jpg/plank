@@ -16,7 +16,7 @@ then open `/saltwind/` on the address it prints. It needs WebGL 2 and is meant f
 | Steer | A, D or arrows | Left stick |
 | Handbrake | Space | A |
 | Rewind | Hold R | Hold Y |
-| Camera / look back | C / Q | RB / right stick click |
+| Camera (five views, including the driver's seat) / look back | C / Q | RB / right stick click |
 | Enter event | Enter | X |
 | Map, back to road | M, T | View, D-pad down |
 | Lights, radio, photo mode | L, N, P | –, D-pad right, D-pad up |
@@ -25,12 +25,16 @@ Events: ten races (road, rally, drag and a full-lap Grand Prix), six speed traps
 
 ## Layout
 
-- `js/main.js` game loop, events, scoring, cameras, menus
+- `js/main.js` game loop, events, scoring, cameras
+- `js/ui.js`, `game.css` HUD, menus, map, garage, results
 - `js/gfx.js`, `js/post.js` sky, clouds, light, shadows, image processing
 - `js/world.js`, `js/veg.js`, `js/props.js` terrain, roads, plants, town, festival
-- `js/car.js`, `js/physics.js`, `js/nav.js` car model, 240 Hz handling, rivals and traffic
+- `js/car.js`, `js/wheels.js`, `js/cabin.js`, `js/mats.js`, `js/hard.js` car assembly and detail levels, wheels, interiors, materials, shared dimensions
+- `js/physics.js`, `js/nav.js` 240 Hz handling, rivals and traffic
 - `js/audio.js`, `js/fx.js` sound, radio, smoke, tyre marks, fireworks
-- `bake/` Python scripts that produce `assets/` (needs numpy, numba, scipy, pillow, scikit-image, fast-simplification)
+- `bake/` Python scripts that produce `assets/` (needs numpy, numba, scipy, pillow, scikit-image, fast-simplification, embreex, mapbox_earcut, matplotlib)
+- `bake/carkit.py`, `bake/cars/*.py` car body kit and one script per car: `python3 bake/cars/kite.py`
+- `tools/studio.html` turntable for looking at cars, wheels and cabins
 - `tools/drive.mjs` handling check: `node --import ./tools/three-hook.mjs tools/drive.mjs`
 - `tools/shot.cjs` drives the game in headless Chromium and saves frames
 - `vendor/` three.js r172 (MIT)

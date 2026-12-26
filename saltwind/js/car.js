@@ -35,5 +35,7 @@ export class CarView {
     const sw = q.cab.userData.wheel; if (sw) sw.rotation.z = (sw.userData.z0 ??= sw.rotation.z) - st.steer * 3.2;
     this.lamp.set(st.head * 5 + .3, st.head * .7, st.brake * 6, 0); const fx = new V3(1, 0, 0).applyQuaternion(this.root.quaternion), to = camPos ? camPos.clone().sub(this.root.position).normalize().dot(fx) : 0; for (const g of this.glow) { const k = g.userData.f ? Math.max(0, to) ** 2 * st.head * .9 : Math.max(0, -to) * (st.brake * .45 + st.head * .10); g.material.opacity = k * (.3 + .7 * U.uNight.value); g.scale.setScalar(g.userData.f ? 1.7 : .95); g.visible = k > .01; }
   }
+  /** hides the driver when the camera sits in their seat */
+  cockpit(on) { const d = this.lods[this.level].cab.userData.driver; if (d) d.visible = !on; }
   dispose() { this.root.removeFromParent(); for (const m of Object.values(this.own)) m.dispose(); for (const g of this.glow) g.material.dispose(); }
 }
