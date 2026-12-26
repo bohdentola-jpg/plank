@@ -1,0 +1,25 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Car studio</title><style>body{margin:0;background:#000}canvas{display:block}</style><script type="importmap">{"imports":{"three":"/vendor/three.module.min.js"}}</script>
+<script type="module">
+// Turntable for looking at car parts:  node tools/shot.cjs tools/studio.html <outdir> '[{"name":"a","eval":"studio({car:\"strale\",yaw:.7,h:1.3,dist:6})"}]' 960 540
+// options: car | wheel (+front) | cabin, lod, paint, yaw (0 = seen from the front, + = towards the car's right side), h camera height, dist, look [x,y,z], fov, env 'studio'|'day'|'sunset'|'night', head, brake, steer, ex exposure
+import * as THREE from 'three';import {U,Atmosphere,patch} from '/js/gfx.js';import {Post} from '/js/post.js';import {QUALITY} from '/js/config.js';
+const q={...QUALITY.high,clouds:[1024,256],msaa:4},r=new THREE.WebGLRenderer({});r.setSize(innerWidth,innerHeight);document.body.append(r.domElement);r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFShadowMap;
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(28,innerWidth/innerHeight,.02,2000);cam.layers.enable(1);const one=(d,f,t)=>{const x=new THREE.DataTexture(d,1,1,f,t);x.needsUpdate=true;return x};U.uH.value=one(new Float32Array([0]),THREE.RedFormat,THREE.FloatType);
+const at=new Atmosphere(r,q);at.scene=scene;scene.add(at.dome);at.dome.layers.enable(1);const fl=new THREE.Mesh(new THREE.PlaneGeometry(400,400).rotateX(-Math.PI/2),patch(new THREE.MeshStandardMaterial({color:0x2c2c2e,roughness:.8}),{}));fl.receiveShadow=true;fl.layers.enable(1);scene.add(fl);
+const suns=[8,60].map((s,i)=>{const l=new THREE.DirectionalLight(0xffffff,1);l.castShadow=true;l.shadow.mapSize.set(2048,2048);const c=l.shadow.camera;c.left=c.bottom=-s/2;c.right=c.top=s/2;c.near=1;c.far=200;l.shadow.bias=-.0002;l.shadow.normalBias=.008;l.shadow.radius=2;scene.add(l,l.target);return l});suns[1].color.set(0);
+const post=new Post(r,q);post.size(innerWidth,innerHeight);post.mblur=0;const cubeT=new THREE.WebGLCubeRenderTarget(256,{type:THREE.HalfFloatType,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter}),cc=new THREE.CubeCamera(.1,1000,cubeT);
+// soft-box room: long overhead light, side strips, pale floor; shows surface flow
+const box=new THREE.Scene();{const m=(c,k=1)=>new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(k),side:THREE.DoubleSide}),add=(w,h,x,y,z,rx,ry,mt)=>{const o=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mt);o.position.set(x,y,z);o.rotation.set(rx,ry,0);box.add(o)};box.add(new THREE.Mesh(new THREE.SphereGeometry(40,24,16),m(0x14161a,.6)));add(60,60,0,-.8,0,-Math.PI/2,0,m(0x3a3a3c,.9));add(9,2.2,0,5,0,Math.PI/2,0,m(0xffffff,9));add(9,.8,0,3.2,6,0,0,m(0xffffff,6));add(9,.8,0,3.2,-6,0,0,m(0xffffff,6));add(5,2.4,9,2.4,0,0,Math.PI/2,m(0xffffff,3));add(5,2.4,-9,2.4,0,0,Math.PI/2,m(0xffffff,3));}
+const pm=new THREE.PMREMGenerator(r);let boxEnv,last='',obj,mods={};
+window.studio=async(o={})=>{const env=o.env||'day';let g;
+  if(o.car){const M=mods.car||=await import('/js/car.js');await M.loadCar(o.car,'/assets/');const v=new M.CarView(o.car,o.paint||null,(o.lod||0)===0,o.lod);g=v.root;v.pose({steer:o.steer??0,spin:[0,0,0,0],head:o.head||0,brake:o.brake||0},cam.position);g.userData.v=v;}
+  else if(o.wheel){const M=mods.wheel||=await import('/js/wheels.js');g=M.makeWheel(o.wheel,o.front??true,o.lod||0);const p=new THREE.Group();p.add(g);g.position.y=.5;g=p;}
+  else if(o.cabin){const M=mods.cabin||=await import('/js/cabin.js');g=M.makeCabin(o.cabin,o.lod||0);}
+  if(g){obj?.userData.v?.dispose();obj?.removeFromParent();obj=g;scene.add(g);}
+  const yaw=o.yaw??.7,look=o.look||[0,.55,0],d=o.dist||6;cam.fov=o.fov||28;cam.position.set(look[0]+Math.cos(yaw)*d,o.h??1.3,look[2]+Math.sin(yaw)*d);cam.lookAt(...look);cam.updateProjectionMatrix();cam.updateMatrixWorld();obj?.userData.v?.pose({steer:o.steer??0,spin:[0,0,0,0],head:o.head||0,brake:o.brake||0},cam.position);
+  if(env!==last){last=env;U.uCover.value=.42;const S={day:[.5,.62,.65],studio:[.4,.8,.3],sunset:[.75,.11,.55],night:[.3,-.5,.4]}[env];at.update(new THREE.Vector3(...S).normalize(),cam.position,suns[0].color,true);suns.forEach(l=>l.position.copy(U.uKey.value).multiplyScalar(80));cc.position.y=.7;U.uCube.value=null;if(obj)obj.visible=false;
+    if(env==='studio'){boxEnv||=pm.fromScene(box,0).texture;scene.environment=boxEnv;cc.children.forEach(c=>c.layers.set(0));cc.update(r,box);suns[0].color.setRGB(3.2,3.1,3.);at.dome.visible=false;scene.background=new THREE.Color(.10,.11,.12);}else{at.dome.visible=true;scene.background=null;cc.children.forEach(c=>c.layers.set(1));cc.update(r,scene);}
+    if(obj)obj.visible=true;}
+  U.uCube.value=cubeT.texture;post.exposure=o.ex||{day:.42,studio:.42,sunset:.75,night:3.2}[env];post.render(scene,cam);post.render(scene,cam);r.info.autoReset=true;let tri=0;obj?.traverse(m=>{if(m.isMesh&&m.geometry.index)tri+=m.geometry.index.count/3});return{triangles:tri}};
+window.READY=true;
+</script>

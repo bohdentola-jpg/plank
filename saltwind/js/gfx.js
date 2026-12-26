@@ -94,7 +94,7 @@ ${o.cube ? 'uniform samplerCube uCube;' : ''}\n${o.fragPars || ''}`);
         clearcoatRadiance=mix(clearcoatRadiance,textureLod(uCube,rv,material.clearcoatRoughness*5.).rgb,.95);
         #endif
       }`);
-    if (o.ao) F('#include <aomap_fragment>', `{float ao_=${o.ao};reflectedLight.indirectDiffuse*=ao_;reflectedLight.indirectSpecular*=ao_;}`);
+    if (o.ao) F('#include <aomap_fragment>', `{float ao_=${o.ao};reflectedLight.indirectDiffuse*=ao_;reflectedLight.indirectSpecular*=ao_;\n#ifdef USE_CLEARCOAT\nclearcoatSpecularIndirect*=smoothstep(0.,.55,ao_);\n#endif\n}`);
     F('#include <fog_fragment>', `${o.end || ''}\ngl_FragColor.rgb=aerial(gl_FragColor.rgb,vWP);\ngl_FragColor.rgb=min(gl_FragColor.rgb,vec3(400.));${o.still ? 'gl_FragColor.a=TRANSP_?gl_FragColor.a:0.;'.replace('TRANSP_', m.transparent ? 'true' : 'false') : ''}`);
   };
   const key = JSON.stringify([o.vertPars, o.vert, o.nrm, o.fragPars, o.color, o.rough, o.normal, o.emissive, o.end, o.cube, o.still, o.trans, o.ao, o.proj, o.noTerr, o.vlib, m.transparent]);
