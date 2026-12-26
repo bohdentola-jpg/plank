@@ -106,7 +106,7 @@ export class Rig {
   }
 
   // first-person arms: chest pinned under the camera, camera at the origin
-  fp(g, P, q, o) { this.P[0].set(0, -.75, .10); this.Q[0].identity(); this.put('spine', IDQ.clone()); this.put('chest', IDQ.clone()); this.P[2].set(0, -.36 + (o.drop || 0), .10); this.put('neck', IDQ.clone()); this.put('head', IDQ.clone()); this.rel('jaw', 0, 0, 0); this.clav(0, 1); for (const L of ['R', 'L']) { for (const n of ['leg', 'shin', 'foot', 'toe']) this.put(n + L, IDQ.clone()); } this.solve(g, P, q, { ...o, fp: 1 }); this.commit(); }
+  fp(g, P, q, o) { this.P[0].set(0, -.66 + (o.drop || 0), .10); this.Q[0].identity(); this.put('spine', IDQ.clone()); this.put('chest', IDQ.clone()); this.put('neck', IDQ.clone()); this.put('head', IDQ.clone()); this.rel('jaw', 0, 0, 0); this.clav(0, 1); for (const L of ['R', 'L']) { for (const n of ['leg', 'shin', 'foot', 'toe']) this.put(n + L, IDQ.clone()); } this.solve(g, P, q, { ...o, fp: 1 }); this.commit(); }
 
   // ------------------------------------------------------------ seated idle
   sit(dt) {
