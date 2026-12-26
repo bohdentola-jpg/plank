@@ -10,6 +10,8 @@ From the repository root:
 
 then open `/saltwind/` on the address it prints. It needs WebGL 2 and is meant for a computer with a real graphics card. Choose a graphics level in Settings, or add `?q=low`, `medium`, `high` or `ultra` to the address.
 
+Or open `saltwind.html`: the whole game in one file that also works offline. Rebuild it after changes with `python3 tools/single.py` (needs internet once, for the font).
+
 | Action | Keyboard | Gamepad |
 | --- | --- | --- |
 | Accelerate / brake, reverse | W, S or arrows | Triggers |
