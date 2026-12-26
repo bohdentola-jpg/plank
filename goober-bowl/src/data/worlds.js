@@ -1,7 +1,7 @@
 import { W1 } from './worlds1.js';
 import { W2 } from './worlds2.js';
 import { planetPlays } from './plays.js';
-import { SPECIES } from './species.js';
+import { SPECIES, CREW, FREE_AGENTS } from './species.js';
 import { Rng, clamp } from '../core/util.js';
 
 export const WORLDS = [...W1, ...W2];
@@ -17,6 +17,8 @@ WORLDS.forEach((w, i) => {
   const rng = new Rng(w.id), nm = w.team.names.split(','), T = w.team; T.id = w.id; T.world = w;
   T.dna = { ...SPECIES[w.species] };
   T.players = ROLES.map((role, k) => { const s = SHAPE[k], L = w.level, v = j => clamp(Math.round(L + s[j] + rng.range(-4, 4)), 15, 99); return { id: w.id + k, name: nm[k], num: NUMS[k], role, off: k < 5, build: BUILDS[k], perkId: i > 3 && rng.chance(.25 + i * .02) ? PIDS[k] : null, dna: T.dna, st: { spd: v(0), str: v(1), hnd: v(2), arm: v(3), mov: v(4), def: v(5) } }; });
+  // On Maple Street the other team is literally the rest of the friend group.
+  if (w.species === 'human') T.players.forEach((p, k) => { const c = CREW[k]; p.name = c.name; p.dna = c.dna; p.build = c.build ?? p.build; p.num = c.num ?? p.num; });
   T.plays = w.playList;
   const P = (s, k) => { const [name, keeper, ex, line] = s.split('|'); return { kind: k, name, keeper, extras: JSON.parse(ex), line }; };
   w.shopList = ['gear', 'food', 'plays', 'style'].map(k => P(w.shops[k], k));
@@ -38,3 +40,6 @@ export const itemById = id => { const [wid, k] = id.split('.'), w = worldById(wi
 export const POWERS = {
   haste: ['Turbo Boost', 'Your ball carrier (or defense) gets a burst of speed.'], quake: ['Ground Pound', 'Knocks over every opponent near the ball.'], magnet: ['Magnet Hands', 'Passes stick to your receivers. On defense, picks stick to yours.'], freeze: ['Brain Freeze', 'The other team moves in slow motion.'], fog: ['Spore Fog', 'Defenders react late and stumble around.'], warp: ['Warp Step', 'Blink forward. On defense, blink to the ball.'], swarm: ['Swarm', 'Trips the three closest opponents.'], clone: ['Mirage', 'Decoys fool half the defense.'], ghost: ['Ghost Mode', 'Tackles pass right through you.'], giant: ['Growth Spurt', 'Get huge. Good luck tackling that.'], slick: ['Banana Field', 'The field turns to ice for the other team only.'], swap: ['Switcheroo', 'Trade places with your most downfield teammate.'],
 };
+
+// Earth's locals are people, so everyone gets their own face; elsewhere the whole town shares a species.
+export const localDna = (w, i, adult) => w.species === 'human' ? (adult ? FREE_AGENTS[(i * 3 + 1) % 10].dna : (i % 3 ? CREW[(i * 3 + 5) % 10] : FREE_AGENTS[i % 10]).dna) : w.team.dna;

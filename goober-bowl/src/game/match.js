@@ -44,7 +44,7 @@ export class MatchScene {
     this.sync(.016); this.drawBoard();
   }
   ready() { if (this.hooks.start) this.hooks.start(this); else if (this.o.intro !== false) this.intro(); else this.kick(); }
-  exit() { Sound.crowd(0, 1); for (const c of this.V.values()) c.dispose(); App.slow = 1; App.paused = false; clearTimeout(this._bt); }
+  exit() { this.exited = 1; Sound.crowd(0, 1); for (const c of this.V.values()) c.dispose(); App.slow = 1; App.paused = false; clearTimeout(this._bt); }
   kick() { this.mode = 'play'; this.m.start(); }
   // flyover + matchup card
   intro() {
@@ -191,7 +191,7 @@ export class MatchScene {
   audible() { if (this.m.pos !== 0 || this.m.special || this.noAudible) return false; this.pend = {}; this.m.phase = 'call'; this.callPlay(true); return true; }
   callPlay(aud) {
     const m = this.m; if (this.hooks.call?.(this)) return; if (m.pos !== 0) { this.callDef(); return; }
-    const list = (this.hooks.filter ? this.hooks.filter(this.book()) : this.book()).filter(p => !(m.conv && p.kick)); const cats = CATS.filter(c => list.some(p => p.cat === c)); const st = this.pc ??= { cat: 'mid', flip: false }; if (!cats.includes(st.cat)) st.cat = cats[0]; if (m.down === 4 && !m.conv && !aud && list.some(p => p.kick)) st.cat = 'special';
+    const list = (this.hooks.filter ? this.hooks.filter(this.book()) ?? this.book() : this.book()).filter(p => !(m.conv && p.kick)); const cats = CATS.filter(c => list.some(p => p.cat === c)); const st = this.pc ??= { cat: 'mid', flip: false }; if (!cats.includes(st.cat)) st.cat = cats[0]; if (m.down === 4 && !m.conv && !aud && list.some(p => p.kick)) st.cat = 'special';
     const l = UI.layer(`<div><div class="pc"><div class="tabs">${glyph('l1')}${cats.map(c => `<button class="tab" data-f="tab:${c}" style="--tc:${CAT_COL[c]}">${CAT_NAME[c]}</button>`).join('')}${glyph('r1')}<div class="sp"></div><button class="tab" data-f="flip">Flip ${glyph('tri')}</button><button class="tab" data-f="coach">Coach's pick ${glyph('sq')}</button></div><div class="plays"></div><div class="desc"></div></div></div>`, { onPick: k => { if (k.startsWith('tab:')) { st.cat = k.slice(4); fill(); Sound.sfx('ok'); } else if (k === 'flip') flip(); else if (k === 'coach') coach(); else pick(+k.slice(5)); }, onButton: b => { if (b === 'l1' || b === 'r1') { const i = cats.indexOf(st.cat); st.cat = cats[(i + (b === 'r1' ? 1 : cats.length - 1)) % cats.length]; Sound.sfx('hover'); fill(); return true; } if (b === 'tri') { flip(); return true; } if (b === 'sq') { coach(); return true; } if (b === 'opt') { this.pause(); return true; } return b === 'o'; }, onFocus: (k, e) => { if (k.startsWith('play:')) { st.i = +k.slice(5); info(); } } });
     const box = l.el.querySelector('.plays'), desc = l.el.querySelector('.desc'); let cur = []; this.pcl = l;
     const info = () => { const p = cur[st.i]; if (p) { desc.innerHTML = `<b style="font-family:Chango;font-weight:400;color:${CAT_COL[p.cat]}">${p.name}</b><i style="font-style:normal">${p.desc}</i><div class="sp"></div>${p.fx ? `<span style="color:#e08aff">★ Built-in ${POWERS[p.fx]?.[0] ?? 'surprise'}</span>` : ''}<span>${glyph('x')} Run it</span>`; } };

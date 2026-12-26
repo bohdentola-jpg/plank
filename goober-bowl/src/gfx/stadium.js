@@ -1,4 +1,5 @@
 // Builds the football field, stands, crowd, scoreboard, skyline and weather for any world.
+import { localDna } from '../data/worlds.js';
 import * as THREE from 'three';
 import { App } from '../core/app.js';
 import { theme } from './arch.js';
@@ -68,7 +69,7 @@ export function crowdAtlas(w, dna = w.team.dna, cols) {
   const u = w.team.uni, C = cols ?? [[u.jersey, u.pants], [u.trim, u.jersey], [u.jersey, u.accent], [w.pal.accent, w.pal.wall2], [u.jersey, u.trim], [mix(u.jersey, '#ffffff', .4), u.accent], [w.pal.glow, u.jersey], [u.accent, u.jersey]], S = 128, rt = new THREE.WebGLRenderTarget(S * CW, S * 2, { type: THREE.HalfFloatType, samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
   const sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1.05, 1.05, 2.15, .05, .1, 20); cam.position.set(0, 0, 8); sc.add(new THREE.HemisphereLight('#ffffff', '#9a8ab0', 2.3)); const k = new THREE.DirectionalLight('#fff4e0', 2.2); k.position.set(-2, 4, 5); sc.add(k); const R = App.r, old = R.getRenderTarget(), cc = R.getClearColor(new THREE.Color()), ca = R.getClearAlpha(), sm = R.shadowMap.enabled; R.shadowMap.enabled = false; R.setClearColor(0, 0); R.setRenderTarget(rt); R.clear(); const ac = R.autoClear; R.autoClear = false;
   const hats = [[], ['headset'], ['scarf'], [], ['topHat'], ['propCap'], [], ['shades']]; const s = 1.72 / Math.max(1.2, (dna.scale ?? 1) * 1.72);
-  for (let i = 0; i < CW; i++) { const c = new Character(dna, CIV(...C[i], { number: '#fff', trim: u.trim }), { civ: true, crowd: true, extras: hats[i] }); c.root.scale.setScalar(Math.min(1, s) * c.scale); sc.add(c.root); for (let p = 0; p < 2; p++) { if (p) c.anim.play('cheer', { hold: true, fade: .01 }); for (let j = 0; j < 8; j++) c.update(.05, .4 + i * .13); c.root.rotation.y = (i % 3 - 1) * .3; rt.viewport.set(i * S, p * S, S, S); rt.scissor.set(i * S, p * S, S, S); rt.scissorTest = true; R.setRenderTarget(rt); R.render(sc, cam); } sc.remove(c.root); c.dispose(); }
+  for (let i = 0; i < CW; i++) { const c = new Character(dna.id === w.team.dna.id ? localDna(w, i + 1, i % 2) : dna, CIV(...C[i], { number: '#fff', trim: u.trim }), { civ: true, crowd: true, extras: hats[i] }); c.root.scale.setScalar(Math.min(1, s) * c.scale); sc.add(c.root); for (let p = 0; p < 2; p++) { if (p) c.anim.play('cheer', { hold: true, fade: .01 }); for (let j = 0; j < 8; j++) c.update(.05, .4 + i * .13); c.root.rotation.y = (i % 3 - 1) * .3; rt.viewport.set(i * S, p * S, S, S); rt.scissor.set(i * S, p * S, S, S); rt.scissorTest = true; R.setRenderTarget(rt); R.render(sc, cam); } sc.remove(c.root); c.dispose(); }
   rt.scissorTest = false; rt.viewport.set(0, 0, S * CW, S * 2); R.setRenderTarget(old); R.autoClear = ac; R.setClearColor(cc, ca); R.shadowMap.enabled = sm; rt.texture.userData.keep = true; CROWD.set(key, rt); return rt;
 }
 export function crowdMesh(w, spots, dna) { // spots: [x,y,z,scale]
