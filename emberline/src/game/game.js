@@ -32,8 +32,9 @@ export class Game {
   inView(p) { const c = this.cam.position, x = p.x - c.x, y = p.y + 1 - c.y, z = p.z - c.z, d = Math.hypot(x, y, z); if (d < 3) return true; return (x * _f.x + y * _f.y + z * _f.z) / d > this.vcos; }
   drop(pos, id, ammo) { this.drops.push({ pos: new THREE.Vector3(pos.x, pos.y, pos.z), id, ammo, t: this.time }); if (this.drops.length > 24) this.drops.shift(); }
   update(dt, look) { // one simulation step
-    this.time += dt; this.frame++; const I = look, inp = this.input, p = this.player; this.cam.getWorldDirection(_f); this.vcos = Math.cos(this.cam.fov * .01745 * .5 * Math.max(1, this.cam.aspect) + .35);
+    this.time += dt; this.frame++; this.look = look; const I = look, inp = this.input, p = this.player; this.cam.getWorldDirection(_f); this.vcos = Math.cos(this.cam.fov * .01745 * .5 * Math.max(1, this.cam.aspect) + .35);
     this.mode?.pre?.(dt); if (this.cine) { this.cine(dt); } p.update(dt, I, inp); this.wep.update(dt, I, inp); this.interact(dt, inp);
+    let bodies = 0; for (const a of this.actors) if (!a.alive && a.deadT > 3) bodies++; if (bodies > 9) for (const a of this.actors) if (!a.alive && a.deadT > 3 && (!this.inView(a.pos) || bodies > 14)) { this.remove(a); break; }
     for (let i = this.actors.length - 1; i >= 0; i--) { const a = this.actors[i]; if (a === p) continue; if (a.update(dt) === false) { this.actors.splice(i, 1); a.dispose?.(); } } this.combat.update(dt); this.mode?.update?.(dt); this.supp = damp(this.supp, 0, 1.2, dt);
     // camera
     const z = this.vm.gun?.userData.optic.zoom || 1, a = p.ads * p.ads * (3 - 2 * p.ads), base = this.set.fov + (p.tac ? 6 : p.sprinting ? 3.5 : p.sl > 0 ? 5 : 0); this.fovS = damp(this.fovS || base, base, 8, dt); const f = 2 * Math.atan(Math.tan(this.fovS * .00873) / lerp(1, z, a)) * 57.296; if (!this.cineCam) { this.cam.fov = f; p.apply(this.cam); } else this.cineCam(this.cam, dt); this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld();

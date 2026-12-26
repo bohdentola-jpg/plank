@@ -35,7 +35,7 @@ export class Pipeline {
       vec3 S(vec2 u){ vec4 v=texture2D(tV,u); vec3 c=texture2D(tC,u).rgb; if(uAO>0.)c*=mix(1.,texture2D(tA,u).x,uAO); return v.rgb+c*(1.-v.a); }
       vec3 aces(vec3 x){ const mat3 a=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777); const mat3 b=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602); x=a*x; x=(x*(x+.0245786)-.000090537)/(x*(.983729*x+.4329510)+.238081); return clamp(b*x,0.,1.); }
       float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233))+uTime)*43758.5453); }
-      void main(){ vec2 q=vUv-.5; float r2=dot(q,q); vec2 u=vUv; float ca=(uCA+.0012)*r2*4.; vec3 c;
+      void main(){ vec2 q=vUv-.5; float r2=dot(q,q); vec2 u=vUv; float ca=(uCA+.0005)*r2*4.; vec3 c;
         vec3 m=S(u); c=vec3(S(u+q*ca).r,m.g,S(u-q*ca).b);
         vec3 bl=(S(u+vec2(uPx.x,0.))+S(u-vec2(uPx.x,0.))+S(u+vec2(0.,uPx.y))+S(u-vec2(0.,uPx.y)))*.25; c=max(c+clamp((c-bl)*.35,-.25,.25),0.);
         c+=texture2D(tB,u).rgb*uBl+texture2D(tR,u).rgb; c*=uExp; c=aces(c*1.7); c=pow(c,vec3(1./2.2));

@@ -29,7 +29,7 @@ export default {
     // cables and zip lines between roofs
     for (let i = 0; i < 12; i++) { const x = r.pick([-78, 0, 78]), z = r.range(-130, 130); P.wires(w, [x - 11, r.range(9, 12), z], [x + 11, r.range(9, 12), z + r.range(-4, 4)], 1.6); }
     w.anchorA = { x: -120, y: 0, z: 150 }; w.anchorB = { x: 120, y: 0, z: -150 };
-    w.P = { start: { x: -117, y: 0, z: 156 }, bus: { x: -78, y: 0, z: 100 }, mall: { x: -100, y: 0, z: 39 }, plaza: { x: -39, y: .15, z: -14 }, garage: { x: 39, y: .15, z: -80 }, spire: { x: 39, y: .3, z: -10 }, lobby: { x: 39, y: .3, z: -39 }, north: { x: 0, y: 0, z: -146 }, site: { x: 112, y: .15, z: 39 }, east: { x: 150, y: 0, z: 0 }, roof: { x: 39, y: 128.4, z: -26 }, roofC: { x: 39, y: 128.4, z: -39 } };
+    w.P = { start: { x: -117, y: 0, z: 156 }, bus: { x: -78, y: 0, z: 100 }, mall: { x: -100, y: 0, z: 39 }, plaza: { x: -39, y: .15, z: -14 }, garage: { x: 39, y: .15, z: -80 }, spire: { x: 39, y: .3, z: -10 }, lobby: { x: 30, y: .3, z: -31 }, north: { x: 0, y: 0, z: -146 }, site: { x: 112, y: .15, z: 39 }, east: { x: 150, y: 0, z: 0 }, roof: { x: 39, y: 128.4, z: -25 }, roofC: { x: 39, y: 128.4, z: -45 } };
     for (const [x, y, z, k] of [[-117, 30, 39, 1.6], [117, 60, -117, 2], [-39, 44, 117, 1.5], [200, 20, 80, 3], [-220, 10, -120, 3.2]]) ctx.plume(x, y, z, k, .4);
   },
   street(w, ctx, S, r, lit) {

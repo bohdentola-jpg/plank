@@ -21,7 +21,7 @@ export default {
     for (let x = -110; x < 115; x += 26) P.streetlamp(w, x, 54.6, 0, { I: 40, off: !r.chance(lit + .2) }); for (let z = -90; z < 50; z += 28) P.streetlamp(w, 76, z, Math.PI / 2, { I: 40, off: !r.chance(lit + .2) });
     for (const s of [-1, 1]) { w.box('panel', s * 123, 0, 0, 1, 5, 210, { c: 0x9a9890 }); w.box('panel', 0, 0, s * 103, 248, 5, 1, { c: 0x9a9890 }); } P.tower(w, -112, 92, 2.4, 6); P.tower(w, 112, 92, 3.8, 6); skyline(w, r, 200, 24);
     w.anchorA = { x: -108, y: 0, z: 70 }; w.anchorB = { x: 100, y: 0, z: -92 };
-    w.P = { start: { x: -112, y: 0, z: 62 }, yard: { x: -30, y: 0, z: 66 }, gate: { x: 0, y: 0, z: 26 }, hall: { x: 0, y: .1, z: -6 }, turbine: { x: 20, y: .1, z: 4 }, control: { x: -38, y: 7.1, z: -6 }, boiler: { x: 0, y: .1, z: -62 }, top: { x: 22, y: 12.1, z: -62 }, exit: { x: 84, y: 0, z: -84 } };
+    w.P = { start: { x: -112, y: 0, z: 62 }, yard: { x: -30, y: 0, z: 66 }, gate: { x: 0, y: 0, z: 26 }, hall: { x: 0, y: .1, z: -6 }, turbine: { x: 20, y: .1, z: 4 }, control: { x: -38, y: 7.1, z: -6 }, boiler: { x: 0, y: .1, z: -62 }, top: { x: 22, y: 12.1, z: -58 }, exit: { x: 84, y: 0, z: -84 } };
     ctx.steam(108, 2, -60); ctx.steam(20, 8, 32); ctx.sparks(-24, 5, 80); ctx.sparks(12, 9, -60); ctx.plume(-170, 4, 60, 2.4, .5);
   },
   hall(w, ctx, x, z, lit) { const r = w.r; w.at(x, 0, z, 0, () => { const X = 46, Z = 22, H = 18; w.inside = 0;

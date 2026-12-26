@@ -6,7 +6,7 @@ import { clamp, lerp, damp, rand, smooth } from '../util.js';
 const v = (x, y, z) => new THREE.Vector3(x, y, z), UP = v(0, 1, 0), _a = v(), _b = v(), _d = v(), _r = v(), _u = v();
 
 // closest approach of a ray to a capsule; returns ray distance or -1
-function rayCap(o, d, a, b, r, max) { const ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z, wx = o.x - a.x, wy = o.y - a.y, wz = o.z - a.z; const B = d.x * ux + d.y * uy + d.z * uz, C = ux * ux + uy * uy + uz * uz, D = d.x * wx + d.y * wy + d.z * wz, E = ux * wx + uy * wy + uz * wz, den = C - B * B; let t = den > 1e-6 ? (E - B * D) / den : 0; t = clamp(t); let s = B * t - D; if (s < 0) return -1; const x = wx + d.x * s - ux * t, y = wy + d.y * s - uy * t, z = wz + d.z * s - uz * t, q = x * x + y * y + z * z; if (q > r * r) return -1; s -= Math.sqrt(r * r - q); return s >= 0 && s < max ? s : -1; }
+export function rayCap(o, d, a, b, r, max) { const ux = b.x - a.x, uy = b.y - a.y, uz = b.z - a.z, wx = o.x - a.x, wy = o.y - a.y, wz = o.z - a.z; const B = d.x * ux + d.y * uy + d.z * uz, C = ux * ux + uy * uy + uz * uz, D = d.x * wx + d.y * wy + d.z * wz, E = ux * wx + uy * wy + uz * wz, den = C - B * B; let t = den > 1e-6 ? (E - B * D) / den : 0; t = clamp(t); let s = B * t - D; if (s < 0) return -1; const x = wx + d.x * s - ux * t, y = wy + d.y * s - uy * t, z = wz + d.z * s - uz * t, q = x * x + y * y + z * z; if (q > r * r) return -1; s -= Math.sqrt(r * r - q); return s >= 0 && s < max ? s : -1; }
 const PARTS = [['head', .135], ['torso', .205], ['legR', .10], ['legL', .10], ['armR', .075], ['armL', .075]];
 export class Combat {
   constructor(g) { this.g = g; this.nades = []; this.rockets = []; this.smokes = []; this.nMesh = {}; }
