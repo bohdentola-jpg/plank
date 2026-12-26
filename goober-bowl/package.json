@@ -1,0 +1,17 @@
+{
+  "name": "goober-bowl",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "GOOBER BOWL - 5v5 backyard football across the galaxy",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test/sim.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/chango": "^6.0.0",
+    "@fontsource/fredoka": "^6.0.0",
+    "esbuild": "^0.28.2",
+    "three": "^0.188.0"
+  }
+}
