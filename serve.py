@@ -6,6 +6,7 @@
   instead of fighting over it.
 - Opens the game in your browser automatically (pass --no-browser to skip).
 Run: python serve.py   (or: py serve.py on Windows)
+     python serve.py --gravity   opens Gravity League instead
 """
 import http.server
 import socketserver
@@ -15,6 +16,7 @@ import webbrowser
 
 args = [a for a in sys.argv[1:] if a.isdigit()]
 START_PORT = int(args[0]) if args else 8000
+GRAVITY = '--gravity' in sys.argv
 
 
 class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
@@ -42,9 +44,9 @@ def main():
         input('Press Enter to close...')
         return
 
-    url = f'http://localhost:{port}'
+    url = f'http://localhost:{port}' + ('/gravity/' if GRAVITY else '')
     print()
-    print('  VARSITY 27')
+    print('  GRAVITY LEAGUE' if GRAVITY else '  VARSITY 27')
     print(f'  Game is live at  {url}')
     if port != START_PORT:
         print(f'  (port {START_PORT} was busy — an old window may still be running)')

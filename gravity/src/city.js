@@ -171,7 +171,7 @@ export class CityScreen {
 
     // camera
     const o = this.board ? { dist: 7.4 + clamp(a.vel.length() / 40) * 2.5, h: 2.8, turn: 1.9, ahead: 6, fov: a.boosting ? 84 : 68 } : { dist: 6, h: 2.3, turn: 1.2, ahead: 4, fov: 62 };
-    if (this.mode === 'pass') { o.dist = 4.4; o.h = 1.9; o.ahead = 12; o.dir = null; } else o.dir = a.vel.lengthSq() > 12 ? _y.copy(a.vel).normalize() : null; if (a.up.dot(cam.U) < 0.8) o.turn *= 0.6;
+    if (this.mode === 'pass') { o.dist = 4.2; o.h = 2.5; o.lookUp = 3; o.ahead = 12; o.dir = null; } else o.dir = a.vel.lengthSq() > 12 ? _y.copy(a.vel).normalize() : null; if (a.up.dot(cam.U) < 0.8) o.turn *= 0.6;
     cam.follow(a.pos, a.up, o, dt, this.w);
     // draw
     const all = [a, ...this.npc]; this.pup.update(all, dt, this.time, this.w, (q, i) => i === 0 ? { noHelmet: true, casual: true, board: this.board, aim: this.mode === 'pass', carry: false, fx: a.abT > 0 ? { ghost: [0.5, 0.2, 1, 0], titan: [0, 0.1, 0, 1], burner: [0, 0.3, 0, 0.4] }[a.ability] || null : null, cel: -1 } : { noHelmet: true, casual: true, hide: q.pos.distanceToSquared(a.pos) > 8100, cel: -1, wave: this.near?.who === q, look: q.pos.distanceToSquared(a.pos) < 60 ? _z.copy(a.pos).addScaledVector(a.up, 0.6) : null });
@@ -231,7 +231,9 @@ export class CityScreen {
     this.mode = 'pass'; this.board = false; this.ps = { t: 45, score: 0, streak: 0, balls: [], cd: 0 }; this.clearGates(); const p = this.pois.find((q) => q.id === 'pass'); const c = p.pos.clone(); this.me.place(c, p.up, DISTRICTS[1].e); this.cam.cut(c, p.up, DISTRICTS[1].e); this.banner('Arm Bar', 'Hit as many as you can in 45 seconds', 'gold'); for (let i = 0; i < 4; i++) this.addTarget();
   }
   addTarget() {
-    const a = this.me, f = V().copy(DISTRICTS[1].e), s = V().crossVectors(a.up, f), dist = 14 + Math.random() * 30, an = (Math.random() - 0.5) * 1.7, p = a.pos.clone().addScaledVector(f, Math.cos(an) * dist).addScaledVector(s, Math.sin(an) * dist).addScaledVector(a.up, 2 + Math.random() * 12); const d = this.w.sample(p, this.w.tmp); if (d.d < 2.5) p.addScaledVector(d.n, 2.5 - d.d);
+    const a = this.me, f = V().copy(DISTRICTS[1].e), s = V().crossVectors(a.up, f), dist = 14 + Math.random() * 30, p = V(), eye = a.pos.clone().addScaledVector(a.up, 2.5), ray = V(); for (let k = 0; k < 14; k++) { // somewhere you can see from the booth
+      const an = (Math.random() - 0.5) * 1.3, hi = 3 + Math.random() * 10; p.copy(a.pos).addScaledVector(f, Math.cos(an) * dist).addScaledVector(s, Math.sin(an) * dist).addScaledVector(a.up, hi); let ok = true; for (let t = 0.1; t <= 1.05 && ok; t += 0.06) ok = this.w.sample(ray.copy(eye).lerp(p, t), this.w.tmp).d > 1.4; if (ok) break; }
+    const d = this.w.sample(p, this.w.tmp); if (d.d < 2.5) p.addScaledVector(d.n, 2.5 - d.d);
     const m = new T.Mesh(new T.TorusGeometry(1.35, 0.24, 8, 28), new T.MeshBasicMaterial({ color: new T.Color(dist > 32 ? '#ffd84a' : '#28e0ff').multiplyScalar(1.6) })); m.position.copy(p); m.lookAt(a.pos); this.view.scene.add(m); this.targets.push({ pos: p, m, pts: dist > 32 ? 3 : dist > 22 ? 2 : 1, ph: Math.random() * 6, base: p.clone(), s, amp: Math.random() * 4 });
   }
   stepPass(dt, fire) {
@@ -242,7 +244,7 @@ export class CityScreen {
     K.balls = K.balls.filter((b) => b.l > 0); for (const t of this.targets.filter((q) => q.hit)) { this.view.scene.remove(t.m); this.targets.splice(this.targets.indexOf(t), 1); this.addTarget(); }
     if (K.t <= 0) { const best = this.c.pass, pay = K.score * 5; this.c.pass = Math.max(best, K.score); this.c.cash += pay; this.c.fans += K.score * (1 + this.c.league); if (K.score > best && K.score >= 20 && this.c.hero) { const h = this.c.roster.find((q) => q.id === 'hero'); h.arm = Math.min(99, h.arm + 2); } saveCareer(this.c); audio.play('first'); this.banner(`${K.score} points`, K.score > best ? `New best, and $${pay}` : `$${pay}. Best is ${best}`, 'gold huge', 3); this.stopActivity(); }
   }
-  gateAnim(dt) { this.gates.forEach((g, i) => { const on = i === this.gi; g.m.material.color.set(on ? '#c8ff3f' : '#5a7a4a').multiplyScalar(on ? 2.2 : 0.8); g.m.scale.setScalar(on ? 1.05 + Math.sin(this.time * 6) * 0.05 : 0.9); }); }
+  gateAnim(dt) { for (const g of this.mk) if (g) g.visible = this.mode === 'roam'; this.gates.forEach((g, i) => { const on = i === this.gi; g.m.material.color.set(on ? '#c8ff3f' : '#fff3df').multiplyScalar(on ? 2.2 : 0.75); g.m.material.opacity = on ? 1 : 0.55; g.m.visible = i >= this.gi && i < this.gi + 4; g.m.scale.setScalar(on ? 1.05 + Math.sin(this.time * 6) * 0.05 : 0.9); }); }
   clearGates() { for (const g of this.gates) this.view.scene.remove(g.m); this.gates = []; for (const t of this.targets) this.view.scene.remove(t.m); this.targets = []; }
   stopActivity() { this.ps?.balls.forEach((b) => this.view.scene.remove(b.m)); this.mode = 'roam'; this.clearGates(); this.h.timer.className = 'ctimer'; this.refresh(); this.near = null; }
   destroy() { clearTimeout(this.bt); this.app.hud.innerHTML = ''; this.view.dispose(); this.gfx.fx.speed = 0; }

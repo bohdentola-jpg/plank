@@ -6,7 +6,9 @@
   "scripts": {
     "start": "python3 serve.py",
     "shot": "node tools/shot.mjs",
-    "smoke": "node tools/smoke.mjs"
+    "smoke": "node tools/smoke.mjs",
+    "gravity": "python3 serve.py --gravity",
+    "gravity-sim": "node tools/gravity-sim.mjs"
   },
   "dependencies": {
     "three": "^0.160.0"

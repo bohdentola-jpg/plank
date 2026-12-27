@@ -37,14 +37,14 @@ export const recruitAthlete = (r) => makeAthlete(rng(r.id.length * 991 + r.num *
 
 export const LEAGUE = [
   { team: 'halogen', stadium: 'neon', fans: 0, diff: 0.30, pay: 250, up: 380, pre: 'First league game. Halogen play on rooftops and they like it when you hesitate.' },
-  { team: 'dust', stadium: 'overdrive', fans: 200, diff: 0.38, pay: 350, up: 900, pre: 'Overdrive runs at three hundred. Stay low when the gantries come through.' },
-  { team: 'vostok', stadium: 'frost', fans: 900, diff: 0.46, pay: 500, up: 1900, pre: 'The Icebreakers earned that name on opponents, not ice.' },
-  { team: 'pell', stadium: 'marble', fans: 2200, diff: 0.55, pay: 700, up: 3400, pre: 'Off-world at last. On the Marble, a deep ball comes back around if nobody catches it.' },
-  { team: 'lagrange', stadium: 'zero', fans: 5000, diff: 0.63, pay: 950, up: 6500, pre: 'Low gravity. Everyone looks slow until they do not come down.' },
-  { team: 'umbra', stadium: 'blackout', fans: 11000, diff: 0.71, pay: 1300, up: 12000, pre: 'Umbra asked for the lights off. The league said yes. Watch the ball.' },
-  { team: 'horizon', stadium: 'collapse', fans: 20000, diff: 0.79, pay: 1700, up: 22000, pre: 'The field is disappearing. Score early.' },
-  { team: 'mantle', stadium: 'core', fans: 38000, diff: 0.87, pay: 2300, up: 40000, pre: 'The semi-final is inside a planet. Look up now and then.' },
-  { team: 'kings', stadium: 'zenith', fans: 70000, diff: 0.97, pay: 10000, up: 100000, pre: 'The final. A hundred thousand people, and Vex Marlow, who has never lost here.' },
+  { team: 'dust', stadium: 'overdrive', fans: 600, diff: 0.38, pay: 350, up: 900, pre: 'Overdrive runs at three hundred. Stay low when the gantries come through.' },
+  { team: 'vostok', stadium: 'frost', fans: 1900, diff: 0.46, pay: 500, up: 1900, pre: 'The Icebreakers earned that name on opponents, not ice.' },
+  { team: 'pell', stadium: 'marble', fans: 4500, diff: 0.55, pay: 700, up: 3400, pre: 'Off-world at last. On the Marble, a deep ball comes back around if nobody catches it.' },
+  { team: 'lagrange', stadium: 'zero', fans: 9500, diff: 0.63, pay: 950, up: 6500, pre: 'Low gravity. Everyone looks slow until they do not come down.' },
+  { team: 'umbra', stadium: 'blackout', fans: 18000, diff: 0.71, pay: 1300, up: 12000, pre: 'Umbra asked for the lights off. The league said yes. Watch the ball.' },
+  { team: 'horizon', stadium: 'collapse', fans: 33000, diff: 0.79, pay: 1700, up: 22000, pre: 'The field is disappearing. Score early.' },
+  { team: 'mantle', stadium: 'core', fans: 60000, diff: 0.87, pay: 2300, up: 40000, pre: 'The semi-final is inside a planet. Look up now and then.' },
+  { team: 'kings', stadium: 'zenith', fans: 100000, diff: 0.97, pay: 10000, up: 100000, pre: 'The final. A hundred thousand people, and Vex Marlow, who has never lost here.' },
 ];
 
 export function careerTeam(c, size = 5) {

@@ -113,3 +113,37 @@ node tools/shot.mjs "?gallery" g.png --wait 2500    # screenshot the anim galler
 
 QA URL modes: `?quick` jumps straight into a game, `?gallery` shows every animation
 clip on a grid of rigs (`&clips=run,sprint&camr=8&camy=2&ang=0.6` to frame shots).
+
+---
+
+# GRAVITY LEAGUE
+
+Football, but the stadium is trying to kill you. A second, separate game that lives in [`gravity/`](gravity/) and shares only the vendored Three.js and the dev server.
+
+![Neon Heights](gravity/thumbs/neon.jpg) ![The Marble](gravity/thumbs/marble.jpg) ![Zero Point](gravity/thumbs/zero.jpg)
+
+```bash
+python3 serve.py --gravity
+# or double-click play-gravity.bat on Windows
+```
+
+| | Keyboard | Controller | Touch |
+| --- | --- | --- | --- |
+| Run | WASD | Left stick | Left thumb |
+| Boost | Shift | RT | Push the stick all the way |
+| Jump, hold to float | Space | A | Jump |
+| Dive or tackle | C or click | X | Dive |
+| Ability | F | Y | Ability |
+| Throw | 1 to 4 | Hold LT, then X Y B A | Tap their tag |
+| Lateral or switch player | Q | B | Switch |
+
+**Modes.** Road to Glory (open city, recruits, clubhouse, nine league games), The last three seconds, Quick play (one player or split screen), Streetball, Last Team Standing, The Gauntlet, Online League.
+
+**Online.** Where the page has a shared room (a published claude.ai artifact) friends join with a four-letter code. Anywhere else the browsers connect directly: the host sends an invite, the friend sends a reply back. The direct route uses a public STUN server, and some strict networks will block it.
+
+**How it is built.** No assets and no build step. Every surface is a signed distance field, so "down" is whatever you are standing on: `world.js` has the gravity and the bending pass paths, `stadiums.js` the fourteen fields, `match.js` the rules, `ai.js` the players. None of those touch the browser, so whole matches run in Node:
+
+```bash
+npm run gravity-sim                  # every stadium
+npm run gravity-sim -- marble 5      # five games on The Marble
+```
