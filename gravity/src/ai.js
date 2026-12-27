@@ -292,7 +292,8 @@ function defend(m, a, c, D, dt) {
       go(m, a, p, a.pos.distanceTo(p) > 1.6); return;
     }
     // rush with a beat of hesitation
-    if (m.playT < 0.55 - D * 0.35) { I.wish.set(0, 0, 0); return; }
+    if (m.playT < (m.humans.some((h) => h.team === m.off) ? 2.6 - D * 1.2 : 0.55 - D * 0.35)) // people need a moment to read the field
+      { I.wish.set(0, 0, 0); return; }
   }
   // pursuit: aim where the runner will be
   const d = a.pos.distanceTo(c.pos), lead = clamp(d / 18, 0, 1.25) * (0.35 + D * 0.65);

@@ -62,12 +62,19 @@ export class Match {
     const f = this.field, s = this.sgn(this.off), y = 1 / f.yd;
     if (f.kind === 0) this.lat = clamp(this.lat, -f.width * 0.35, f.width * 0.35);
     const O = [[-6, 0], [-1.6, 0], [-1.6, -10], [-1.6, 10], [-2.6, 5]], D = [[2.4, -1.2], [3.4, 3], [6, -10], [6, 10], [15, 0]];
+    const A0 = this.athletes; for (const o of A0) o.ready0 = false;
     const put = (a, dp, off) => {
-      const p = f.at(clamp(this.spot + s * dp * y, -11, 111), this.lat, off, V());
+      const p = V(); let bu = -2, bk = 0, bj = 0; // stand on top of things, never on the lip or side of a rooftop
+      if (f.kind === 0) search: for (const j of [0, 2, -2, 4, -4, 7, 10]) for (const k of [1, 0.8, 0.6, 1.25, 0.35, 0, -0.5]) {
+        if (j < 0 && Math.sign(dp) * (dp + j) < 1.2) continue;
+        f.at(clamp(this.spot + s * (dp + Math.sign(dp) * j) * y, -11, 111), this.lat, off * k, p); const q = this.world.sample(p, this._s), u = q.up.y - (q.prim?.move ? 1 : 0) - (q.d < 0.75 ? 1 : 0) - (A0.some((o) => o !== a && o.ready0 && o.pos.distanceTo(p) < 1.5) ? 0.5 : 0);
+        if (u > bu + 0.02) { bu = u; bk = k; bj = Math.sign(dp) * j; } if (u > 0.97) break search;
+      }
+      f.at(clamp(this.spot + s * (dp + bj) * y, -11, 111), this.lat, off * (f.kind === 0 ? bk : 1), p);
       this.world.sample(p, this._s);
       const dir = f.dir(p, a.team, V());
       a.place(p, this._s.up, dir);
-      a.home = p.clone();
+      a.home = p.clone(); a.ready0 = true;
     };
     for (const a of this.athletes) {
       a.halo = false;
