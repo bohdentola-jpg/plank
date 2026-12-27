@@ -16,7 +16,7 @@ export class Athlete {
     this.contact = 0; this.stunned = 0; this.slow = 1; this.throwT = 9; this.catchT = 9; this.reach = 0;
     this.hist = []; this.histT = 0; this.safe = V(); this.path = null; this.immune = 0;
     this.inp = newInput(); this.ai = {}; this.out = false; this.celebrate = 0; this.pose = 0;
-    this.topSpeed = 10.6 + data.spd * 0.036 + (data.spdBonus || 0) * 0.06;
+    this.topSpeed = 10.2 + data.spd * 0.043 + (data.spdBonus || 0) * 0.06;
   }
   get ability() { return this.data.ability; }
   get free() { return this.state === 'run' || this.state === 'fly'; }

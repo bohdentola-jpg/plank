@@ -47,7 +47,7 @@ export class Hud {
       const dd = m.mode === 'downs' && !m.turned && !m.crossed && ['presnap', 'live', 'dead'].includes(m.phase) ? `${['1st', '2nd', '3rd', '4th'][m.down - 1] || '1st'} & ${m.first <= 0 || m.first >= 100 ? 'goal' : m.toGo()}` : '';
       this.set(s, 'dd', dd, (v) => { this.b.dd.textContent = v; this.b.dd.classList.toggle('on', !!v); }); const p = m.holder ? m.holder.team : m.mode === 'downs' ? m.off : -1; this.set(s, 'p', p, (v) => { this.b.t0.classList.toggle('has', v === 0); this.b.t1.classList.toggle('has', v === 1); });
     } else if ((this.ltT = (this.ltT || 0) - dt) <= 0) {
-      this.ltT = 0.2; const hs = m.humans.map((h) => h.team), ord = m.teams.map((t, i) => i).sort((a, b) => (m.alive[b] - m.alive[a]) || m.score[b] - m.score[a]);
+      this.ltT = 0.2; const hs = this.panes.map((o) => o.h.team), ord = m.teams.map((t, i) => i).sort((a, b) => (m.alive[b] - m.alive[a]) || m.score[b] - m.score[a]);
       this.lt.innerHTML = `<div class="cut">Next cut <b>${Math.ceil(m.elimT)}</b></div>` + ord.map((i) => `<div class="${m.alive[i] ? '' : 'out'} ${hs.includes(i) ? 'you' : ''} ${m.holder?.team === i ? 'has' : ''}" style="--c:${m.teams[i].uni.a}"><b>${esc(m.teams[i].name)}</b><i>${Math.floor(m.score[i])}</i></div>`).join('');
     }
     const n = this.panes.length;
@@ -61,7 +61,7 @@ export class Hud {
       mates.forEach((b, k) => {
         const t = o.tags[k]; if (!t) return; if (!show || b.out) { if (o.last['v' + k] !== 0) { t.style.display = 'none'; o.last['v' + k] = 0; } return; }
         _v.copy(b.pos).addScaledVector(b.up, 1.9).project(cam); const vis = _v.z < 1; let x = (_v.x * 0.5 + 0.5) * w, y = (-_v.y * 0.5 + 0.5) * H; const mx = 34, off = !vis || x < mx || x > w - mx || y < 70 || y > H - 60;
-        if (!vis) { x = w - x; y = H - 80; } x = clamp(x, mx, w - mx); y = clamp(y, 84, H - 120);
+        if (!vis) { x = w - x; y = H - 80; } x = clamp(x, mx, w - mx); y = clamp(y, 108, H - 120);
         if (o.last['v' + k] !== 1) { t.style.display = ''; o.last['v' + k] = 1; }
         t.style.transform = `translate(${x0 + x - 17}px,${y - 17}px)`; const near = m.foes(b).reduce((q, f) => Math.min(q, f.state === 'down' ? 99 : f.pos.distanceTo(b.pos)), 99), ok = can === 'any' || m.isBackward(a, b);
         const cls = 'tag ' + (!ok ? 'no' : near > 5 ? 'open' : near > 2.6 ? 'mid' : 'shut') + (off ? ' off' : ''); this.set(o, 'c' + k, cls, (v) => { t.className = v; }); this.set(o, 'g' + k, lastDevice.kind, (v) => { t.textContent = GL[k][v === 'pad' ? 1 : 0]; });

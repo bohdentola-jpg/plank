@@ -1,3 +1,29 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Gravity League</title><link rel="stylesheet" href="styles.css"></head>
-<body><div id="stage"></div><div id="hud"></div><script type="module" src="src/debug.js"></script></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gravity League</title>
+<meta name="claude:search" content="A playable 3D futuristic football game that runs in the browser. Teams of five carry a glowing ball across stadiums where every wall, ceiling and tiny planet has its own gravity, with an open-world career, streetball, a last-team-standing mode, a ten-team gauntlet, split screen and online play. Stylised chunky athletes under sunset skies and giant planets. Similar in spirit to arcade football and Rocket League.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Saira+Semi+Condensed:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="stage"></div>
+<div id="touch" aria-hidden="true">
+  <div class="stick"><i></i></div>
+  <div class="tb">
+    <button type="button" data-b="use" class="cty">Use</button><button type="button" data-b="board" class="cty">Board</button>
+    <button type="button" data-b="switch" class="mch">Switch</button><button type="button" data-b="ability">Ability</button>
+    <button type="button" data-b="dive" class="mch">Dive</button><button type="button" data-b="jump" class="big">Jump</button><button type="button" data-b="boost">Boost</button>
+  </div>
+</div>
+<div id="hud"></div>
+<button type="button" id="pausebtn" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M7 4h4v16H7zM13 4h4v16h-4z" fill="currentColor"/></svg></button>
+<div id="ui"></div>
+<div id="splash"><h1>Gravity League</h1><p>Building the stadium</p></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

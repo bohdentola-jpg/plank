@@ -19,8 +19,8 @@ export class MatchScreen {
   constructor(app, cfg) {
     this.app = app; this.cfg = cfg; this.gfx = app.gfx; this.done = false; this.time = 0; this.acc = 0; this.ts = 1; this.slow = 0; this.hitstop = 0;
     const st = this.st = buildStadium(cfg.stadium, { level: cfg.level });
-    this.humans = (cfg.humans || []).map((h) => ({ ...h, idx: 0, cmd: null }));
-    this.m = new Match({ ...cfg, stadium: st, humans: this.humans, intro: cfg.attract ? 0.1 : cfg.intro ?? 7.5, tdTime: cfg.attract ? 4 : 8.5, seed: cfg.seed ?? (Math.random() * 1e9) | 0 });
+    this.all = (cfg.humans || []).map((h) => ({ ...h, idx: 0, cmd: null })); this.humans = this.all.filter((h) => !h.remote); // everyone playing, and who is at this screen
+    this.m = new Match({ ...cfg, stadium: st, humans: this.all, intro: cfg.attract ? 0.1 : cfg.intro ?? 7.5, tdTime: cfg.attract ? 4 : 8.5, seed: cfg.seed ?? (Math.random() * 1e9) | 0 });
     if (cfg.clock) this.m.clock = cfg.clock;
     this.view = new WorldView(this.gfx, st, { colors: cfg.mode === 'lts' ? ['#5a6cff', '#ff5a8a'] : [cfg.teams[0].uni.a, cfg.teams[1].uni.a === '#16181f' ? '#46ffd2' : cfg.teams[1].uni.a] });
     this.dark = !!st.look.dark;
@@ -47,8 +47,7 @@ export class MatchScreen {
     // --- commands
     let skip = false;
     if (!this.cfg.attract) for (let i = 0; i < this.humans.length; i++) {
-      const h = this.humans[i]; if (h.remote) continue;
-      const c = readPlayer(h.src || 'all'), cam = this.cams[i]; if (c.pause && !this.cfg.net) { this.app.pause?.(this); return this.render(0); } if (c.pause) this.app.pause?.(this);
+      const h = this.humans[i], c = this.app.busy?.() ? { ...IDLE } : readPlayer(h.src || 'all'), cam = this.cams[i]; if (c.pause && !this.cfg.net) { this.app.pause?.(this); return this.render(0); } if (c.pause) this.app.pause?.(this);
       if ((c.any && (c.snap || c.ok || c.dive))) skip = true;
       cam.look(c.yaw * (this.app.opts.sens || 1), c.pit * (this.app.opts.sens || 1) * (this.app.opts.invert ? -1 : 1));
       const a = m.athletes[h.idx], w = V(), r = _v.crossVectors(cam.H, cam.U); w.copy(cam.H).multiplyScalar(-c.my).addScaledVector(r, c.mx);
@@ -57,6 +56,7 @@ export class MatchScreen {
       h.cmd = { wish: w, boost: c.boost, jumpHeld: c.jumpHeld, lob: c.lob, jump: c.jump || p.jump, dive: c.dive || p.dive, ability: c.ability || p.ability, sw: c.sw || p.sw, snap: c.snap || p.snap, throwTo: c.throwTo >= 0 ? c.throwTo : p.throwTo ?? -1, play: c.play >= 0 ? c.play : p.play ?? -1 };
       if (this.replay && c.any) skip = true;
     }
+    if (this.cfg.net && !this.cfg.net.host) skip = false;
     if (skip && m.phase === 'intro' && m.phaseT > 0.6) { m.phaseT = 99; this.hud?.caption(); }
     if (skip && m.phase === 'td' && m.phaseT > 1.2) { m.phaseT = 99; this.endReplay(); }
     if (skip && m.phase === 'dead' && m.phaseT > 0.5) m.phaseT = 99;
@@ -68,7 +68,7 @@ export class MatchScreen {
     if (this.cfg.net) this.cfg.net.tick(this, dt);
     if (!this.cfg.net || this.cfg.net.host) while (this.acc >= 1 / 60) {
       this.acc -= 1 / 60; m.step(1 / 60);
-      for (const h of this.humans) if (h.cmd) { h.cmd.jump = h.cmd.dive = h.cmd.ability = h.cmd.sw = h.cmd.snap = false; h.cmd.throwTo = -1; h.cmd.play = -1; }
+      for (const h of this.all) if (h.cmd) { h.cmd.jump = h.cmd.dive = h.cmd.ability = h.cmd.sw = h.cmd.snap = false; h.cmd.throwTo = -1; h.cmd.play = -1; }
       this.record();
     }
     const ev = m.drain(); this.cfg.net?.events?.(ev); this.events(ev);
@@ -76,6 +76,7 @@ export class MatchScreen {
     if (m.phase === 'final' && m.phaseT > 2.6 && !this.done) { this.done = true; releasePointer(); this.cfg.onEnd?.(m); }
   }
 
+  note(t) { this.hud?.banner(t, '', '', 2.4); }
   record() {
     const m = this.m; if (m.phase !== 'live') return; this.recT += 1 / 60; if (this.recT < 1 / REC) return; this.recT = 0;
     this.rec.push({ a: m.athletes.map((a) => ({ pos: a.pos.clone(), up: a.up.clone(), fwd: a.fwd.clone(), vel: a.vel.clone(), state: a.state, st: a.st, throwT: a.throwT, grounded: a.grounded, out: a.out, reach: a.reach, abT: a.abT, d: a.s.d, n: a.s.n.clone(), kn: a.knockImp })), b: m.ball.pos.clone(), bu: m.ball.up.clone(), h: m.ball.holder, bs: m.ball.state, bv: m.ball.vel.clone() });
@@ -138,7 +139,8 @@ export class MatchScreen {
       }
       case 'phase':
         if (e.phase === 'dead') { sfx('whistle', 0.8); const r = m.result; if (r && H && !H.ban.classList.contains('on')) H.banner(r.first ? 'First down' : r.text, r.first ? r.text : '', r.first ? 'gold' : '', 1.4); }
-        if (e.phase === 'presnap') { this.endReplay(); this.rec.length = 0; this.cams.forEach((c, i) => { const h = this.humans[i]; if (h && !this.cfg.net?.client) { const a = m.athletes[h.idx]; c.cut(a.pos, a.up, this.st.field.dir(m.holder?.pos || a.pos, h.team === m.off || m.mode !== 'downs' ? h.team : m.off, V())); } }); }
+        if (e.phase !== 'intro' && this.introI !== 98) { this.introI = 98; H?.caption(); }
+        if (e.phase === 'presnap') { this.endReplay(); this.rec.length = 0; this.cams.forEach((c, i) => { const h = this.humans[i]; if (h) { const a = m.athletes[h.idx]; c.cut(a.pos, a.up, this.st.field.dir(m.holder?.pos || a.pos, h.team === m.off || m.mode !== 'downs' ? h.team : m.off, V())); } }); }
         if (e.phase === 'final' && !this.cfg.attract) { const s = m.score, w = m.mode === 'lts' ? m.place[0] : s[0] === s[1] ? -1 : s[0] > s[1] ? 0 : 1; H?.banner(w < 0 ? 'Tied' : `${m.teams[w].name} win`, m.mode === 'lts' ? '' : `${Math.max(...s)} to ${Math.min(...s)}`, !this.humans.length || mine(w) ? 'gold huge' : 'red huge', 5); audio.play(!this.humans.length || mine(w) ? 'td' : 'bad'); hype(1); if (w >= 0) for (const a of m.athletes) if (a.team === w && !a.out) { a.celebrate = 0.01; F.confetti(a.pos, a.up, [m.teams[w].uni.a, m.teams[w].uni.b, '#fff']); } }
         break;
     }
@@ -158,7 +160,7 @@ export class MatchScreen {
     const live = m.phase === 'live' || rp, aimer = live && !rp && m.mode === 'downs' && holder >= 0 && ath[holder].team === m.off && !m.crossed && !m.passed ? holder : -1;
     const dd = rp ? dt * 0.7 : sd;
     this.pup.update(ath, dd, t, w, (a, i) => {
-      const c = this.cast[i], u = c.uni, o = { carry: holder === a.i, crest: u.crest, ready: m.phase === 'presnap' && !rp, block: a.blocking > 0, aim: aimer === a.i && a.grounded, look: holder !== a.i ? bpos : null, cel: -1 };
+      const c = this.cast[i], u = c.uni, o = { carry: holder === a.i && !(m.phase === 'intro' && this.introI < 90), crest: u.crest, ready: m.phase === 'presnap' && !rp, block: a.blocking > 0, aim: aimer === a.i && a.grounded, look: holder !== a.i ? bpos : null, cel: -1 };
       if (a.i === undefined) o.carry = false; if (a.reach > 0.05 && holder < 0) { o.reach = a.reach; o.reachPos = bpos; }
       if (!rp && a.celebrate && (m.phase === 'td' || m.phase === 'final') && a.grounded) { o.cel = a.data.cel ?? (a.data.num + m.athletes.indexOf(a)) % 4; o.t = a.celebrate; }
       const ab = a.abT > 0 ? a.ability : ''; o.fx = ab === 'ghost' ? [0.5, 0.2, 1, 0] : ab === 'titan' ? [0, 0.1, 0, 1] : ab === 'burner' ? [0, 0.35, 0, 0.4] : a.immune > 0 && a.team !== undefined ? [0.3, 0, 0.4, 0] : null;
@@ -171,7 +173,7 @@ export class MatchScreen {
     });
     // ball
     let bp = _b; if (holder >= 0 && !ath[holder].out) { this.pup.hand(holder, 1, bp); bp.addScaledVector(ath[holder].up, 0.05).addScaledVector(ath[holder].fwd, 0.06); this.fx.ball.m.quaternion.setFromUnitVectors(FZ, ath[holder].fwd); } else bp.copy(bpos);
-    ball.hide = bp.lengthSq() > 1e6 || (m.phase === 'final' && !rp && holder < 0); this.fx.ball.update(ball, bp, w, dd, t, this.dark); if ((ball.state === 'pass' || rp && B_fast(ball)) && !ball.hide) { this.fx.trail('ball', bp, ball.up, '#ffb03a', 0.3, 38, 1.6); if (Math.random() < 0.6) this.fx.puff(bp, _x.set(0, 0, 0), '#ffc86a', 0.5, 0.45); }
+    ball.hide = bp.lengthSq() > 1e6 || (m.phase === 'intro' && this.introI >= 0 && this.introI < 90) || (m.phase === 'final' && !rp && holder < 0); this.fx.ball.update(ball, bp, w, dd, t, this.dark); if ((ball.state === 'pass' || rp && B_fast(ball)) && !ball.hide) { this.fx.trail('ball', bp, ball.up, '#ffb03a', 0.3, 38, 1.6); if (Math.random() < 0.6) this.fx.puff(bp, _x.set(0, 0, 0), '#ffc86a', 0.5, 0.45); }
 
     // cameras
     const views = this.cams.map((c, i) => { this.aimCam(c, i, dt, rp, ath, bp, holder); return c; });
@@ -193,14 +195,14 @@ export class MatchScreen {
       const a = holder >= 0 ? ath[holder] : null, up = a ? a.up : _u.copy(this._rb.up), s = rp.ang + rp.t * 0.35; perp(up, _x); _y.crossVectors(up, _x); _p.copy(bp).addScaledVector(_x, Math.cos(s) * 7.5).addScaledVector(_y, Math.sin(s) * 7.5).addScaledVector(up, 2.6); this.unclip(bp, _p, w); c.focus = bp.clone(); c.place(_p, _l.copy(bp), up, dt, rp.t < 0.05 ? 1 : damp(5, dt), 46); return;
     }
     if (this.cfg.attract) { // title screen: slow broadcast orbit on the play
-      const a = holder >= 0 ? ath[holder] : null, up = a ? a.up : m.ball.up; perp(up, _x); const s = this.time * 0.13 + 0.6; f.dir(bp, 0, _x); flatten(_x, up); if (_x.lengthSq() < 0.05) perp(up, _x); _x.normalize(); _y.crossVectors(up, _x); const R = this.cfg.camR || 11; _p.copy(bp).addScaledVector(_x, Math.cos(s) * R).addScaledVector(_y, Math.sin(s) * R).addScaledVector(up, R * 0.42); this.unclip(bp, _p, w); c.focus = bp.clone(); _l.copy(bp).addScaledVector(_z.crossVectors(_v.copy(bp).sub(_p).normalize(), up), -(this.cfg.camShift ?? 0)); c.place(_p, _l, up, dt, this.time < 0.05 ? 1 : damp(1.6, dt), 52); return;
+      const a = holder >= 0 ? ath[holder] : null, up = a ? a.up : m.ball.up; perp(up, _x); const s = this.time * 0.13 + 0.6; f.dir(bp, 0, _x); flatten(_x, up); if (_x.lengthSq() < 0.05) perp(up, _x); _x.normalize(); _y.crossVectors(up, _x); const R = this.cfg.camR || 11; _p.copy(bp).addScaledVector(_x, Math.cos(s) * R).addScaledVector(_y, Math.sin(s) * R).addScaledVector(up, R * 0.27); this.unclip(bp, _p, w); c.focus = bp.clone(); _l.copy(bp).addScaledVector(_z.crossVectors(_v.copy(bp).sub(_p).normalize(), up), -(this.cfg.camShift ?? 0)); c.place(_p, _l, up, dt, this.time < 0.05 ? 1 : damp(1.6, dt), 52); return;
     }
     if (m.phase === 'intro') { // walk the starters
       const T0 = this.time - 0.2, who = m.mode === 'lts' ? [0, 1] : [0, 2, m.size, m.size + 2], per = 1.45, k = Math.floor(T0 / per);
       if (m.phaseT < 90 && k < who.length && k >= 0 && this.m.o.intro > 3) { const a = ath[who[k]], u = (T0 - k * per) / per, d = ABILITIES[a.ability]; if (this.introI !== k) { this.introI = k; audio.play('land', 1); this.hud.caption(a.data.name, `${icon(a.ability)} ${d.name} &nbsp; No. ${a.data.num}, ${m.teams[a.team].name}`, m.teams[a.team].uni); c.init = false; }
         _x.copy(a.fwd); _y.crossVectors(a.up, _x); _p.copy(a.pos).addScaledVector(_x, 3.3 - u * 0.5).addScaledVector(_y, (k % 2 ? -1 : 1) * (1.4 - u * 0.9)).addScaledVector(a.up, -0.25 + u * 0.35); _l.copy(a.pos).addScaledVector(a.up, 0.45); c.focus = a.pos.clone(); c.place(_p, _l, a.up, dt, 1, 42); return; }
       if (this.introI !== 99) { this.introI = 99; this.hud.caption(); this.hud.banner(this.st.info.name, this.cfg.title || this.st.info.home, 'gold', 1.8); c.init = false; }
-      const b = f.at(50, 0, 0, V()), up = w.sample(b, w.newSample()).up, u = clamp(m.phaseT / 7.5); _x.copy(f.dir(b, 0, _v)); _y.crossVectors(up, _x); const in_ = this.st.look.indoor, R = in_ ? 14 : 46; _p.copy(b).addScaledVector(_x, -R * (1.1 - u * 0.4)).addScaledVector(_y, R * 0.4).addScaledVector(up, in_ ? 6 : 24 - u * 10); this.unclip(b, _p, w); c.focus = b; c.place(_p, b, up, dt, 1, 60); return;
+      const b = f.at(50, 0, 0, V()), up = w.sample(b, w.newSample()).up, u = clamp(m.phaseT / 7.5); _x.copy(f.dir(b, 0, _v)); _y.crossVectors(up, _x); const in_ = this.st.look.indoor, R = in_ ? 14 : 46; _p.copy(b).addScaledVector(_x, -R * (1.1 - u * 0.4)).addScaledVector(_y, R * 0.4).addScaledVector(up, in_ ? 6 : 24 - u * 10); const W = WIDE[this.st.id]; if (W) { const q = u * 0.3; _p.set(W[0] * Math.cos(q) - W[2] * Math.sin(q), W[1], W[0] * Math.sin(q) + W[2] * Math.cos(q)); c.focus = b; c.place(_p, _l.set(W[3], W[4], W[5]), UP, dt, 1, 58); return; } this.unclip(b, _p, w); c.focus = b; c.place(_p, b, up, dt, 1, 60); return;
     }
     if ((m.phase === 'td' && m.scorer) || (m.phase === 'final')) {
       const a = m.phase === 'td' ? m.scorer : ath.find((q) => q.celebrate && !q.out) || ath[h.idx], s = m.phaseT * 0.5 + 0.4; perp(a.up, _x); _x.copy(a.fwd); _y.crossVectors(a.up, _x); _p.copy(a.pos).addScaledVector(_x, Math.cos(s) * 5.6).addScaledVector(_y, Math.sin(s) * 5.6).addScaledVector(a.up, 1.1); this.unclip(a.pos, _p, w); c.focus = a.pos.clone(); c.place(_p, _l.copy(a.pos).addScaledVector(a.up, 0.4), a.up, dt, damp(4, dt), 50); return;
@@ -224,5 +226,7 @@ export class MatchScreen {
 
   destroy() { this.hud?.destroy(); this.app.hud.classList.remove('replay'); this.view.dispose(); this.gfx.fx.speed = 0; this.gfx.fx.chroma = 0; this.gfx.fx.sat = 1; this.gfx.fx.vig = 0.3; audio.crowd(0); this.cfg.net?.close?.(); }
 }
+const WIDE = { zenith: [-104, 46, 88, 0, 6, 0], blackout: [-54, 7, 13, -14, 0, 0], core: [-24, -22, 14, 8, 4, -4] }; // establishing shots the default framing cannot get
+const IDLE = { mx: 0, my: 0, yaw: 0, pit: 0, throwTo: -1, play: -1 };
 const B_fast = (b) => b.vel.lengthSq() > 500 && b.state !== 'held';
 const UP = V(0, 1, 0), FZ = V(0, 0, 1), _v = V(), _x = V(), _y = V(), _z = V(), _b = V(), _p = V(), _l = V(), _u = V(), _f = V(), _d = V();

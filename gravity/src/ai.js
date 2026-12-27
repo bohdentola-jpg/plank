@@ -302,7 +302,7 @@ function defend(m, a, c, D, dt) {
   const keepDist = m.mode === 'lts' && !real;
   go(m, a, _q, d > 3 || run); if (keepDist && d < 4) I.wish.set(0, 0, 0);
   if (!real) return;
-  if (d < 4.3 && d > 1.4 && m.r() < 0.012 + D * 0.055 && !(a.ai.held > 0.1 && a.slow < 0.9)) {
+  if (d < 4.3 && d > 1.4 && m.r() < 0.02 + D * 0.075 && !(a.ai.held > 0.1 && a.slow < 0.9)) {
     const closing = _t.copy(c.pos).addScaledVector(c.vel, 0.18).sub(a.pos);
     I.wish.copy(flatten(closing, a.up)).normalize(); I.dive = true;
   }

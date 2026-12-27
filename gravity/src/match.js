@@ -25,8 +25,8 @@ export class Match {
     this.athletes = [];
     const n = o.size ?? (this.mode === 'downs' ? 5 : this.mode === 'street' ? 3 : 2);
     this.size = n;
-    this.teams.forEach((t, ti) => { for (let k = 0; k < n; k++) { const a = new Athlete(t.roster[k], ti, this.athletes.length); a.slot = k; this.athletes.push(a); } });
-    this.ball = { pos: V(0, 2, 0), vel: V(), state: 'loose', holder: -1, path: null, t: 0, T: 1, to: -1, from: -1, lateral: false, spin: 0, hot: 0, up: V(0, 1, 0), end: V() };
+    this.teams.forEach((t, ti) => { for (let k = 0; k < n; k++) { const a = new Athlete(t.roster[k], ti, this.athletes.length); a.slot = k; if (!(o.humans || []).some((h) => h.team === ti)) a.topSpeed *= 0.94 + 0.08 * this.diff[ti]; this.athletes.push(a); } });
+    this.ball = { pos: V(0, 2, 0), vel: V(), state: 'loose', holder: -1, path: null, t: 0, T: 1, to: -1, from: -1, lateral: false, spin: 0, hot: 0, reb: {}, up: V(0, 1, 0), end: V() };
     this.off = 0; this.down = 1; this.spot = 25; this.lat = 0; this.first = 25 + TOGO; this.play = OFF_PLAYS[0]; this.dplay = DEF_PLAYS[0];
     this.alive = this.teams.map(() => true); this.elimT = 24; this.place = [];
     this._s = this.world.newSample();
@@ -90,13 +90,19 @@ export class Match {
     this.world.sample(p, this._s); a.place(p, this._s.up, f.dir(p, a.team, V())); a.home = p.clone(); a.halo = true;
   }
 
-  /** Give a human the sensible athlete for the moment. */
+  /** Give a human the sensible athlete for the moment; teammates never share a body. */
   pickControl(h) {
-    const mine = this.athletes.filter((a) => a.team === h.team);
-    if (this.holder && this.holder.team === h.team) h.idx = this.holder.i;
-    else if (this.mode === 'downs' && h.team !== this.off) h.idx = (mine[4] || mine[0]).i;
-    else h.idx = mine[0].i;
+    const mine = this.athletes.filter((a) => a.team === h.team), taken = this.humans.filter((q) => q.team === h.team).slice(0, this.humans.filter((q) => q.team === h.team).indexOf(h)).map((q) => q.idx);
+    const c = this.holder, want = c && c.team === h.team ? [c, mine[2], mine[3], mine[1]] : this.mode === 'downs' && h.team !== this.off ? [mine[4], mine[2], mine[3], mine[0]] : mine;
+    h.idx = (want.find((a) => a && !taken.includes(a.i)) || mine[0]).i;
   }
+  /** The ball went to athlete i: one human on that team follows it. */
+  follow(team, i) {
+    const hs = this.humans.filter((h) => h.team === team); if (!hs.length || hs.some((h) => h.idx === i)) return;
+    const p = this.athletes[i].pos, from = hs.find((h) => h.idx === this.ball.from) || hs.reduce((x, h) => (this.athletes[h.idx].pos.distanceTo(p) < this.athletes[x.idx].pos.distanceTo(p) ? h : x));
+    from.idx = i;
+  }
+  taken(h, i) { return this.humans.some((q) => q !== h && q.team === h.team && q.idx === i); }
 
   kickoff(team, quiet) { // street: tip-off, or the team that was scored on gets it
     const f = this.field;
@@ -127,7 +133,7 @@ export class Match {
   /* ----------------------------------------------------------------- ball */
   give(a, quiet) {
     const b = this.ball; b.state = 'held'; b.holder = a.i; b.path = null; b.lateral = false; b.vel.set(0, 0, 0);
-    if (!quiet) for (const h of this.humans) if (h.team === a.team) h.idx = a.i;
+
   }
   loose(pos, vel, quiet) {
     const b = this.ball; b.state = 'loose'; b.holder = -1; b.path = null; b.pos.copy(pos); b.vel.copy(vel); b.hot = 0.35; b.looseT = 0;
@@ -174,12 +180,12 @@ export class Match {
     const acc = (1 - a.data.arm / 100) * clamp(path.len / 45, 0, 1.4) * (this.human(a) ? 0.7 : 2.0);
     if (acc > 0.05) { end.add(V(this.r.range(-1, 1), this.r.range(-1, 1), this.r.range(-1, 1)).multiplyScalar(acc)); w.sample(end, this._s); if (this._s.d < R) end.addScaledVector(this._s.n, R - this._s.d); path = w.path(from, end, lob ? 4 + path.len * 0.13 : 0.6 + path.len * 0.045); }
     const bl = this.ball;
-    Object.assign(bl, { state: 'pass', holder: -1, path, t: 0, T, to: b.i, from: a.i, lateral, lob, tried: {}, len: path.len });
-    bl.end.copy(end); bl.pos.copy(from);
+    Object.assign(bl, { state: 'pass', holder: -1, path, t: 0, T, to: b.i, from: a.i, lateral, lob, tried: {}, reb: {}, len: path.len });
+    bl.end.copy(end); bl.pos.copy(from); bl.pid = (bl.pid || 0) + 1; bl.args = [from.clone(), end.clone(), lob ? 4 + path.len * 0.13 : 0.6 + path.len * 0.045];
     a.throwT = 0; b.ai.ballEnd = null;
     if (!lateral) { this.passed = true; this.stats[a.team].pass++; }
     this.emit('throw', { a, b, lob, lateral, len: path.len, T });
-    for (const h of this.humans) if (h.team === a.team) h.idx = b.i;
+    this.follow(a.team, b.i);
     return true;
   }
 
@@ -199,17 +205,16 @@ export class Match {
   caught(a, how) {
     const b = this.ball, from = b.from >= 0 ? this.athletes[b.from] : null;
     const pick = from && from.team !== a.team;
-    const len = b.len || 0, high = a.s.d > 2.6;
+    const len = b.len || 0, high = a.s.d > 2.6, lateral = b.lateral; // give() clears the flag
     a.catchT = 0; this.give(a);
     if (from && !pick && how === 'pass') {
-      if (!b.lateral) this.stats[a.team].comp++;
+      if (!lateral) this.stats[a.team].comp++;
       if (high) this.stats[a.team].air++;
-      this.emit('catch', { a, len, high, alt: a.s.d, lateral: b.lateral });
-      if (this.mode === 'downs' && !b.lateral) this.passed = true;
+      this.emit('catch', { a, len, high, alt: a.s.d, lateral });
+      if (this.mode === 'downs' && !lateral) this.passed = true;
     } else if (pick) { this.stats[a.team].ints++; this.emit('pick', { a, high }); this.turned = true; }
     else this.emit('recover', { a });
-    b.from = -1; b.to = -1;
-    for (const h of this.humans) if (h.team === a.team) h.idx = a.i;
+    this.follow(a.team, a.i); b.from = -1; b.to = -1;
   }
 
   stepBall(dt) {
@@ -268,8 +273,9 @@ export class Match {
       let best = null, bd = 1.75;
       for (const a of this.athletes) {
         if (a.out || a.state === 'down' || !this.alive[a.team]) continue;
-        if (b.incomplete && a.i !== b.to && a.team !== this.off && this.r() > 0.004) continue;
-        const d = a.pos.distanceTo(b.pos); if (d < bd) { bd = d; best = a; }
+        const d = a.pos.distanceTo(b.pos); if (d >= bd) continue;
+        if (b.incomplete && !this.human(a) && !(b.reb[a.i] ??= this.r() < (a.team === this.off ? 0.22 : 0.08) ? 1 : 0)) continue; // one shot each at a tipped ball
+        if (d < bd) { bd = d; best = a; }
       }
       if (best) { if (b.incomplete) { b.incomplete = false; this.caught(best, 'pass'); } else { b.from = -1; this.caught(best, 'loose'); if (this.mode === 'downs' && best.team !== this.off) this.turned = true; } }
     }
@@ -299,7 +305,8 @@ export class Match {
       if (u < 0.72 && best.i === b.to && best.pos.distanceTo(b.end) < 8 && !hum) return false; // let it arrive
       if (b.tried[best.i]) return false;
       const near = this.foes(best).reduce((m, f) => (f.state === 'down' ? m : Math.min(m, f.pos.distanceTo(best.pos))), 99);
-      const p = clamp((near < 2.2 ? 0.5 : hum ? 0.95 : 0.9 - Math.max(0, b.len - 26) * 0.006) + (best.data.hnd - 50) * 0.004 + (hum ? 0.12 : 0), 0.3, 0.995);
+      const cover = this.diff[this.athletes.find((x) => x.team !== best.team)?.team] ?? 0.5;
+      const p = clamp((hum ? 0.98 : 0.93 - Math.max(0, b.len - 26) * 0.006) - clamp((3.4 - near) / 2.2, 0, 1) * (0.3 + 0.2 * cover) + (best.data.hnd - 50) * 0.0045 + (hum ? 0.1 : 0), 0.22, 0.995);
       if (this.r() < p) { this.caught(best, 'pass'); return true; }
       b.tried[best.i] = 1; this.emit('drop', { a: best }); this.tip(0.3); return true;
     }
@@ -314,7 +321,7 @@ export class Match {
   tip(k) {
     const b = this.ball, inc = this.mode === 'downs' && !b.lateral;
     this.loose(b.pos, b.vel.clone().multiplyScalar(k).addScaledVector(b.up, 7).add(V(this.r.range(-3, 3), this.r.range(-3, 3), this.r.range(-3, 3))), true);
-    b.hot = 0.18; b.incomplete = inc;
+    b.hot = 0.18; b.incomplete = inc; b.reb = {};
   }
 
   /* -------------------------------------------------------------- contact */
@@ -344,7 +351,7 @@ export class Match {
       if (c.active('titan')) { this.flatten(o, c, 1.4); this.emit('truck', { a: c, by: o }); continue; }
       if (diving) { this.tackle(c, o); return; }
       c.slow = Math.min(c.slow, 0.62);
-      c.contact += dt * (1.5 + (o.data.pow - c.data.pow) * 0.012 + (this.human(o) ? 0.6 : 0) - (this.human(c) ? 0.35 : 0));
+      c.contact += dt * (2.1 + (o.data.pow - c.data.pow) * 0.012 + (this.human(o) ? 0.6 : 0) - (this.human(c) ? 0.35 : 0));
       if (c.contact > 0.34) { this.tackle(c, o); return; }
     }
   }
@@ -473,8 +480,8 @@ export class Match {
           if (this.holder === a) { const m = this.lateralTarget(a); if (m) this.throwTo(a, m, false); else this.emit('illegal', { a }); }
           else {
             const t = this.ball.state === 'pass' ? this.ball.end : this.ball.pos;
-            const l = A.filter((b) => b.team === h.team && !b.out && b.state !== 'down').sort((x, y) => x.pos.distanceTo(t) - y.pos.distanceTo(t));
-            if (this.holder && this.holder.team === h.team) { /* mate has it: cycle */ const m = A.filter((b) => b.team === h.team && b !== this.holder); h.idx = m[(m.findIndex((x) => x.i === h.idx) + 1) % m.length].i; }
+            const l = A.filter((b) => b.team === h.team && !b.out && b.state !== 'down' && !this.taken(h, b.i)).sort((x, y) => x.pos.distanceTo(t) - y.pos.distanceTo(t));
+            if (this.holder && this.holder.team === h.team) { /* mate has it: cycle */ const m = A.filter((b) => b.team === h.team && b !== this.holder && !this.taken(h, b.i)); if (m.length) h.idx = m[(m.findIndex((x) => x.i === h.idx) + 1) % m.length].i; }
             else if (l.length) h.idx = (l[0].i === h.idx && l[1] ? l[1] : l[0]).i;
           }
         }

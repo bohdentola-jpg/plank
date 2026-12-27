@@ -7,6 +7,8 @@ export const lastDevice = { kind: 'keys' };
 
 const TYPING = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '');
 export function initInput(el) {
+  if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) lastDevice.kind = 'touch';
+  addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') lastDevice.kind = 'touch'; }, true);
   addEventListener('keydown', (e) => { if (TYPING()) return; if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault(); if (!e.repeat) edge.add(e.code); KEYS[e.code] = true; lastDevice.kind = 'keys'; });
   addEventListener('keyup', (e) => { KEYS[e.code] = false; });
   addEventListener('blur', () => { for (const k in KEYS) KEYS[k] = false; });
@@ -15,7 +17,10 @@ export function initInput(el) {
   addEventListener('pointerup', (e) => { if (e.pointerType === 'mouse') { mouse.l = false; mouse.drag = false; } });
   addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && (document.pointerLockElement || mouse.drag)) { mouse.dx += e.movementX || 0; mouse.dy += e.movementY || 0; } });
 }
-export function releasePointer() { if (document.pointerLockElement) document.exitPointerLock(); }
+let released = -1e9;
+export function releasePointer() { released = performance.now(); if (document.pointerLockElement) document.exitPointerLock(); }
+/** Escape leaves pointer lock without a keydown, so treat an unexpected unlock as a pause. */
+export function onUnlock(fn) { document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && performance.now() - released > 400) fn(); }); }
 
 /* ---------------------------------------------------------------- touch */
 export function initTouch(root) {
@@ -48,7 +53,7 @@ export const padCount = () => { try { return [...(navigator.getGamepads?.() || [
 
 /** One player's frame of input. src: 'all' | 'keys' | 'pad0' | 'pad1' */
 export function readPlayer(src = 'all') {
-  const c = { mx: 0, my: 0, yaw: 0, pit: 0, boost: false, jump: false, jumpHeld: false, dive: false, ability: false, sw: false, throwTo: -1, lob: false, snap: false, play: -1, pause: false, use: false, board: false, ok: false, back: false, nav: 0, navx: 0, any: false, aim: false };
+  const c = { mx: 0, my: 0, yaw: 0, pit: 0, boost: false, jump: false, jumpHeld: false, dive: false, ability: false, sw: false, throwTo: -1, lob: false, snap: false, play: -1, pause: false, use: false, board: false, ok: false, back: false, nav: 0, navx: 0, any: false, padOk: false, aim: false };
   const K = (k) => !!KEYS[k], E = (k) => edge.has(k);
   if (src === 'all' || src === 'keys') {
     c.mx += (K('KeyD') ? 1 : 0) - (K('KeyA') ? 1 : 0); c.my += (K('KeyS') ? 1 : 0) - (K('KeyW') ? 1 : 0);
@@ -67,7 +72,7 @@ export function readPlayer(src = 'all') {
       c.mx += p.mx; c.my += p.my; c.yaw += p.lx * 0.045; c.pit += p.ly * 0.03; c.boost ||= p.on[7]; c.aim = aim;
       if (aim) { for (const [b, i] of [[2, 0], [3, 1], [1, 2], [0, 3]]) if (e(b)) c.throwTo = i; c.lob ||= p.on[5]; }
       else { c.jump ||= e(0); c.jumpHeld ||= p.on[0]; c.dive ||= e(2); c.ability ||= e(3); c.sw ||= e(1); }
-      c.sw ||= e(4); c.snap ||= e(0); for (const [b, i] of [[12, 0], [15, 1], [13, 2], [14, 3]]) if (e(b)) c.play = i; c.pause ||= e(9); c.use ||= e(2); c.board ||= e(3); c.ok ||= e(0); c.back ||= e(1);
+      c.sw ||= e(4); c.snap ||= e(0); for (const [b, i] of [[12, 0], [15, 1], [13, 2], [14, 3]]) if (e(b)) c.play = i; c.pause ||= e(9); c.use ||= e(2); c.board ||= e(3); c.ok ||= e(0); c.padOk = e(0); c.back ||= e(1);
       c.nav += (e(13) ? 1 : 0) - (e(12) ? 1 : 0); c.navx += (e(15) ? 1 : 0) - (e(14) ? 1 : 0); if (p.e.size) c.any = true;
     }
   }
