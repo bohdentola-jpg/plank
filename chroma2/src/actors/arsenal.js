@@ -11,16 +11,16 @@
 // class order, names and glyphs (shop tabs, lobby grid, house wall, HUD icons)
 export const CLASSES = [
   { type: 'shooter', name: 'Shooter', glyph: '✦', blurb: 'Steady streams of ink. Easy to pick up, hard to master.' },
-  { type: 'dualies', name: 'Dualies', glyph: '✧', blurb: 'One in each hand. Dodge-roll, then plant your feet.' },
+  { type: 'dualies', name: 'Twins', glyph: '✧', blurb: 'One in each hand. Dodge-roll, then plant your feet.' },
   { type: 'roller', name: 'Roller', glyph: '▬', blurb: 'Roll carpets of ink, fling waves, flatten foes.' },
   { type: 'brush', name: 'Brush', glyph: '≋', blurb: 'Sprint while painting; mash for rapid flicks.' },
-  { type: 'slosher', name: 'Slosher', glyph: '◒', blurb: 'Arcing sloshes that sail over walls.' },
+  { type: 'slosher', name: 'Bucket', glyph: '◒', blurb: 'Arcing sloshes that sail over walls.' },
   { type: 'blaster', name: 'Blaster', glyph: '●', blurb: 'Explosive shots: direct hits splash hard.' },
-  { type: 'splatling', name: 'Splatling', glyph: '⁂', blurb: 'Spin up, then unleash a long torrent.' },
-  { type: 'brella', name: 'Brella', glyph: '☂', blurb: 'Shotgun blasts and a canopy that blocks shots.' },
-  { type: 'charger', name: 'Charger', glyph: '➶', blurb: 'Charge a long beam; full charge splashes in one hit.' },
-  { type: 'stringer', name: 'Stringer', glyph: '⌒', blurb: 'Draw a fan of arrows that burst after landing.' },
-  { type: 'splatana', name: 'Splatana', glyph: '⚔', blurb: 'Quick slash waves or a charged overhead chop.' },
+  { type: 'splatling', name: 'Spinner', glyph: '⁂', blurb: 'Spin up, then unleash a long torrent.' },
+  { type: 'brella', name: 'Parasol', glyph: '☂', blurb: 'Shotgun blasts and a canopy that blocks shots.' },
+  { type: 'charger', name: 'Sniper', glyph: '➶', blurb: 'Charge a long beam; full charge splashes in one hit.' },
+  { type: 'stringer', name: 'Bow', glyph: '⌒', blurb: 'Draw a fan of arrows that burst after landing.' },
+  { type: 'splatana', name: 'Blade', glyph: '⚔', blurb: 'Quick slash waves or a charged overhead chop.' },
   { type: 'hose', name: 'Hose', glyph: '〰', blurb: 'NEW · Hold for a continuous pressurised stream that never misses its line.' },
   { type: 'ringer', name: 'Ringer', glyph: '◎', blurb: 'NEW · Throw ink rings that loop out and boomerang back, hitting on both passes.' },
   { type: 'mallet', name: 'Mallet', glyph: '⚒', blurb: 'NEW · Wind up and slam the ground: a splash ring plus shockwaves rolling ahead.' },
@@ -78,23 +78,23 @@ export const ARSENAL = {
     rate: 0.09, ink: 0.0092, dmg: 34, speed: 34, range: 11.5, spread: 3.2, airSpread: 8.5, splat: 0.75, trail: 0.42, trailEvery: 1.8, moveMul: 0.74,
     prism: 4, sub: 'cluster', special: 'flare', specialCost: 170,
   },
-  // ---------------------------------------------------------------- dualies
+  // ---------------------------------------------------------------- twins
   flicklets: {
-    from: 'twin', type: 'dualies', cls: 'Dualies', name: 'Flicklets', price: 2400, level: 5,
+    from: 'twin', type: 'dualies', cls: 'Twins', name: 'Flicklets', price: 2400, level: 5,
     desc: 'Pocket-sized blasters for the hyperactive. Three dodge-rolls in a row and a fast, sloppy spray.',
     stats: S(0.3, 0.35, 1.0, 0.55, 1.0),
     rate: 0.065, ink: 0.006, dmg: 24, speed: 30, range: 8, spread: 5.5, airSpread: 10, splat: 0.6, trail: 0.34, trailEvery: 1.8, moveMul: 0.86,
     rollInk: 0.05, maxDodges: 3, dodgeSpeed: 18, sub: 'mine', special: 'camo', specialCost: 170,
   },
   duet: {
-    from: 'twin', type: 'dualies', cls: 'Dualies', name: 'Duet Deluxe', price: 5200, level: 12,
-    desc: 'Long-barrelled dualies with brass trim. A single, slower dodge, then hard-hitting shots from far away.',
+    from: 'twin', type: 'dualies', cls: 'Twins', name: 'Duet Deluxe', price: 5200, level: 12,
+    desc: 'Long-barrelled twins with brass trim. A single, slower dodge, then hard-hitting shots from far away.',
     stats: S(0.6, 0.7, 0.5, 0.5, 0.7),
     rate: 0.13, ink: 0.014, dmg: 41, speed: 36, range: 12.5, spread: 3, airSpread: 8, splat: 0.72, trail: 0.38, trailEvery: 2, moveMul: 0.72,
     rollInk: 0.12, maxDodges: 1, dodgeSpeed: 15, sub: 'sticky', special: 'sentry', specialCost: 200,
   },
   pinwheels: {
-    from: 'twin', type: 'dualies', cls: 'Dualies', name: 'Pinwheel Pair', price: 9000, level: 18, ach: 'dualies_wins',
+    from: 'twin', type: 'dualies', cls: 'Twins', name: 'Pinwheel Pair', price: 9000, level: 18, ach: 'dualies_wins',
     desc: 'Little pinwheels spin on top. Long, fast dodge-rolls that leave a big splash of ink where you land.',
     stats: S(0.42, 0.45, 0.9, 0.7, 1.0),
     rate: 0.085, ink: 0.0085, dmg: 30, speed: 31, range: 9.5, spread: 4.5, airSpread: 9, splat: 0.68, trail: 0.38, trailEvery: 1.9, moveMul: 0.84,
@@ -137,21 +137,21 @@ export const ARSENAL = {
     rollInk: 0.065, rollWidth: 0.85, rollDmg: 60, rollHitCd: 0.28, rollSpeed: 6.2, flickRate: 0.26, flickInk: 0.035, flickDmg: 34, flickDrops: 6,
     flickSpread: 0.8, flickSpeed: [9, 12], moveMul: 0.86, sub: 'mine', special: 'barrage', specialCost: 190,
   },
-  // ---------------------------------------------------------------- sloshers
+  // ---------------------------------------------------------------- buckets
   teapot: {
-    from: 'bucketeer', type: 'slosher', cls: 'Slosher', name: 'Teapot Tipper', price: 2300, level: 5,
+    from: 'bucketeer', type: 'slosher', cls: 'Bucket', name: 'Teapot Tipper', price: 2300, level: 5,
     desc: 'Tips quick little pours of ink from a spout. Fast and nimble, if a bit polite.',
     stats: S(0.45, 0.55, 0.6, 0.6, 0.8),
     rate: 0.38, ink: 0.05, dmg: 52, dmgSmall: 24, speed: 12.5, splat: 0.9, drops: 3, moveMul: 0.78, sub: 'popbomb', special: 'shield', specialCost: 170,
   },
   cauldron: {
-    from: 'bucketeer', type: 'slosher', cls: 'Slosher', name: 'Cauldron', price: 5600, level: 13,
+    from: 'bucketeer', type: 'slosher', cls: 'Bucket', name: 'Cauldron', price: 5600, level: 13,
     desc: 'A bubbling iron pot on three stubby legs. Heaves a huge, wide slop of ink that buries a whole corridor.',
     stats: S(0.42, 0.85, 0.25, 0.95, 0.5),
     rate: 0.85, ink: 0.1, dmg: 90, dmgSmall: 36, speed: 12, splat: 1.45, drops: 6, fan: 0.2, moveMul: 0.6, sub: 'cluster', special: 'nova', specialCost: 200,
   },
   watering: {
-    from: 'bucketeer', type: 'slosher', cls: 'Slosher', name: 'Watering Can', price: 8800, level: 19, ach: 'snack_hi',
+    from: 'bucketeer', type: 'slosher', cls: 'Bucket', name: 'Watering Can', price: 8800, level: 19, ach: 'snack_hi',
     desc: 'A long-spouted can that pours a stream of drops in a line. Reaches far and waters the whole path.',
     stats: S(0.65, 0.6, 0.45, 0.7, 0.65),
     rate: 0.6, ink: 0.075, dmg: 62, dmgSmall: 30, speed: 16.5, splat: 1.0, drops: 7, moveMul: 0.68, sub: 'sprinkler', special: 'surge', specialCost: 190,
@@ -178,97 +178,97 @@ export const ARSENAL = {
     rate: 1.05, ink: 0.11, dmgDirect: 150, dmgSplash: 70, blastR: 3.0, speed: 20, range: 8, splat: 1.8, spread: 1.5, moveMul: 0.5,
     sub: 'popbomb', special: 'barrage', specialCost: 210,
   },
-  // ---------------------------------------------------------------- splatlings
+  // ---------------------------------------------------------------- spinners
   whisk: {
-    from: 'whirlpool', type: 'splatling', cls: 'Splatling', name: 'Whisk Mini', price: 2900, level: 7,
+    from: 'whirlpool', type: 'splatling', cls: 'Spinner', name: 'Whisk Mini', price: 2900, level: 7,
     desc: 'A kitchen whisk with barrels. Spins up in a flash for short, snappy torrents.',
     stats: S(0.5, 0.5, 0.85, 0.55, 0.65),
     chargeTime: 0.45, maxShots: 14, rate: 0.06, ink: 0.0075, dmg: 26, speed: 34, range: 12, spread: 4, airSpread: 8, splat: 0.66, trail: 0.38, trailEvery: 2,
     chargeMoveMul: 0.62, moveMul: 0.7, sub: 'popbomb', special: 'camo', specialCost: 180,
   },
   cyclone: {
-    from: 'whirlpool', type: 'splatling', cls: 'Splatling', name: 'Cyclone XL', price: 7600, level: 17,
+    from: 'whirlpool', type: 'splatling', cls: 'Spinner', name: 'Cyclone XL', price: 7600, level: 17,
     desc: 'Eight barrels and a huge drum. A long spin-up, then a very long, very accurate torrent.',
     stats: S(0.9, 0.65, 0.95, 0.6, 0.3),
     chargeTime: 1.6, maxShots: 44, rate: 0.05, ink: 0.007, dmg: 30, speed: 40, range: 18, spread: 2.5, airSpread: 6, splat: 0.7, trail: 0.4, trailEvery: 2.4,
     chargeMoveMul: 0.35, moveMul: 0.5, sub: 'sticky', special: 'shield', specialCost: 210,
   },
   turbine: {
-    from: 'whirlpool', type: 'splatling', cls: 'Splatling', name: 'Turbine Twin', price: 18000, level: 24, ach: 'all_modes',
+    from: 'whirlpool', type: 'splatling', cls: 'Spinner', name: 'Turbine Twin', price: 18000, level: 24, ach: 'all_modes',
     desc: 'Two barrel clusters side by side. A medium spin-up into a wide, fast-firing spray.',
     stats: S(0.65, 0.55, 1.0, 0.75, 0.45),
     chargeTime: 1.1, maxShots: 34, rate: 0.04, ink: 0.0065, dmg: 24, speed: 36, range: 14, spread: 4.5, airSpread: 9, splat: 0.7, trail: 0.42, trailEvery: 2,
     chargeMoveMul: 0.45, moveMul: 0.58, sub: 'cluster', special: 'surge', specialCost: 200,
   },
-  // ---------------------------------------------------------------- brellas
+  // ---------------------------------------------------------------- parasols
   parasol: {
-    from: 'bumbershoot', type: 'brella', cls: 'Brella', name: 'Parasol Pop', price: 3100, level: 8,
+    from: 'bumbershoot', type: 'brella', cls: 'Parasol', name: 'Parasol Pop', price: 3100, level: 8,
     desc: 'A frilly sun parasol. Quick little blasts and a light canopy that pops back fast.',
     stats: S(0.3, 0.55, 0.6, 0.55, 0.8),
     rate: 0.45, ink: 0.045, pellets: 7, dmg: 16, pelletSpread: 10, speed: 28, range: 8, splat: 0.5, shieldHP: 140, shieldInk: 0.07, shieldCd: 4, canopyR: 0.72,
     moveMul: 0.75, sub: 'seeker', special: 'camo', specialCost: 180,
   },
   bastion: {
-    from: 'bumbershoot', type: 'brella', cls: 'Brella', name: 'Bastion', price: 8200, level: 18, ach: 'zones_ko',
+    from: 'bumbershoot', type: 'brella', cls: 'Parasol', name: 'Bastion', price: 8200, level: 18, ach: 'zones_ko',
     desc: 'A six-sided riot shield with a spike on top. Slow, wide blasts and a canopy that takes a beating.',
     stats: S(0.3, 0.85, 0.2, 0.6, 0.4),
     rate: 1.0, ink: 0.09, pellets: 12, dmg: 20, pelletSpread: 13, speed: 25, range: 8, splat: 0.58, shieldHP: 420, shieldInk: 0.11, shieldCd: 9, canopyR: 1.05,
     moveMul: 0.5, sub: 'mine', special: 'sentry', specialCost: 200,
   },
-  // ---------------------------------------------------------------- chargers
+  // ---------------------------------------------------------------- snipers
   snapshot: {
-    from: 'longshot', type: 'charger', cls: 'Charger', name: 'Snapshot', price: 2800, level: 7, scope: false,
-    desc: 'A stubby charger with no scope at all. Charges fast and still splashes in one full hit, just not from as far.',
+    from: 'longshot', type: 'charger', cls: 'Sniper', name: 'Snapshot', price: 2800, level: 7, scope: false,
+    desc: 'A stubby sniper with no scope at all. Charges fast and still splashes in one full hit, just not from as far.',
     stats: S(0.6, 1.0, 0.45, 0.35, 0.65),
     chargeTime: 0.55, ink: 0.13, minRange: 10, maxRange: 22, dmgMin: 35, dmgFull: 160, splat: 0.8, moveMul: 0.9, chargeMoveMul: 0.55,
     sub: 'popbomb', special: 'camo', specialCost: 190,
   },
   pinpoint: {
-    from: 'longshot', type: 'charger', cls: 'Charger', name: 'Pinpoint Pop', price: 4600, level: 11, scope: false,
-    desc: 'A scopeless tap-charger. Quick shots that take two hits to splash. Fire, reposition, fire again.',
+    from: 'longshot', type: 'charger', cls: 'Sniper', name: 'Pinpoint Pop', price: 4600, level: 11, scope: false,
+    desc: 'A scopeless tap-sniper. Quick shots that take two hits to splash. Fire, reposition, fire again.',
     stats: S(0.55, 0.6, 0.7, 0.4, 0.75),
     chargeTime: 0.35, ink: 0.06, minRange: 9, maxRange: 20, dmgMin: 30, dmgFull: 85, splat: 0.7, moveMul: 0.9, chargeMoveMul: 0.7,
     sub: 'skid', special: 'shield', specialCost: 180,
   },
   farsight: {
-    from: 'longshot', type: 'charger', cls: 'Charger', name: 'Farsight 9000', price: 7800, level: 16,
+    from: 'longshot', type: 'charger', cls: 'Sniper', name: 'Farsight 9000', price: 7800, level: 16,
     desc: 'The longest beam in the game, with a bipod and a big glass scope. Charging takes patience.',
     stats: S(1.0, 1.0, 0.15, 0.3, 0.3),
     chargeTime: 1.4, ink: 0.22, minRange: 14, maxRange: 46, dmgMin: 40, dmgFull: 180, splat: 0.9, moveMul: 0.85, chargeMoveMul: 0.3,
     sub: 'mine', special: 'barrage', specialCost: 210,
   },
   ripcord: {
-    from: 'longshot', type: 'charger', cls: 'Charger', name: 'Ripcord', price: 25000, level: 30, ach: 'charger_splats',
-    desc: 'A coil-wound charger whose full-charge beam punches straight through up to three opponents in a line.',
+    from: 'longshot', type: 'charger', cls: 'Sniper', name: 'Ripcord', price: 25000, level: 30, ach: 'charger_splats',
+    desc: 'A coil-wound sniper whose full-charge beam punches straight through up to three opponents in a line.',
     stats: S(0.9, 1.0, 0.25, 0.45, 0.4),
     chargeTime: 1.05, ink: 0.18, minRange: 12, maxRange: 32, dmgMin: 40, dmgFull: 160, splat: 0.95, pierce: 3, moveMul: 0.88, chargeMoveMul: 0.36,
     sub: 'seeker', special: 'rain', specialCost: 200,
   },
-  // ---------------------------------------------------------------- stringers
+  // ---------------------------------------------------------------- bows
   longbow: {
-    from: 'arcbow', type: 'stringer', cls: 'Stringer', name: 'Steeple Longbow', price: 6600, level: 15,
+    from: 'arcbow', type: 'stringer', cls: 'Bow', name: 'Steeple Longbow', price: 6600, level: 15,
     desc: 'A tall single-arrow bow. A full draw sends one heavy arrow very far, and it splashes in one hit.',
     stats: S(0.95, 0.9, 0.3, 0.35, 0.55),
     chargeTime: 0.95, ink: 0.13, arrows: 1, minRange: 12, maxRange: 36, dmgMin: 40, dmgFull: 120, speed: 60, splat: 0.8, trail: 0.4, trailEvery: 1.1,
     burstDmg: 30, burstR: 1.4, chargeMoveMul: 0.55, moveMul: 0.85, sub: 'popbomb', special: 'sentry', specialCost: 200,
   },
   fanbow: {
-    from: 'arcbow', type: 'stringer', cls: 'Stringer', name: 'Fanfare Bow', price: 4100, level: 10,
+    from: 'arcbow', type: 'stringer', cls: 'Bow', name: 'Fanfare Bow', price: 4100, level: 10,
     desc: 'Five arrows in a wide fan. Short range, but a full draw carpets the ground with bursting arrows.',
     stats: S(0.5, 0.65, 0.5, 0.75, 0.65),
     chargeTime: 0.6, ink: 0.1, arrows: 5, fan: 1.5, minRange: 7, maxRange: 18, dmgMin: 22, dmgFull: 34, speed: 38, splat: 0.62, trail: 0.36, trailEvery: 1.3,
     burstDmg: 25, burstR: 1.4, chargeMoveMul: 0.62, moveMul: 0.85, sub: 'cluster', special: 'surge', specialCost: 190,
   },
-  // ---------------------------------------------------------------- splatanas
+  // ---------------------------------------------------------------- blades
   palette: {
-    from: 'inkblade', type: 'splatana', cls: 'Splatana', name: 'Palette Knife', price: 3300, level: 8,
+    from: 'inkblade', type: 'splatana', cls: 'Blade', name: 'Palette Knife', price: 3300, level: 8,
     desc: 'An artist\'s palette knife sharpened into a weapon. Fast, light slashes and a quick little chop.',
     stats: S(0.25, 0.6, 0.95, 0.55, 0.95),
     rate: 0.24, ink: 0.022, slashDmg: 45, slashRange: 2.0, waveDmg: 20, chargeTime: 0.4, chopDmg: 70, chopWaveDmg: 55, chopInk: 0.05, waveSpeed: 28, waveRange: 9,
     moveMul: 0.92, sub: 'seeker', special: 'camo', specialCost: 180,
   },
   cleaver: {
-    from: 'inkblade', type: 'splatana', cls: 'Splatana', name: 'Great Cleaver', price: 14000, level: 20, ach: 'story_s2',
+    from: 'inkblade', type: 'splatana', cls: 'Blade', name: 'Great Cleaver', price: 14000, level: 20, ach: 'story_s2',
     desc: 'A butcher\'s cleaver the size of a door. Wide, heavy slashes; the charged chop sends a long, crushing wave.',
     stats: S(0.4, 0.95, 0.45, 0.65, 0.7),
     rate: 0.5, ink: 0.04, slashDmg: 80, slashRange: 2.9, waveDmg: 32, chargeTime: 0.85, chopDmg: 130, chopWaveDmg: 85, chopInk: 0.1, waveSpeed: 24, waveRange: 15,

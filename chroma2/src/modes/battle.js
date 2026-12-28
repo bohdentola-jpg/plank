@@ -351,9 +351,10 @@ export class Battle {
     // ---- HUD
     if (this.state !== 'intro') this.hud.update(dt, this.camera, { aimTarget: this.control.aimTarget, pad: inp.usingPad, touch: inp.usingTouch, canZip: this.control.canZip, cov: this.rules ? null : this.tide(dt), time: this.timeLeft });
     this.net?.flush(dt);
+    this.hasMap = true;
     this.mapOpen = inp.action('map') && this.state !== 'intro';
     // click to lock pointer
-    if (!inp.locked && !inp.usingTouch && inp.mousePressed[0] && this.state !== 'intro') inp.lock();
+    if (!inp.locked && (inp.mousePressed[0] || (inp.usingTouch && !this.paused)) && this.state !== 'intro') inp.lock();
     this.hud.cover(!inp.locked && !inp.usingPad && !inp.usingTouch && this.state !== 'intro' && !this.paused && !this.autoplay && p.alive);
   }
 
@@ -371,6 +372,7 @@ export class Battle {
     this.app.post.resetGrade();
     this.hud.showPlayUI(false);
     this.hud.cover(false);
+    this.hud.splat.classList.remove('on');
     if (this.scene.fog) this.scene.fog.density *= 0.35;
     this.hud.hideBanner();
     if (this.rules) { this.hud.splat.classList.remove('on'); this.rules.hud.status(null); }

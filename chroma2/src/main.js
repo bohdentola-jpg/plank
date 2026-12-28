@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { Post } from './engine/post.js';
 import { Input } from './engine/input.js';
 import { Menus } from './ui/menus.js';
+import { archTime } from './world/arch.js';
+import { TouchControls } from './ui/touch.js';
 import { Plaza } from './modes/plaza.js';
 import { Battle } from './modes/battle.js';
 import { randomLook, migrateLook, STARTER_GEAR } from './actors/gear.js';
@@ -27,6 +29,7 @@ const noop = () => {};
 if (!audio) audio = { init: noop, sfx: noop, loop: () => ({ setVolume: noop, setPitch: noop, setPos: noop, stop: noop }), music: noop, setListener: noop, setVolume: noop, toggleMute: () => false, setMuted: noop };
 
 const SAVE_KEY = 'chroma-clash-2-profile-v1';
+const OLD_KEY = 'chroma-clash-profile-v1';
 const params = new URLSearchParams(location.search);
 const SIM_STEPS = Math.max(1, Math.min(12, parseInt(params.get('sim') || '1', 10) || 1));
 
@@ -43,7 +46,7 @@ function defaultProfile() {
 function loadProfile() {
   const d = defaultProfile();
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
+    const raw = localStorage.getItem(SAVE_KEY) || localStorage.getItem(OLD_KEY); // first run: carry over progress from the first game
     if (!raw) return d;
     const p = JSON.parse(raw);
     const out = { ...d, ...p, settings: { ...d.settings, ...(p.settings || {}) }, stats: { ...d.stats, ...(p.stats || {}) } };
@@ -81,6 +84,7 @@ class App {
     this.canvas = renderer.domElement;
     this.post = new Post(renderer);
     this.input = new Input(this.canvas);
+    this.touchUI = new TouchControls(this);
     this.audio = audio;
     this.profile = loadProfile();
     if (params.get('name')) { this.profile.name = params.get('name'); this.profile.created = true; }
@@ -435,6 +439,7 @@ class App {
     if (this.mode && !this.loadingNow) {
       try {
         const t0 = performance.now();
+        archTime(now / 1000);
         this.mode.update(dt);
         // QA: &sim=N runs N simulation steps per rendered frame (headless runs are GPU-bound)
         for (let i = 1; i < SIM_STEPS && this.mode && !this.loadingNow; i++) this.mode.update(dt);
@@ -450,6 +455,7 @@ class App {
         if (!this._errShown) { this._errShown = true; this.toast('Something went wrong — check the console.'); }
       }
     }
+    this.touchUI.update();
     this.input.endFrame();
     this.autoQuality(dt);
   }

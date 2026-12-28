@@ -3,6 +3,7 @@
 // tide locks) and ruin decor (vines, broken neon, rubble, puddles, laundry
 // lines, Pallor & Co. bleach barrels, high-water marks, streamers).
 import * as THREE from 'three';
+import { Arch } from '../world/arch.js';
 import { signTexture } from '../world/textures.js';
 import { canvasTexture, HFONT, BFONT, std, glowMat, part, rod, v3 } from '../story/kit.js';
 import { rockPile, makeSea } from '../world/seaside.js';
@@ -87,18 +88,15 @@ export function vines(c, p, n, len, w = 2, count = 3) {
     mesh.rotation.y = Math.atan2(n[0], n[2]);
   }
 }
+// leafy plants from the architecture kit, one small build per plant
+function greenery(c, fn) { const A = new Arch(); fn(A); A.build(c.decor); }
 // overgrown bush / ivy mound
 export function bush(c, p, s = 1) {
-  const leaf = c.mat('bushLeaf', () => std(0x5a7a40, 0.9));
-  const leaf2 = c.mat('bushLeaf2', () => std(0x6e8a48, 0.9));
-  for (let i = 0; i < 4; i++) part(c.decor, new THREE.IcosahedronGeometry(0.5 * s + R0() * 0.3 * s, 0), i % 2 ? leaf : leaf2, { pos: [p[0] + (R0() - 0.5) * s, p[1] + 0.3 * s + R0() * 0.3 * s, p[2] + (R0() - 0.5) * s], shadow: false });
+  greenery(c, (A) => A.bush(p[0], p[1] + 0.35 * s, p[2], 0.62 * s, { seed: Math.floor(R0() * 99) }));
 }
 // a scraggly tree that grew out of the paving
 export function wildTree(c, p, s = 1) {
-  const bark = c.mat('wildBark', () => std(0x5a4a3a, 0.9));
-  rod(c.decor, p, [p[0] + 0.3 * s, p[1] + 3.2 * s, p[2] + 0.2 * s], 0.16 * s, bark);
-  const leaf = c.mat('wildLeaf', () => std(0x6a8048, 0.9, 0, { flatShading: true }));
-  for (let i = 0; i < 5; i++) part(c.decor, new THREE.IcosahedronGeometry((0.9 + R0() * 0.6) * s, 0), leaf, { pos: [p[0] + (R0() - 0.5) * 2 * s, p[1] + (3.4 + R0()) * s, p[2] + (R0() - 0.5) * 2 * s], shadow: false });
+  greenery(c, (A) => A.tree(p[0], p[2], { y: p[1], h: 4.6 * s, r: 1.5 * s, seed: Math.floor(R0() * 99), trunk: 0x5a4a3a }));
 }
 // a neon sign with dead letters that flickers now and then
 export function brokenNeon(c, text, p, w, h, yaw, accent = '#ff4fa0', o = {}) {

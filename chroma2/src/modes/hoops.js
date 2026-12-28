@@ -1008,7 +1008,7 @@ export class HoopsRules {
       else msg = enemyHoop.open ? '<b>Hoop OPEN!</b> Face it within 16 m to line up a shot (2) · jump at the rim to DUNK (3)' : '<b>You have the ball!</b> Walk onto the enemy pad — the ball drips your ink — or pass (FIRE)';
       col = css[my];
     } else if (carrierTeam === my) { msg = enemyHoop.open ? `<b>${ball.carrier.name}</b> has the ball — the hoop is OPEN, get open!` : `<b>${ball.carrier.name}</b> has the ball — paint a fifth of the enemy pad to open the hoop!`; col = css[my]; }
-    else if (carrierTeam) { msg = `<b>${ball.carrier.name}</b> has the ball — splat them!`; col = css[carrierTeam]; alert = myHoop.open; }
+    else if (carrierTeam) { msg = `<b>${ball.carrier.name}</b> has the ball — splash them!`; col = css[carrierTeam]; alert = myHoop.open; }
     else msg = '<b>LOOSE BALL!</b> Grab the Glowball!';
     this.hud.status(msg, col, alert);
   }

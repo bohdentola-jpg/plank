@@ -84,7 +84,7 @@ export class Story {
     const fx = this.fx = new Particles(scene, 1300);
     const world = this.world = {
       scene, level: c.level, paint: c.paint, fx, colors: this.colors, audio: app.audio,
-      fighters: [], listener: new THREE.Vector3(), combatOn: true, canRespawn: false, dmgMul: this.effects.power,
+      fighters: [], listener: new THREE.Vector3(), combatOn: true, canRespawn: false, zipOn: false, flowOn: false, dmgMul: this.effects.power,
       onHit: (a, v, dmg) => this.onHit(a, v, dmg),
       onSplat: (v, a, kind) => this.onSplat(v, a, kind),
       onPlayerHurt: (dmg, a) => this.onPlayerHurt(dmg, a),
@@ -665,7 +665,7 @@ export class Story {
     // the Drab flee from the light
     for (const e of this.enemies) if (e.alive) e.die(this.player, 'clear');
     this.world.combatOn = false;
-    this.player.invuln = 999; // stray blobs still in flight can't splat the celebration
+    this.player.invuln = 999; // stray blobs still in flight can't splash the celebration
     app.audio?.sfx('core_get', { volume: 1 });
     app.audio?.music('story_clear');
     hud.banner('HUE CORE RECOVERED!', this.info.core, 4, true);
@@ -775,7 +775,7 @@ export class Story {
 
     // ---- dialogue + overlays
     const dialogWasOpen = hud.dialogBlocking;
-    const anyKey = inp.pressed('KeyE') || inp.pressed('Space') || inp.pressed('Enter') || inp.padPressed(0);
+    const anyKey = inp.pressed('KeyE') || inp.pressed('Space') || inp.pressed('Enter') || inp.padPressed(0) || inp.tPressed('tap');
     if (hud.dialogBlocking && (anyKey || inp.mousePressed[0]) && this.time - (this.dlgT || 0) > 0.3) hud.advance();
     if (this.state === 'clear') {
       this.clearT += dt;
@@ -856,7 +856,7 @@ export class Story {
     // ---- hub interaction
     if (this.isHub && this.state === 'play') {
       const it = !hud.dialogBlocking && p.alive && !this.endingLock ? this.nearestInteract() : null;
-      hud.prompt(it ? it.label : null, inp.usingPad ? 'X' : 'E');
+      hud.prompt(it ? it.label : null, inp.keyName('E', 'X'));
       if (it && !dialogWasOpen && !hud.dialogBlocking && inp.action('interact') && this.time - (this.overlayT || -9) > 0.25) this.interact(it);
     }
 
@@ -890,7 +890,7 @@ export class Story {
     const playing = this.state === 'play' && !hud.dialogBlocking;
     hud.reticle(playing && p.alive && (inp.locked || inp.usingPad), p.form === 'goo', this.control.aimTarget && !this.control.aimTarget.isPump ? this.control.aimTarget : null);
     hud.showPlay(!this.cine);
-    if (!inp.locked && inp.mousePressed[0] && !hud.clearOpen && !hud.overlayOpen) inp.lock();
+    if (!inp.locked && (inp.mousePressed[0] || inp.usingTouch) && !hud.clearOpen && !hud.overlayOpen) inp.lock();
     hud.cover(playing && !inp.locked && !inp.usingPad && p.alive && !this.endingLock);
     hud.update(dt);
   }

@@ -8,6 +8,7 @@ import { buildWeaponModel } from '../actors/character.js';
 import { WEAPONS, WEAPON_IDS, CLASSES } from '../actors/weapons.js';
 import { FURNITURE, box, cyl, sph, rbox, lathe, torus, mergeParts, wallpaperCanvas, floorCanvas } from './furniture.js';
 import { rng } from '../util.js';
+import { cityRing, forest } from './scenery.js';
 
 // ---------------------------------------------------------------- layout
 export const ROOM = { x0: -8, x1: 8, z0: -6, z1: 6, h: 3.8, t: 0.3 };
@@ -445,28 +446,14 @@ function buildCity(parent, kit) {
   for (let i = 0; x < 40; i++) { const w = 7 + R() * 7; building(x + w / 2, -32 - R() * 4, w, 9 + R() * 14, 14, i); x += w + 0.6; }
   for (let i = 0; i < 6; i++) building(30 + R() * 6, -26 + i * 10, 10, 8 + R() * 12, 9, i + 3);
   // far skyline ring
-  const far = new THREE.Group();
-  const bGeo = new THREE.BoxGeometry(1, 1, 1); bGeo.translate(0, 0.5, 0);
-  const bMats = [0xbfc9d9, 0xe6c9c0, 0xc0b7d9, 0xd9cfc0].map((c) => kit.std(c, 0.85, 0.05));
-  for (let i = 0; i < 46; i++) {
-    const a = (i / 46) * Math.PI * 2, dd = 120 + R() * 80;
-    const b = new THREE.Mesh(bGeo, bMats[i % 4]);
-    b.scale.set(14 + R() * 18, 25 + Math.pow(R(), 2) * 80, 14 + R() * 18);
-    b.position.set(Math.cos(a) * dd, gy, Math.sin(a) * dd); b.rotation.y = R() * 3;
-    far.add(b);
-  }
-  g.add(far);
+  cityRing(g, { seed: 17, n: 64, r0: 110, r1: 210, y: gy, hMin: 16, hMax: 100, lit: 0.3, night: 0.15, palette: [0xf3d9c4, 0xe6b9a8, 0xc3cbe8, 0xf6ead2, 0xb4d8d0, 0xdcc4ec] });
   // the Clash Tower on the skyline, pink beacon on top
   const tower = new THREE.Group(); tower.position.set(-38, gy, -95); g.add(tower);
   for (const [w, h, y, c] of [[22, 10, 0, 0xf0e4ff], [16, 12, 10, 0xe2d4ff], [11, 12, 22, 0xd4c4ff], [3.2, 7, 34, 0x9a96b2]]) { const m = new THREE.Mesh(box(w, h, w * 0.8), kit.std(c, 0.7)); m.position.y = y + h / 2; tower.add(m); }
   const beacon = new THREE.Mesh(sph(1.4, 16, 12), kit.glow(0xff2e88, 4)); beacon.position.y = 42; tower.add(beacon);
   const band = new THREE.Mesh(box(16.4, 1.4, 13), kit.glow(0xff2e88, 2)); band.position.y = 21; tower.add(band);
   // trees + street lamps along the sidewalk
-  const trunk = kit.std(0x7a5236, 0.9), leaves = [0x6cc551, 0x4fb04a, 0x86d45f, 0xff9ec7].map((c) => kit.std(c, 0.8));
-  for (const tx of [-9, -1.5, 7, 14]) {
-    const t = new THREE.Mesh(cyl(0.18, 0.26, 3.2, 8), trunk); t.position.set(tx, gy + 1.6, -10.5); g.add(t);
-    for (let i = 0; i < 4; i++) { const l = new THREE.Mesh(new THREE.IcosahedronGeometry(1.1 + R() * 0.6, 1), leaves[(tx === 7 ? 3 : i % 3)]); l.position.set(tx + (R() - 0.5) * 1.4, gy + 3.6 + R() * 1.2, -10.5 + (R() - 0.5) * 1.4); g.add(l); }
-  }
+  forest(g, [-9, -1.5, 7, 14].map((tx, i) => ({ x: tx, y: gy, z: -10.5, h: 6.4 + i % 2, s: 2.6 })), { shadow: true });
   for (const lx of [-5, 3, 11]) {
     const post = new THREE.Mesh(cyl(0.08, 0.12, 4.2, 8), kit.dark()); post.position.set(lx, gy + 2.1, -15.6); g.add(post);
     const head = new THREE.Mesh(sph(0.26, 12, 8), kit.glow(0xffe2a8, 3)); head.position.set(lx, gy + 4.3, -15.6); g.add(head);

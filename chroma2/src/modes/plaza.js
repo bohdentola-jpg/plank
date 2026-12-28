@@ -16,6 +16,10 @@ import { BOT_NAMES } from '../actors/bot.js';
 import { damp, dampAngle, rand, pick, clamp, COLOR_PAIRS, disposeScene } from '../util.js';
 import { SecretCove } from './cove.js';
 import { COVE } from '../world/cove.js';
+import { thumbImg, pumpThumbs } from '../ui/weaponthumbs.js';
+
+const TITLE_SPOT = new THREE.Vector3(1.6, 0, 17.6); // where your character poses on the title screen
+const TITLE_POSES = ['wave', 'pose', 'dance', 'tongue', 'think', 'cheer'];
 
 const NPC_LINES = [
   'Hold <b>SHIFT</b> to dive into your ink. You swim super fast and refill your tank!',
@@ -24,7 +28,7 @@ const NPC_LINES = [
   'Turf Rush is simple: whoever paints the most <b>floor</b> in 3 minutes wins!',
   'Your special meter fills as you paint. When it glows, hit <b>Q</b>!',
   'Every piece of gear has an ability. I stack Swim Speed. Zoom zoom.',
-  'A charger\'s laser sight gives them away. Follow the line!',
+  'A sniper\'s laser sight gives them away. Follow the line!',
   'Twin blasters can dodge-roll — tap JUMP while firing with a direction.',
   'A parasol weapon pops open a shield if you hold fire. Great against snipers.',
   'Hold to spin up a Whirlpool, then let it RIP.',
@@ -369,7 +373,9 @@ export class Plaza {
         <div class="ph-lvl">LV <b>${p.level}</b><div class="ph-xp"><i style="width:${Math.round(p.xp / this.app.xpFor(p.level) * 100)}%"></i></div></div>
       </div>
       <div class="ph-coins"><span class="coin">◉</span> ${p.coins.toLocaleString()}</div>
-      <div class="ph-weapon">${w.name}${this.app.tryWeapon ? ' <em>(trying)</em>' : ''}</div>`;
+      <div class="ph-drips"><svg viewBox="0 0 24 24"><path fill="#ffb818" stroke="#17132a" stroke-width="2" d="M12 2c3.6 5.2 7 8.4 7 12.8a7 7 0 0 1-14 0C5 10.4 8.4 7.2 12 2z"/></svg>${(p.drips || []).length}<small>/${GOLDEN_DRIPS.length}</small></div>
+      <div class="ph-weapon">${thumbImg(this.app, this.player.weapon.id)}${w.name}${this.app.tryWeapon ? ' <em>(trying)</em>' : ''}</div>`;
+    pumpThumbs(this.plazaHud);
   }
 
   toast(html) {
@@ -659,12 +665,13 @@ export class Plaza {
       if (this.newsLineT > 3.6) this.advanceNews(false);
       p.intent.mx = p.intent.mz = 0; p.intent.fire = p.intent.special = p.intent.sub = false;
     } else if (this.titleMode) {
-      const a = this.time * 0.06 + 0.6;
-      const r = 17 + Math.sin(this.time * 0.05) * 3;
-      this.camera.position.set(Math.sin(a * 0.7 - 0.35) * r, 3.4 + Math.sin(this.time * 0.11) * 1.6, 6 + Math.cos(a * 0.7 - 0.35) * r * 0.9);
-      this.camera.lookAt(0, 5.2, -6);
+      // your own Chromeleon out front with the whole square behind them
+      const t = this.time, H = TITLE_SPOT, wide = clamp(innerWidth / innerHeight, 0.5, 2.2), sx = wide > 1 ? -1.3 * Math.min(1.6, wide) / 1.5 : 0;
+      this.camera.position.set(H.x + sx + Math.sin(t * 0.13) * 0.35, 1.5 + Math.sin(t * 0.17) * 0.12, H.z + (wide > 1 ? 2.75 : 5.4) + Math.sin(t * 0.09) * 0.2);
+      this.camera.lookAt(H.x + sx * 0.75 + Math.sin(t * 0.13) * 0.1, wide > 1 ? 1.5 : 1.2, H.z - 3);
+      if (!this.posed) { this.posed = true; p.place(H.clone(), 0.15); }
+      if ((this.poseT = (this.poseT || 0) - dt) <= 0) { this.poseT = rand(4, 7); this.poseI = ((this.poseI ?? -1) + 1) % TITLE_POSES.length; if (TITLE_POSES[this.poseI] === 'tongue') { p.model.emote = null; p.model.doTongue(); } else p.model.emote = TITLE_POSES[this.poseI]; }
       p.intent.mx = p.intent.mz = 0;
-      p.model.emote = 'wave';
     } else if (this.uiOpen) {
       p.intent.mx = p.intent.mz = 0; p.intent.fire = p.intent.goo = p.intent.jump = p.intent.sub = p.intent.special = false;
       if (this.shopCam) {
@@ -684,11 +691,11 @@ export class Plaza {
       this.control.update(dt, p, w, true);
       if (inp.pressed('KeyE')) p.intent.special = false;
       if (inp.pressed('KeyT')) { p.model.doTongue(); app.audio?.sfx('tongue', { ...posOf(p.pos), volume: 0.6 }); }
-      if (!inp.locked && inp.mousePressed[0]) inp.lock();
+      if (!inp.locked && (inp.mousePressed[0] || inp.usingTouch)) inp.lock();
       const it = this.nearest();
       this.near = it;
       if (it) {
-        this.prompt.innerHTML = `<span class="key">${inp.usingPad ? 'X' : 'E'}</span> ${it.label}`;
+        this.prompt.innerHTML = `<span class="key">${inp.keyName('E', 'X')}</span> ${it.label}`;
         this.prompt.classList.add('on');
         if (inp.action('interact')) { p.intent.fire = false; p.intent.special = false; this.interact(it); }
       } else this.prompt.classList.remove('on');
@@ -745,7 +752,7 @@ export class Plaza {
 
   setTitleMode(on) {
     this.titleMode = on;
-    if (!on) { this.player.model.emote = null; this.rig.snap(this.player, this.player.yaw); this.plazaHud.classList.add('on'); this.updatePlazaHud(); }
+    if (!on) { this.player.model.emote = null; this.posed = false; if (this.opts.title) this.player.place(PLAZA_SPOTS.spawn.clone(), Math.PI); this.rig.snap(this.player, this.player.yaw); this.plazaHud.classList.add('on'); this.updatePlazaHud(); }
     else this.plazaHud.classList.remove('on');
   }
 

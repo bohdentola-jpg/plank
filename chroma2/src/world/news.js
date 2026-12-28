@@ -27,7 +27,7 @@ export class NewsStudio {
     x.fillStyle = gr; x.fillRect(0, 0, 1024, 512);
     x.fillStyle = 'rgba(255,255,255,0.14)';
     for (let i = 0; i < 26; i++) { x.beginPath(); x.arc(Math.random() * 1024, Math.random() * 512, 10 + Math.random() * 60, 0, Math.PI * 2); x.fill(); }
-    x.font = '150px "Lilita One", "Arial Black", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.font = '116px "Lilita One", "Arial Black", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
     x.lineWidth = 18; x.strokeStyle = '#1b1530'; x.strokeText('PRISM NEWS', 512, 200);
     x.fillStyle = '#ffd21a'; x.fillText('PRISM NEWS', 512, 200);
     const tex = new THREE.CanvasTexture(c);

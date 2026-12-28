@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""CHROMA CLASH game server.
+"""CHROMA CLASH 2 game server.
 
 Serves the repository root (the game shares the vendored three.js) and opens
-http://localhost:<port>/chroma/ in your browser. No-cache headers so updates
+http://localhost:<port>/chroma2/ in your browser. No-cache headers so updates
 always show after a refresh; picks the next free port if 8100 is busy.
 Run: python3 serve.py   (or: py serve.py on Windows)   --no-browser to skip opening.
 """
@@ -43,7 +43,7 @@ def main():
     if httpd is None:
         print('Could not find a free port. Close other game windows and retry.')
         return
-    url = f'http://localhost:{port}/chroma/'
+    url = f'http://localhost:{port}/chroma2/'
     print()
     print('  CHROMA CLASH')
     print(f'  Game is live at  {url}')

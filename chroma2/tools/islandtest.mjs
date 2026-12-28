@@ -30,7 +30,7 @@ const GROUPS = { a1: ORDER.slice(0, 3), a2: ORDER.slice(3, 6), a3: ORDER.slice(6
 const ALL = ['secret', 'hub', ...ORDER, 'cycle', 'migrate'];
 const run = args.filter((a) => !a.startsWith('--')).flatMap((a) => GROUPS[a] || [a]);
 const suites = run.length ? run : ALL;
-const KEY = 'chroma-clash-profile-v1';
+const KEY = 'chroma-clash-2-profile-v1';
 
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const page = await browser.newPage({ viewport: { width: 960, height: 540 } });

@@ -88,7 +88,8 @@ const CSS = `
 #story-hud .sh-dialog.radio .nxt { display: none; }
 #story-hud .sh-cover { inset: 0; display: grid; place-items: center; align-content: center; gap: 10px; background: rgba(13,11,24,.32); opacity: 0; transition: opacity .2s; }
 #story-hud .sh-cover.on { opacity: 1; }
-#story-hud .sh-cover div { font-size: 34px; -webkit-text-stroke: 5px var(--dk); paint-order: stroke fill; }
+#story-hud .sh-cover div { font-family: var(--hfont); font-weight: 900; font-size: 21px; background: var(--paper); color: var(--ink); border: 4px solid var(--ink); border-radius: 14px; padding: 12px 22px; box-shadow: 0 6px 0 var(--ink); }
+body.touch #story-hud .sh-cover { display: none; }
 #story-hud .sh-cover small { font-family: var(--bfont, Rubik, sans-serif); font-weight: 900; font-size: 14px; background: rgba(23,19,42,.85); padding: 6px 14px; border-radius: 999px; }
 #story-hud .sh-clear { inset: 0; display: grid; place-items: center; background: radial-gradient(circle at 50% 45%, rgba(23,19,42,.35), rgba(13,11,24,.82)); opacity: 0; transition: opacity .4s; }
 #story-hud .sh-clear.on { opacity: 1; pointer-events: all; }
@@ -188,7 +189,7 @@ const HTML = `
   <div class="sh-tip"></div>
   <div class="sh-prompt"></div>
   <div class="sh-toast"></div>
-  <div class="sh-cover"><div>CLICK TO PLAY</div><small>WASD move · SHIFT swim · SPACE jump · LMB paint · E interact · ESC menu</small></div>
+  <div class="sh-cover"><div>Click to play</div><small>WASD move · SHIFT swim · SPACE jump · LMB paint · E interact · ESC menu</small></div>
   <div class="sh-dialog"><div class="box"><div class="face"></div><div class="who"></div><div class="txt"></div><div class="nxt">▼ E / SPACE / CLICK</div></div></div>
   <div class="sh-clear"><div class="card"></div></div>
   <div class="sh-ov sh-shop"><div class="card"></div></div>

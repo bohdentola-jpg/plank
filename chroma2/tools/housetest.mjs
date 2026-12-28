@@ -24,7 +24,7 @@ const server = createServer(async (req, res) => {
 await new Promise((r) => server.listen(0, r));
 const BASE = `http://127.0.0.1:${server.address().port}/chroma2/`;
 const SHOTS = process.argv.includes('--shots');
-const KEY = 'chroma-clash-profile-v1';
+const KEY = 'chroma-clash-2-profile-v1';
 
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const errors = [];
@@ -113,7 +113,7 @@ n = await near();
 check('aiming at the pegboard targets the Spritzer', n?.kind === 'weapon' && n.id === 'spritzer', JSON.stringify(n));
 await pressE();
 await waitFor(() => window.__chroma.mode.held === 'spritzer', null, 15000);
-s = await ev(() => { const m = window.__chroma.mode, a = window.__chroma; return { held: m.held, wid: m.player.model.weaponId, prof: a.profile.weapon, saved: JSON.parse(localStorage.getItem('chroma-clash-profile-v1')).weapon, vis: m.armory.slots.find((x) => x.id === 'spritzer').model.visible, hud: document.querySelector('.ph-weapon')?.textContent }; });
+s = await ev(() => { const m = window.__chroma.mode, a = window.__chroma; return { held: m.held, wid: m.player.model.weaponId, prof: a.profile.weapon, saved: JSON.parse(localStorage.getItem('chroma-clash-2-profile-v1')).weapon, vis: m.armory.slots.find((x) => x.id === 'spritzer').model.visible, hud: document.querySelector('.ph-weapon')?.textContent }; });
 check('E grabs the Spritzer into the hand', s.held === 'spritzer' && s.wid === 'spritzer', JSON.stringify(s));
 check('grab sets + saves profile.weapon', s.prof === 'spritzer' && s.saved === 'spritzer', JSON.stringify(s));
 check('the display slot is now empty', s.vis === false && /Spritzer/.test(s.hud), JSON.stringify(s));

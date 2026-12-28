@@ -813,7 +813,7 @@ export const FURNITURE = {
     },
   },
   neon_sign: {
-    name: 'Neon Splat Sign', cat: 'lights', price: 900, kind: 'wall', w: 1.5, h: 1.0, dd: 0.06,
+    name: 'Neon Blot Sign', cat: 'lights', price: 900, kind: 'wall', w: 1.5, h: 1.0, dd: 0.06,
     desc: 'Glows in your ink color. Very fresh.',
     build(k) {
       const { g, add } = mk();
@@ -927,7 +927,7 @@ export const FURNITURE = {
     build(k) { const { g, add } = mk(); add(rbox(1.9, 0.015, 1.9, 0.006), k.picture('rugChecker', 192, 192, rugCanvas('checker', k), { roughness: 0.95 }), 0, 0.0075, 0); return { group: g }; },
   },
   rug_splat: {
-    name: 'Splat Rug', cat: 'rugs', price: 600, kind: 'rug', w: 2.5, d: 2.5, h: 0.02,
+    name: 'Blot Rug', cat: 'rugs', price: 600, kind: 'rug', w: 2.5, d: 2.5, h: 0.02,
     desc: 'A giant splat of your own ink color, now in fluffy form.',
     build(k) {
       const { g, add } = mk();

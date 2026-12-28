@@ -78,7 +78,7 @@ export class IslandStory extends Story {
     const fx = this.fx = new Particles(scene, 1300);
     const world = this.world = {
       scene, level: c.level, paint: c.paint, fx, colors: this.colors, audio: app.audio,
-      fighters: [], listener: new THREE.Vector3(), combatOn: true, canRespawn: false, dmgMul: this.effects.power,
+      fighters: [], listener: new THREE.Vector3(), combatOn: true, canRespawn: false, zipOn: false, flowOn: false, dmgMul: this.effects.power,
       onHit: (a, v, dmg) => this.onHit(a, v, dmg),
       onSplat: (v, a, kind) => this.onSplat(v, a, kind),
       onPlayerHurt: (dmg, a) => this.onPlayerHurt(dmg, a),

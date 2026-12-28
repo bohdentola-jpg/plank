@@ -112,6 +112,9 @@ export class Input {
     return Math.abs(v) < dz ? 0 : Math.sign(v) * (Math.abs(v) - dz) / (1 - dz);
   }
 
+  // the label shown for a key in prompts, for whatever the player is holding
+  keyName(key, pad) { return this.usingTouch ? '✋' : this.usingPad ? pad : key; }
+
   rumble(strong = 0.3, weak = 0.3, ms = 90) {
     if (this.usingPad) { try { this.pad?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak })?.catch?.(() => {}); } catch { /* unsupported */ } }
     else if (this.usingTouch && strong > 0.35) { try { navigator.vibrate?.(Math.min(ms, 40)); } catch { /* unsupported */ } }

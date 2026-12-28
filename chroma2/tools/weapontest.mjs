@@ -40,7 +40,7 @@ const server = createServer(async (req, res) => {
 });
 await new Promise((r) => server.listen(0, r));
 const BASE = `http://127.0.0.1:${server.address().port}/chroma2/`;
-const KEY = 'chroma-clash-profile-v1';
+const KEY = 'chroma-clash-2-profile-v1';
 const args = process.argv.slice(2);
 const flag = (n, d = null) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : d; };
 const ALL = ['sheet', 'wall', 'battle', 'rewards', 'collection', 'net'];
@@ -352,7 +352,7 @@ if (run.includes('collection')) {
     const a = window.__chroma;
     const r = a.grantRewards({ won: true, coins: 100, xp: 100, turf: 1500, kills: 3, deaths: 0, wtype: 'hose', specials: 2, dunks: 3, hoopPts: 11, mode: 'hoops', online: false, skill: 'hard' });
     const p = a.profile;
-    return { ach: r.ach.map((x) => x.id), prog: p.prog, saved: JSON.parse(localStorage.getItem('chroma-clash-profile-v1')).ach };
+    return { ach: r.ach.map((x) => x.id), prog: p.prog, saved: JSON.parse(localStorage.getItem('chroma-clash-2-profile-v1')).ach };
   });
   check('a hoops win with 3 dunks unlocks Dunk Contest, Hot Hand, Untouchable, Bot Buster', ['hoops_dunks3', 'hoops_10', 'flawless', 'hard_win', 'big_turf'].every((id) => s.ach.includes(id)), JSON.stringify(s.ach));
   check('per-class / per-mode counters are saved', s.prog.classWins.hose === 1 && s.prog.modeWins.hoops === 1 && s.saved.includes('hoops_dunks3'), JSON.stringify(s.prog));

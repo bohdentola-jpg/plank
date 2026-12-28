@@ -223,7 +223,7 @@ export class TongueSnack {
     const g = c.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, '#2b1f5c'); g.addColorStop(0.55, '#c8507a'); g.addColorStop(1, '#ffb070');
     c.fillStyle = g; c.fillRect(0, 0, W, H);
-    // ink splats you've earned
+    // ink blots you've earned
     for (const s of this.splats) {
       c.globalAlpha = s.a * 0.85; c.fillStyle = s.c;
       c.beginPath();

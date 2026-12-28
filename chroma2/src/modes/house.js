@@ -255,11 +255,11 @@ export class House {
       const dc = flat(s.center), df = flat(s.front);
       let score = Infinity, rayT = null;
       if (_ray.intersectBox(s.box, _v) && dc < 2.6) { score = dc * 0.1; rayT = _v.distanceTo(this.camera.position); }
-      else if (df < 1.15) score = 1 + df;
+      else if (df < 1.15) score = df < 0.7 && s.center.y < 1.3 && this.rig.pitch < -0.15 ? 0.1 : 1 + df; // low displays: standing at one and looking down is enough
       if (score < bs) {
         bs = score; bestRayT = rayT;
         const name = s.def.name;
-        const more = s.mine.length > 1 ? ` <span class="key">Z</span><span class="key">C</span> ${s.mine.indexOf(s.id) + 1}/${s.mine.length} ${s.def.cls.toLowerCase()}s` : '';
+        const more = s.mine.length > 1 ? ` <span class="key">Z</span><span class="key">C</span> ${s.mine.indexOf(s.id) + 1}/${s.mine.length} ${s.def.cls}` : '';
         best = { kind: 'weapon', slot: s, label: (this.held === s.id ? `Put back the <b>${name}</b>` : this.held ? `Swap for the <b>${name}</b>` : `Grab the <b>${name}</b>`) + more };
       }
     }
@@ -583,9 +583,9 @@ export class House {
       this.control.update(dt, p, w, true);
       const mv = inp.move();
       if (Math.hypot(mv.x, mv.y) > 0.4 || inp.action('jump') || inp.action('interact')) this.standUp();
-      if (!inp.locked && inp.mousePressed[0]) inp.lock();
+      if (!inp.locked && (inp.mousePressed[0] || inp.usingTouch)) inp.lock();
       if (inp.action('pause')) this.openPause();
-      this.prompt.innerHTML = `<span class="key">${inp.usingPad ? 'L' : 'W'}</span> Stand up`;
+      this.prompt.innerHTML = `<span class="key">${inp.keyName('W', 'L')}</span> Stand up`;
       this.prompt.classList.add('on');
       active = true;
     } else {
@@ -594,16 +594,16 @@ export class House {
       I.fire = I.goo = I.sub = I.special = false;
       if (inp.action('fire') && inp.locked && this.held && this.time > (this.tipT || 0)) { this.tipT = this.time + 5; this.toast('No painting indoors! Save it for the plaza.'); }
       if (inp.pressed('KeyT')) { p.model.doTongue(); app.audio?.sfx('tongue', { ...posOf(p.pos), volume: 0.6 }); }
-      if (!inp.locked && inp.mousePressed[0]) inp.lock();
+      if (!inp.locked && (inp.mousePressed[0] || inp.usingTouch)) inp.lock();
       const it = this.nearest();
       this.near = it;
       this.armory.highlight(it?.kind === 'weapon' ? it.slot : (!this.held && (this.nagT > 0 || p.pos.z > 2.5)) ? this.armory.slots.find((s) => s.owned && s.id === app.profile.weapon) || this.armory.slots.find((s) => s.owned) : null);
       if (it) {
-        this.prompt.innerHTML = `<span class="key">${inp.usingPad ? 'X' : 'E'}</span> ${it.label}`;
+        this.prompt.innerHTML = `<span class="key">${inp.keyName('E', 'X')}</span> ${it.label}`;
         this.prompt.classList.add('on');
         if (inp.action('interact')) this.interact(it);
         else if (it.kind === 'weapon') {
-          const dir = inp.pressed('KeyC') || inp.padPressed(15) || inp.padPressed(5) || inp.wheel > 0 ? 1 : inp.pressed('KeyZ') || inp.padPressed(14) || inp.padPressed(4) || inp.wheel < 0 ? -1 : 0;
+          const dir = inp.pressed('KeyC') || inp.tPressed('sub') || inp.padPressed(15) || inp.padPressed(5) || inp.wheel > 0 ? 1 : inp.pressed('KeyZ') || inp.padPressed(14) || inp.padPressed(4) || inp.wheel < 0 ? -1 : 0;
           if (dir) this.cycleSlot(it.slot, dir);
         }
       } else this.prompt.classList.remove('on');

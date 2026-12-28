@@ -1,5 +1,5 @@
 @echo off
-title CHROMA CLASH
+title CHROMA CLASH 2
 cd /d "%~dp0"
 set PY=
 py -V >nul 2>nul && set PY=py
@@ -15,7 +15,7 @@ if not defined PY (
   exit /b
 )
 echo.
-echo  Starting CHROMA CLASH with "%PY%"... your browser will open in a moment.
+echo  Starting CHROMA CLASH 2 with "%PY%"... your browser will open in a moment.
 echo.
 %PY% serve.py
 pause

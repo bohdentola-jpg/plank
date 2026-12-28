@@ -290,7 +290,7 @@ export class Tower {
       if (this.riding) { p.intent.mx = p.intent.mz = 0; p.intent.jump = p.intent.goo = false; }
       if (inp.pressed('KeyE')) p.intent.special = false;
       if (inp.pressed('KeyT')) { p.model.doTongue(); app.audio?.sfx('tongue', { ...posOf(p.pos), volume: 0.6 }); }
-      if (!inp.locked && inp.mousePressed[0]) inp.lock();
+      if (!inp.locked && (inp.mousePressed[0] || inp.usingTouch)) inp.lock();
       // number keys: ride straight to a floor while standing in the car
       if (this.inCar() && (e.state === 'idle' || e.state === 'opening')) {
         for (let i = 0; i < TOWER_FLOORS.length; i++) if (inp.pressed('Digit' + (i + 1))) { if (i !== e.floor) this.callTo(i, true); }
@@ -300,7 +300,7 @@ export class Tower {
       if (!this.riding && e.state === 'idle' && e.floor !== f && Math.abs(p.pos.x) < 2.2 && p.pos.z > CAR && p.pos.z < CAR + 2.6 && Math.abs(p.pos.y - floorY(f)) < 0.6) this.callTo(f, false);
       const it = this.riding ? null : this.nearest();
       if (it) {
-        this.prompt.innerHTML = `<span class="key">${inp.usingPad ? 'X' : 'E'}</span> ${it.label}`;
+        this.prompt.innerHTML = `<span class="key">${inp.keyName('E', 'X')}</span> ${it.label}`;
         this.prompt.classList.add('on');
         if (inp.action('interact')) { p.intent.fire = false; p.intent.special = false; this.interact(it); }
       } else this.prompt.classList.remove('on');

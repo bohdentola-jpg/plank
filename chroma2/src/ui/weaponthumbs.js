@@ -13,7 +13,7 @@ let inst = null;
 class WeaponThumbs {
   constructor(renderer) {
     this.r = renderer;
-    const S = this.size = 96;
+    const S = this.size = 144;
     this.queue = []; this.waiting = new Set();
     this.scene = new THREE.Scene();
     this.scene.add(new THREE.HemisphereLight(0xfff4e8, 0x6a5f80, 1.5));
