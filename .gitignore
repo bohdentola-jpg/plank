@@ -4,3 +4,4 @@ qa/
 .DS_Store
 chroma/qa/
 .claude/worktrees/
+chroma2/qa/

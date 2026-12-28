@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Chroma QA</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#000}canvas{display:block;width:100%;height:100%}</style>
+<script type="importmap">{ "imports": { "three": "../vendor/three.module.js" } }</script>
+</head><body>
+<script type="module">
+// Still-frame QA: builds a scene once, then qaView(name) renders single frames.
+import * as THREE from 'three';
+import { Post } from './src/engine/post.js';
+import { Environment } from './src/world/env.js';
+import { Dripkin, randomLook } from './src/actors/character.js';
+import { WEAPONS } from './src/actors/weapons.js';
+import { rng } from './src/util.js';
+const q = new URLSearchParams(location.search);
+const seed = +(q.get('seed') || 3); { const r = rng(seed); Math.random = r; }
+const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+const post = new Post(renderer); post.setSize(innerWidth, innerHeight, 1);
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 2000);
+const kind = q.get('scene') || 'stage', cols = (q.get('cols') || 'ff2e88,3cf03c').split(',').map((c) => '#' + c);
+let env, stage, views = {}, kids = [];
+const kid = (look, col, wid, x, y, z, yaw) => { const k = new Dripkin(look, col, wid); k.weaponType = WEAPONS[wid]?.type; k.root.position.set(x, y, z); k.root.rotation.y = yaw; k.lod.level = 0; scene.add(k.root); kids.push(k); return k; };
+if (kind === 'stage') {
+  const { buildStage, stageInfo } = await import('./src/world/stage.js');
+  const id = q.get('stage') || 'terminal', def = stageInfo(id);
+  env = new Environment(scene, renderer, def.sky || 'day');
+  const t0 = performance.now(); stage = buildStage(id, scene, renderer, env); console.log('[qa] built', id, Math.round(performance.now() - t0), 'ms tpm', stage.paint.tpm);
+  stage.paint.setColors(...cols); stage.decor.setTeamColors?.(...cols);
+  const L = stage.level, B = L.bounds, r = rng(seed), p = new THREE.Vector3();
+  for (let i = 0; i < +(q.get('splats') ?? 260); i++) {
+    p.set(B.minX + r() * (B.maxX - B.minX), 0, B.minZ + r() * (B.maxZ - B.minZ)); const h = L.heightAt(p.x, p.z).y; if (!Number.isFinite(h)) continue;
+    p.y = h + 0.05; stage.paint.splat(p, 0.6 + r() * 1.3, p.z + (r() - 0.5) * 14 < 0 ? 1 : 2, { drips: 2, phase: r() * 100 });
+  }
+  const s = new THREE.Vector3(0, def.spawnY, -def.spawnZ), W = Object.keys(WEAPONS), at = (x, z) => { const h = L.heightAt(x, z).y; return Number.isFinite(h) ? h : 0; };
+  for (let i = 0; i < 4; i++) kid(randomLook(r), cols[i % 2], W[(i * 5 + 1) % W.length], s.x - 2.4 + i * 1.6, at(s.x - 2.4 + i * 1.6, s.z + 3), s.z + 3, Math.PI * 0.9 + i * 0.1);
+  const far = Math.max(def.half?.x ?? def.half?.[0] ?? 30, 30);
+  views = { over: [[far * 1.1, 26, -def.spawnZ * 1.15], [0, 0, 0], 55], spawn: [[s.x + 1.2, s.y + 2.6, s.z - 5], [0, 0, 0], 62], kids: [[s.x + 0.4, s.y + 1.6, s.z + 0.2 - 1.4], [s.x, s.y + 0.8, s.z + 3], 50], mid: [[5, at(5, -9) + 2.4, -9], [-3, at(0, 0) + 0.6, 6], 62], low: [[-6, at(-6, -16) + 1.1, -16], [4, at(-6, -16) + 0.2, -4], 62] };
+} else if (kind === 'kids') {
+  env = new Environment(scene, renderer, q.get('sky') || 'day');
+  const f = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 0.4, 64), new THREE.MeshStandardMaterial({ color: 0xb8c4e8, roughness: 0.7 })); f.position.y = -0.2; f.receiveShadow = true; scene.add(f);
+  const { HATS, CLOTHES, SHOES } = await import('./src/actors/gear.js');
+  const W = (q.get('w') || 'spritzer,roller,longshot,bumbershoot,twin,inkblade').split(','), n = +(q.get('n') || 6), o = +(q.get('o') || 0), r = rng(seed);
+  for (let i = 0; i < n; i++) {
+    const look = randomLook(r); if (q.has('gear')) { look.hat = HATS[(i + o) % HATS.length].id; look.clothes = CLOTHES[(i + o) % CLOTHES.length].id; look.shoes = SHOES[(i + o) % SHOES.length].id; }
+    if (q.has('bare')) look.hat = 'none';
+    kid(look, cols[i % 2], q.has('nowep') ? null : W[i % W.length], (i - (n - 1) / 2) * 1.15, 0, 0, +(q.get('yaw') || 0.25));
+  }
+  const w = n * 0.62;
+  views = { front: [[0, 1.05, w * 1.55 + 0.6], [0, 0.72, 0], 40], back: [[0.8, 1.6, -w * 1.55 - 0.6], [0, 0.7, 0], 40], face: [[(-(n - 1) / 2) * 1.15 + 0.45, 1.25, 1.35], [(-(n - 1) / 2) * 1.15 + 0.1, 0.95, 0], 40], side: [[w * 1.8, 1, 0.2], [0, 0.7, 0], 40] };
+}
+env.setShadowExtent(kind === 'kids' ? 6 : 30);
+const states = { idle: { grounded: true }, run: { speed: 5.7, grounded: true }, aim: { grounded: true, aiming: true, firing: true, pitch: 0.05 }, air: { grounded: false, vy: 3, speed: 4 }, goo: { goo: true, grounded: true, speed: 4 } };
+window.qaKids = kids; window.qa = { scene, cam, post, env, stage, THREE, renderer };
+window.qaPose = (name, t = 1.2, extra = {}) => { for (const k of kids) { k.emote = null; const st = { ...states[name], ...extra, weapon: k.weaponId, wtype: k.weaponType }; for (let i = 0; i < 40; i++) k.update(t / 40, st); } };
+window.qaView = (name) => { const v = Array.isArray(name) ? name : views[name]; cam.position.set(...v[0]); cam.lookAt(...v[1]); cam.fov = v[2] || 60; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); for (const k of kids) k.lod.level = 0; const c = kind === 'kids' ? new THREE.Vector3() : cam.position.clone().lerp(new THREE.Vector3(...v[1]), 0.5); env.follow(c); env.update(0.5); stage?.decor.update?.(0.016, 1); stage?.paint.flush(renderer); post.render(scene, cam, 0.016); return renderer.info.render.triangles; };
+qaPose(q.get('pose') || 'idle');
+window.qaReady = true;
+</script></body></html>
