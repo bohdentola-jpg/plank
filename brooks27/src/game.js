@@ -48,6 +48,7 @@ export class Game {
     const f = this.fr; if (!f) return; const cine = this.cine; this.stage.draw(f, dt * (this.net ? 1 : this.slow), { me: this.me, lock: !!this.o.lock, vs: !!this.net, emotes: this.emote, cine: cine || null, cineK: this.cineK, close: !!cine });
     if (f.phase !== 'pre' && !this.paused) { this.buf.push(f); if (this.buf.length > 420) this.buf.shift(); }
     const p = this.me != null && f.ctrl[this.me] >= 0 ? f.ps[f.ctrl[this.me]] : f.holder >= 0 && this.me == null ? f.ps[f.holder] : null; const r = p && this.stage.roster[p.team][p.id]; const s = p && this.stat(p.team, p.id);
+    if (this.client && f.phase === 'live' && f.off === this.me && f.holder >= 0) { const q = f.ps[f.holder].slot; if (q >= 0 && (!this.labels || this.labels[q] !== -1)) this.relabel(f, { caught: !!this.labels }); }
     this.hud.update(f, { labels: this.labels, charge: this.charge, name: (q) => this.name(q.team, q.id), lock: this.o.lock, quiet: !!cine || this.mode !== 'play', pull: this.pullM, info: r ? { n: r.n, name: `${r.f} ${r.l}`, line: `${r.r === 'H' ? 'Handler' : 'Cutter'}, ${ovr(r)} overall${s && (s.G || s.A || s.B) ? `. ${s.G}G ${s.A}A ${s.B}B` : ''}`, e: Math.round(p.e * 100) } : null, hint: this.hint(f), wind: this.windLabel(), windA: this.windV ? atan2(this.windV[0], this.windV[1]) * -1 + this.stage.yaw + 0 : null });
   }
   windLabel() { const w = this.windV; if (!w) return ''; const v = hypot(...w) * 2.05; return `${Math.round(v)} mph`; }
@@ -124,7 +125,7 @@ ${st.length ? `<p class="ld">${st.map(esc).join('<br>')}</p>` : ''}<button class
     }
   }
   relabel(f, e) { // keep receiver buttons stable: only the catcher's button moves
-    const h = f.holder; const hs = h >= 0 ? f.ps[h].slot : -1; if (f.off !== this.me) { this.labels = null; return; } let L = this.labels; if (!L || !e.caught || L[hs] == null) { L = Array(7).fill(-1); let k = 0; for (let s = 0; s < 7; s++) if (s !== hs) L[s] = k++; } else { const free = L[hs]; for (let s = 0; s < 7; s++) if (s !== hs && L[s] === -1) L[s] = free; L[hs] = -1; } this.labels = L; this.charge = null;
+    const h = f.holder; const hs = h >= 0 ? f.ps[h].slot : -1; if (f.off !== this.me) { this.labels = null; return; } let L = this.labels; if (!L || !e.caught || L[hs] == null) { L = Array(7).fill(-1); let k = 0; for (let s = 0; s < 7; s++) if (s !== hs && k < 6) L[s] = k++; } else { const free = L[hs]; for (let s = 0; s < 7; s++) if (s !== hs && L[s] === -1) L[s] = free; L[hs] = -1; } this.labels = L; this.charge = null;
   }
 
   // ------------------------------------------------------------ controls
