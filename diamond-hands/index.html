@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Diamond Hands</title>
+<meta name="claude:search" content="Diamond Hands is a multiplayer 3D voxel mining game crossed with a casino, played with pretend money. Friends dig ore on a blocky island, sell it as prices move, then gamble together on slots, roulette, blackjack, a TNT crash game, mines, coin flips and pig races to pay a debt that grows every dawn. Block-building sandbox meets co-op gambling party game.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Cpath fill='%230f4a5c' d='M3 2h10l3 4-8 9-8-9z'/%3E%3Cpath fill='%2345cfdd' d='M4 3h8l2 3-6 7-6-7z'/%3E%3Cpath fill='%23e6ffff' d='M4 3h3v3H3z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+</head>
+<body class="titled">
+<canvas id="view" aria-label="Game view"></canvas>
+<div id="vignette"></div>
+
+<section id="title">
+  <div class="card">
+    <h1>Diamond<br>Hands</h1>
+    <p class="lede">Dig all day. Gamble all night. You and your friends owe the House, and the House collects at dawn.</p>
+    <p id="who"></p>
+    <label class="name">Your name <input id="name" type="text" maxlength="14" autocomplete="off" spellcheck="false" placeholder="High roller"></label>
+    <div class="picker"><span>Colour</span><div id="colors"></div></div>
+    <div class="picker"><span>Hat</span><div class="stepper"><button id="hat-prev" type="button" aria-label="Previous hat">‹</button><b id="hat-name"></b><button id="hat-next" type="button" aria-label="Next hat">›</button></div></div>
+    <button id="play" class="go big" type="button" disabled>Building the island</button>
+    <button id="resume" class="go quiet" type="button" hidden></button>
+    <p class="fine">Pretend money only. Nothing here can be bought or cashed out.</p>
+  </div>
+</section>
+
+<div id="hud" hidden>
+  <div id="status">
+    <div class="line"><b id="day"></b><span id="clock"></span></div>
+    <div id="sky"><i id="sun"></i></div>
+    <div class="line"><span id="owed"></span></div>
+    <div id="owed-bar"><i id="owed-fill"></i></div>
+  </div>
+  <div id="me"><div id="purse"></div><div id="hearts" role="img"></div></div>
+  <div id="haul" hidden><ul id="haul-list"></ul><span id="haul-sum"></span></div>
+  <ul id="feed"></ul>
+  <ul id="chat"></ul>
+  <form id="chat-form" hidden><input id="chat-in" type="text" maxlength="140" autocomplete="off" placeholder="Say something" aria-label="Chat"></form>
+  <div id="cross"></div>
+  <button id="prompt" type="button" hidden><kbd>E</kbd><span id="prompt-text"></span></button>
+  <div id="hint" hidden>Click to look around</div>
+  <div id="recall" hidden><i></i><span>Heading back to the casino</span></div>
+  <div id="bottom"><span id="held"></span><div id="hotbar"></div></div>
+  <div id="touch">
+    <div id="stick"><i></i></div>
+    <div class="pads"><button id="t-jump" type="button">Jump</button><button id="t-dig" type="button">Dig</button><button id="t-place" type="button">Place</button><button id="t-home" type="button">Home</button><button id="t-table" type="button">Friends</button></div>
+  </div>
+</div>
+<div id="floats"></div>
+<div id="banner" hidden></div>
+
+<aside id="panel" hidden>
+  <header><h2 id="panel-title"></h2><b id="panel-purse"></b><button id="panel-close" type="button" aria-label="Close">×</button></header>
+  <div id="panel-body"></div>
+</aside>
+
+<section id="pause" hidden>
+  <div class="card">
+    <h2>Taking five</h2>
+    <button id="unpause" class="go big" type="button">Back in</button>
+    <ul class="keys">
+      <li><kbd>W A S D</kbd> move, <kbd>Shift</kbd> run, <kbd>Space</kbd> jump</li>
+      <li><kbd>Left click</kbd> dig or hit, <kbd>Right click</kbd> place</li>
+      <li><kbd>1</kbd> to <kbd>9</kbd> or wheel pick an item</li>
+      <li><kbd>E</kbd> use a table, <kbd>H</kbd> hold to go home</li>
+      <li><kbd>Tab</kbd> friends, gifts, emotes, <kbd>T</kbd> chat</li>
+      <li><kbd>V</kbd> camera, <kbd>M</kbd> mute</li>
+    </ul>
+    <label class="slide">Look speed <input id="sens" type="range" min="0.3" max="2.5" step="0.1" value="1"></label>
+    <button id="mute" class="go quiet" type="button">Mute sound</button>
+  </div>
+</section>
+
+<section id="over" hidden>
+  <div class="card">
+    <h2>Foreclosed</h2>
+    <p id="over-sub"></p>
+    <ul id="awards"></ul>
+    <button id="again" class="go big" type="button">Run it back</button>
+  </div>
+</section>
+<div id="lost" hidden>Lost the table. <button id="reload" type="button">Reconnect</button></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

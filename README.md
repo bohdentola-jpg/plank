@@ -40,6 +40,8 @@ training camp; the playbook has 17 plays plus whatever you draw up yourself.
 | ![School builder](docs/school-builder.png) | ![Uniform lab](docs/uniform-lab.png) |
 | ![Touchdown celebration](docs/touchdown.png) | ![Defense](docs/defense.png) |
 
+**Also in this repo:** [Diamond Hands](diamond-hands/README.md), a separate multiplayer mining and casino game.
+
 ## Run it
 
 **Windows:** double-click **`play.bat`** — it finds Python, starts the server,
