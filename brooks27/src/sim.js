@@ -35,7 +35,7 @@ export class Match {
 
   // ------------------------------------------------------------ point setup
   pickLine(t, off) {
-    const want = [...this.lines[t][off ? 'O' : 'D']]; const lock = this.o.lock[t]; if (this.o.practice) return want;
+    const kind = this.pickK?.[t] || 'A'; const lock = this.o.lock[t]; let want = [...this.lines[t][kind === 'A' || kind === 'F' ? (off ? 'O' : 'D') : kind]]; if (kind === 'F') want = this.teams[t].players.map((p) => p).sort((a, b) => (this.energy[t + b.i] * 60 + b.a[off ? 8 : 10] * .5) - (this.energy[t + a.i] * 60 + a.a[off ? 8 : 10] * .5)).slice(0, 7).map((p) => p.i); if (this.o.practice) return want;
     const E = (i) => this.energy[t + i], rate = (i) => { const p = this.by[t][i]; return p ? p.a.reduce((a, b) => a + b, 0) / 13 : 0; };
     for (let k = 0; k < want.length; k++) { const id = want[k]; if (!this.by[t][id] || (E(id) < .52 && id !== lock)) { const p = this.by[t][id]; const alt = this.teams[t].players.filter((q) => !want.includes(q.i) && E(q.i) > .7 && (!p || q.r === p.r)).sort((a, b) => rate(b.i) + E(b.i) * 8 - rate(a.i) - E(a.i) * 8)[0]; if (alt) want[k] = alt.i; } }
     for (const p of this.teams[t].players) { if (want.length >= 7) break; if (!want.includes(p.i)) want.push(p.i); } return want.slice(0, 7);
@@ -49,7 +49,7 @@ export class Match {
       for (const p of this.teams[t].players) if (!L.includes(p.i)) this.energy[t + p.i] = min(1, this.energy[t + p.i] + .24);
     }
     this.assignRoles(); const D = this.side(d), puller = [...D].sort((a, b) => b.r.pow - a.r.pow)[0]; this.holder = puller; this.puller = puller; puller.x = 0; this.disc.mode = 'held'; this.matchup();
-    for (let t = 0; t < 2; t++) this.ctrl[t] = this.o.humans[t] ? (this.lockP(t) || (t === d ? puller : this.side(t)[0])) : null; this.lockOut = [0, 1].map((t) => !!(this.o.lock[t] && !this.lockP(t)));
+    for (let t = 0; t < 2; t++) this.ctrl[t] = this.o.humans[t] ? (this.o.lock[t] ? this.lockP(t) : (t === d ? puller : this.side(t)[0])) : null; this.lockOut = [0, 1].map((t) => !!(this.o.lock[t] && !this.lockP(t)));
     this.emit('point', { off: oTeam, puller: puller.id });
   }
   lockP(t) { return this.o.lock[t] ? this.ps.find((p) => p.team === t && p.id === this.o.lock[t]) : null; }
@@ -103,6 +103,7 @@ export class Match {
     const me = this.ctrl[t], h = this.holder;
     switch (c.t) {
       case 'set': if (c.o && OSETS.includes(c.o)) this.set[t].o = c.o; if (c.d && DSETS.includes(c.d)) this.set[t].d = c.d; break;
+      case 'line': if (['A', 'O', 'D', 'F'].includes(c.k)) { this.pickK = this.pickK || ['A', 'A']; this.pickK[t] = c.k; } break;
       case 'throw': if (this.phase === 'live' && h && h.team === t && h.act !== 'wind' && h === me) this.humanThrow(h, c); else if (this.phase === 'live' && h && h.team === t && this.o.lock[t]) { this.callFor = 1.6; this.emit('call', { t }); } break;
       case 'pull': if (this.phase === 'pull' && this.puller.team === t && !this.pullT) this.doPull(this.puller, c.pw, c.acc, c.aim || 0, c.bank || 0); break;
       case 'fake': if (this.phase === 'live' && h && h === me && !h.act) this.fake(h, c.k || 'bh'); break;
@@ -129,7 +130,7 @@ export class Match {
     if (!H && this.t > (this.o.fast ? .3 : 2.6) && !this.pullT) this.doPull(this.puller, clamp(.80 + (this.puller.r.pow - 75) * .004 + (this.rnd() - .5) * .14, .6, 1), (this.rnd() - .5) * .5, (this.rnd() - .5) * .3, (this.rnd() - .5) * .5);
     if (this.pullT && (this.pullT -= dt) <= 0) {
       this.pullT = 0; const p = this.puller, a = this.pullA, dr = this.dir[p.team]; const dist = 42 + a.pw * (24 + (p.r.pow - 70) * .22), tx = clamp(a.aim * 24 + a.acc * 13, -40, 40), tz = p.z + dr * dist;
-      const from = { x: p.x - .3, y: 1.5, z: p.z + dr * .6 }; const s = solve(from, tx, tz, { loft: .95, bank: a.bank * .5, spin: p.lefty ? -1 : 1, yc: .15, vmax: 42 }); this.release(p, from, s, null, 'pull'); this.phase = 'pulled'; this.t = 0; this.stats[p.team + p.id].Pull++; this.emit('pull', { p: p.id, t: p.team, pw: a.pw }); this.defT = 0;
+      const from = { x: p.x + dr * .5 * (p.lefty ? -1 : 1), y: 1.3, z: p.z + dr * .6 }; const s = solve(from, tx, tz, { loft: .95, bank: a.bank * .5, spin: p.lefty ? -1 : 1, yc: .15, vmax: 42 }); this.release(p, from, s, null, 'pull'); this.phase = 'pulled'; this.t = 0; this.stats[p.team + p.id].Pull++; this.emit('pull', { p: p.id, t: p.team, pw: a.pw }); this.defT = 0;
     }
   }
   doPull(p, pw, acc, aim, bank) { this.pullA = { pw, acc, aim, bank }; this.pullT = .62; this.startAct(p, 'pullwind', .9, { hand: 'bh' }); this.emit('whistle', {}); }

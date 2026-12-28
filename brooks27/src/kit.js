@@ -64,7 +64,7 @@ export function jerseyTexture(k, num, name) {
     const w = g.measureText(s).width; g.save(); g.translate(x, y); if (w > max) g.scale(max / w, 1);
     g.lineWidth = px * .09; g.strokeStyle = out; g.strokeText(s, 0, 0); g.fillStyle = k.num; g.fillText(s, 0, 0); g.restore();
   };
-  put(k.wm, 256, 268, 92, 300); put(String(num), 256, 392, 150, 200);
+  put(k.wm, 256, 268, 84, 226); put(String(num), 256, 392, 150, 200);
   if (name) put(name.toUpperCase(), 768, 140, 66, 310);
   put(String(num), 768, 320, 280, 300);
   return tex(c);
