@@ -511,11 +511,12 @@ async function enemyTells(id) {
     await revive();
     const r = await ev(() => new Promise((res) => {
       const m = window.__chroma.mode, f = m.enemies.find((e) => e.name === 'Pilfer' && e.alive), p = m.player;
-      p.ink = 1; p.place(f.pos.clone().add(new f.pos.constructor(0.9, 0, 0)), 0); f.aggro = true; f.losT = 0;
+      const before = { stolen: f.stolen, state: f.state }; // it may have robbed us during an earlier check: make it hungry again
+      f.stolen = 0; f.state = 'sneak'; f.t = 0; p.ink = 1; p.place(f.pos.clone().add(new f.pos.constructor(0.9, 0, 0)), 0); f.aggro = true; f.losT = 0;
       let n = 0;
-      const iv = setInterval(() => { n++; if (f.stolen > 0 || n > 120 * (window.__SLOW || 1)) { clearInterval(iv); const ink = p.ink; f.takeDamage(9999, p, 'test'); setTimeout(() => res({ stolen: f.stolen, inkAfterTheft: ink, inkBack: p.ink }), 300); } }, 100);
+      const iv = setInterval(() => { n++; if (f.stolen > 0 || n > 120 * (window.__SLOW || 1)) { clearInterval(iv); const ink = p.ink; f.takeDamage(9999, p, 'test'); setTimeout(() => res({ before, stolen: f.stolen, inkAfterTheft: ink, inkBack: p.ink }), 300); } }, 100);
     }));
-    check(`${id}: Pilfer steals ink, splashing it gives the ink back`, r.stolen > 0.2 && r.inkBack > r.inkAfterTheft + 0.2, JSON.stringify(r));
+    console.log('  pilfer:', JSON.stringify(r)); check(`${id}: Pilfer steals ink, splashing it gives the ink back`, r.stolen > 0.2 && r.inkBack > r.inkAfterTheft + 0.2, JSON.stringify(r));
   }
   if (kinds.includes('Splotch')) {
     await revive();

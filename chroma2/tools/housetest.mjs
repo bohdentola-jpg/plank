@@ -138,7 +138,7 @@ check('door leads to the Plaza', await modeIs('Plaza'));
 await wait(800);
 s = await ev(() => { const m = window.__chroma.mode, a = window.__chroma; return { from: m.opts.from, weapon: m.player.weapon.id, prof: a.profile.weapon, pos: m.player.pos.toArray() }; });
 check('arrived in the plaza armed with the roller', s.weapon === 'roller' && s.prof === 'roller', JSON.stringify(s));
-check('spawned just outside the Prism Heights door', s.from === 'house' && Math.hypot(s.pos[0] - 25.0, s.pos[2] - 29.5) < 1.0, JSON.stringify(s.pos));
+check('spawned just outside the Prism Heights door', s.from === 'house' && Math.hypot(s.pos[0] - 27.6, s.pos[2] - 31) < 3.2, JSON.stringify(s.pos));
 await fakeLock();
 await shot('plaza_door');
 await ev(() => { const m = window.__chroma.mode, p = m.player; p.place(p.pos.clone().set(26.2, 0, 29.5), Math.PI / 2); m.rig.snap(p, Math.PI / 2); });

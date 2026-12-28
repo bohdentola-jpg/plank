@@ -630,3 +630,4 @@ body.touch .hud-weapon, body.touch .keys, body.touch #house-hint { display: none
 .hthumb, .hc-big { background: var(--f1); }
 .lvup, .mode-pill.live { color: var(--ink); }
 .shop-count b, .ctile b { color: var(--t); }
+@media (max-height: 800px) { .hc-big { height: 96px; } .hc-big.style { height: 84px; } .hc-detail { gap: 7px; padding: 12px; overflow-y: auto; } .hc-detail .btn { padding: 9px 16px; } }

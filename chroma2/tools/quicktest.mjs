@@ -18,6 +18,7 @@ const transport = real ? '' : '&net=local';
 const proxy = (real) && process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY, bypass: '127.0.0.1,localhost' } : undefined;
 const browser = await chromium.launch({ proxy, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-features=WebRtcHideLocalIpsWithMdns'] });
 const ctx = await browser.newContext({ viewport: { width: 1000, height: 640 } });
+ctx.setDefaultTimeout(180000); // software GL on a busy machine can take a long time per frame
 const errors = [];
 let pass = 0, fail = 0;
 const check = (name, ok, extra = '') => { if (ok) { pass++; console.log('  ok  ', name, extra); } else { fail++; console.log('  FAIL', name, extra); } };
