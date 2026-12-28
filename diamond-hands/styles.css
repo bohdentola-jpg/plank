@@ -38,6 +38,8 @@ input::placeholder { color: #a3686c; }
 .stepper { display: flex; align-items: center; } .stepper b { width: 120px; text-align: center; } .stepper button { width: 44px; height: 40px; background: var(--deep); font-size: 24px; line-height: 1; }
 .fine { font-size: 13px; color: var(--dim); }
 
+.share { position: fixed; top: 16px; right: 16px; z-index: 5; --claude-color: #fff3d6; --claude-background: #5a1022; --claude-height: 40px; }
+
 /* hud */
 #hud { position: fixed; inset: 0; pointer-events: none; }
 #hud button, #hud input { pointer-events: auto; }

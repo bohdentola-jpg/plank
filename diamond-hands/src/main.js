@@ -93,7 +93,7 @@ const app = {
   sfx, now, act: (a) => net?.action(a), get S() { return S; }, get me() { return S?.p[myUid]; }, closePanel, closeChat,
   online: () => Object.values(S.p).filter((p) => p.peer),
   inviteText: () => net.kind === 'server' ? `Anyone who opens ${location.origin} joins this table. If that says localhost, give friends the Wi-Fi address shown in the server window.`
-    : net.kind === 'room' ? 'Everyone who opens this page joins the same table. Use Share on this artifact to invite people.' : 'You are playing solo. To play together, share this page as an artifact or run serve.py and send the address it prints.',
+    : net.kind === 'room' ? 'Everyone who opens this page joins the same table. The Share button is on the pause screen. Whoever owns the page, or can edit it, has to be here to run the table.' : 'You are playing solo. To play together, share this page as an artifact or run serve.py and send the address it prints.',
 };
 const ui = new UI(app);
 
