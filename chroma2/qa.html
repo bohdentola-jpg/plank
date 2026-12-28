@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>Chroma QA</title>
-<style>html,body{margin:0;height:100%;overflow:hidden;background:#000}canvas{display:block;width:100%;height:100%}</style>
+<link rel="stylesheet" href="fonts/fonts.css"><style>html,body{margin:0;height:100%;overflow:hidden;background:#000}canvas{display:block;width:100%;height:100%}</style>
 <script type="importmap">{ "imports": { "three": "../vendor/three.module.js" } }</script>
 </head><body>
 <script type="module">
@@ -13,6 +13,7 @@ import { WEAPONS } from './src/actors/weapons.js';
 import { rng } from './src/util.js';
 const q = new URLSearchParams(location.search);
 const seed = +(q.get('seed') || 3); { const r = rng(seed); Math.random = r; }
+await Promise.all(['900 40px Unbounded','700 40px Rubik','40px "Rubik Mono One"','40px "Rubik Wet Paint"','40px "Lilita One"'].map((f) => document.fonts.load(f).catch(() => 0)));
 const renderer = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 document.body.appendChild(renderer.domElement);
@@ -36,6 +37,12 @@ if (kind === 'stage') {
   for (let i = 0; i < 4; i++) kid(randomLook(r), cols[i % 2], W[(i * 5 + 1) % W.length], s.x - 2.4 + i * 1.6, at(s.x - 2.4 + i * 1.6, s.z + 3), s.z + 3, Math.PI * 0.9 + i * 0.1);
   const far = Math.max(def.half?.x ?? def.half?.[0] ?? 30, 30);
   views = { over: [[far * 1.1, 26, -def.spawnZ * 1.15], [0, 0, 0], 55], spawn: [[s.x + 1.2, s.y + 2.6, s.z - 5], [0, 0, 0], 62], kids: [[s.x + 0.4, s.y + 1.6, s.z + 0.2 - 1.4], [s.x, s.y + 0.8, s.z + 3], 50], mid: [[5, at(5, -9) + 2.4, -9], [-3, at(0, 0) + 0.6, 6], 62], low: [[-6, at(-6, -16) + 1.1, -16], [4, at(-6, -16) + 0.2, -4], 62] };
+} else if (kind === 'plaza') {
+  const { buildPlaza } = await import('./src/world/plaza.js'); await document.fonts?.ready;
+  env = new Environment(scene, renderer, 'sunset'); const t0 = performance.now(); const pz = buildPlaza(scene, renderer, env); console.log('[qa] built plaza', Math.round(performance.now() - t0), 'ms');
+  pz.paint.setColors(...cols); stage = { paint: pz.paint, level: pz.level, decor: { update: () => pz.decor.update(12, 0.016) } }; window.qaPz = pz;
+  kid(randomLook(rng(seed)), cols[0], 'spritzer', 0.6, 0, 19, Math.PI + 0.4);
+  views = { spawn: [[0.5, 2.4, 25.5], [0, 2.6, 5], 66], over: [[34, 26, 40], [-4, 2, -4], 55], court: [[-9, 0.6, 14.5], [0, 2, 3], 60], east: [[8, 2, 2], [30, 4, -10], 62], west: [[-10, 2, 2], [-30, 4, -8], 62], tower: [[0, 3.2, -14], [0, 12, -32], 70], home: [[20, 2, 33], [28, 2.4, 30], 60], yard: [[0, 3, 33], [0, 2, 45], 65], gal: [[26, 6.8, 18], [18, 5, -10], 66], weapons: [[0, -57.2, 5.6], [0, -58.4, -3], 70], gear: [[34, -57.2, 6], [34, -58.4, -3], 72], alley: [[-26, 1.8, 19], [-40, 1, 19], 60] };
 } else if (kind === 'kids') {
   env = new Environment(scene, renderer, q.get('sky') || 'day');
   const f = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 0.4, 64), new THREE.MeshStandardMaterial({ color: 0xb8c4e8, roughness: 0.7 })); f.position.y = -0.2; f.receiveShadow = true; scene.add(f);

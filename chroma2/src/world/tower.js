@@ -149,7 +149,7 @@ export function buildTower(scene, renderer, env, opts = {}) {
   level.build();
   paint.finalize();
   paint.bakeAO((p) => level.sdf(p));
-  const mats = levelMaterials(paint);
+  const mats = levelMaterials(paint, level);
   level.buildMeshes(mats, scene);
   const decor = buildTowerDecor(scene, kiosks, opts);
   return { level, paint, mats, decor, kiosks, bounds: { minX: -HALF, maxX: HALF, minZ: -HALF, maxZ: HALF } };

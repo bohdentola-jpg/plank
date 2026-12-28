@@ -7,6 +7,7 @@
 // All coordinates are plaza coordinates (the tower view passes an offset).
 import * as THREE from 'three';
 import { rng } from '../util.js';
+import { cityMaterial } from './arch.js';
 
 export const WATER_Y = -3.2;
 const CENTER = new THREE.Vector2(0, -62);
@@ -244,6 +245,9 @@ export function buildIslandSurround(parent, opts = {}) {
 
   // ---- island ground (streets) inside the coast
   const shape = new THREE.Shape(COAST.map(([x, z]) => new THREE.Vector2(x, -z)));
+  if (!tower) { // the plaza brings its own (terraced) ground
+    const h = new THREE.Path(); h.moveTo(-47.9, 47.9); h.lineTo(47.9, 47.9); h.lineTo(47.9, -49.9); h.lineTo(-47.9, -49.9); h.closePath(); shape.holes.push(h);
+  }
   const groundGeo = new THREE.ShapeGeometry(shape, 1);
   groundGeo.rotateX(-Math.PI / 2);
   const ground = new THREE.Mesh(groundGeo, std(tower ? 0x4a4658 : 0xb9aea4, 0.95, 0));
@@ -334,12 +338,7 @@ export function buildIslandSurround(parent, opts = {}) {
 
   // ---- city blocks between the plaza and the seawall
   {
-    const sets = [0, 1, 2].map((k) => {
-      const tex = windowTexture(31 + k * 13, 0.3, k !== 2);
-      tex.repeat.set(2, 3);
-      textures.push(tex);
-      return { mat: new THREE.MeshStandardMaterial({ color: [0xd9c7bc, 0xc6bfd8, 0xd6cfbf][k], roughness: 0.75, metalness: 0.08, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: tower ? 0.7 : 0.55 }), list: [] };
-    });
+    const sets = [{ mat: cityMaterial({ lit: tower ? 0.5 : 0.34, night: tower ? 0.7 : 0.2 }), list: [] }];
     const roofs = [];
     const tops = [];
     const CELL = 24;
@@ -358,7 +357,7 @@ export function buildIslandSurround(parent, opts = {}) {
         // low warehouses along the shore, so the sea shows from up high
         const cd = coastDist(cx, cz);
         if (cd < 34) h = 6 + (h - 6) * Math.max(0.15, cd / 34);
-        const set = sets[Math.floor(R() * 3)];
+        const set = sets[0]; R();
         set.list.push([cx, cz, w, h, d, (R() - 0.5) * 0.12]);
         if (R() < 0.45) roofs.push([cx + (R() - 0.5) * w * 0.4, h, cz + (R() - 0.5) * d * 0.4, R() < 0.5 ? 'tank' : 'box']);
         if (h > 30) tops.push([cx, h + 0.9, cz]);
@@ -374,7 +373,7 @@ export function buildIslandSurround(parent, opts = {}) {
       g.add(im);
     }
     // rooftop water tanks + plant rooms
-    const tankG = new THREE.CylinderGeometry(1.4, 1.4, 2.6, 10); tankG.translate(0, 1.3 + 1.4, 0);
+    const tankG = new THREE.CylinderGeometry(1.4, 1.4, 2.6, 10); tankG.translate(0, 1.3, 0);
     const boxG = new THREE.BoxGeometry(4, 2, 3); boxG.translate(0, 1, 0);
     const tanks = roofs.filter((r) => r[3] === 'tank'), boxes = roofs.filter((r) => r[3] !== 'tank');
     const tim = new THREE.InstancedMesh(tankG, std(0x8a6a50, 0.8), Math.max(1, tanks.length));

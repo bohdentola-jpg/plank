@@ -16,11 +16,15 @@ float vn(vec2 p) {
   vec2 i = floor(p), f = fract(p), u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
   return mix(mix(h21(i), h21(i + vec2(1, 0)), u.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), u.x), u.y);
 }
-// billowed noise: rounded, puffy tops
+// soft cumulus: warped layers with rounded lumps along the edges
+float lump(vec2 p) {
+  vec2 i = floor(p), f = fract(p); float m = 0.0;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), o = vec2(h21(i + g), h21(i + g + 7.7)) * 0.7 + 0.15; vec2 d = g + o - f; m += exp(-7.0 * dot(d, d)); }
+  return m;
+}
 float puff(vec2 p) {
-  float s = 0.0, a = 0.55;
-  for (int i = 0; i < 4; i++) { float n = abs(vn(p) * 2.0 - 1.0); s += a * mix(vn(p + 9.1), sqrt(n), 0.4); p = mat2(1.62, 1.18, -1.18, 1.62) * p + 3.7; a *= 0.5; }
-  return s;
+  p += (vec2(vn(p * 0.9 + 3.1), vn(p * 0.9 + 8.7)) - 0.5) * 0.7;
+  return vn(p * 0.75) * 0.62 + vn(p * 1.6 + 5.0) * 0.24 + (lump(p * 2.3) - 0.45) * 0.17 + (lump(p * 5.1 + 2.0) - 0.45) * 0.075 + vn(p * 11.0) * 0.05 + 0.1;
 }
 void main() {
   vec3 d = normalize(vDir), S = normalize(uSunDir);
@@ -37,11 +41,11 @@ void main() {
     // two decks: big cumulus low down, thin streaks high up
     vec2 cp = d.xz / (y + 0.16) * 1.15 + vec2(uTime * 0.007, uTime * 0.003);
     vec2 toSun = normalize(S.xz + 1e-3) * 0.16;
-    float cov = 0.60 - uClouds * 0.16;
+    float cov = 0.68 - uClouds * 0.17;
     float a = puff(cp), b = puff(cp + toSun);
-    float m = smoothstep(cov, cov + 0.11, a);
-    float lit = clamp(0.62 + (a - b) * 3.4, 0.0, 1.0);
-    float body = smoothstep(cov, cov + 0.32, a);
+    float m = smoothstep(cov, cov + 0.085, a);
+    float lit = clamp(0.6 + (a - b) * 3.0, 0.0, 1.0);
+    float body = smoothstep(cov, cov + 0.3, a);
     vec3 cc = mix(uCloudShade, uCloudColor, clamp(lit * 1.05 - body * 0.22, 0.0, 1.0));
     cc += uSunColor * (pow(sd, 10.0) * 0.7 * (1.0 - body) + pow(sd, 3.0) * 0.10);
     float fade = smoothstep(0.015, 0.16, y);
@@ -57,6 +61,12 @@ export const SKIES = {
     zenith: 0x1668e8, horizon: 0xa9e1ff, ground: 0x6d97a8, sun: 0xfff0d0, sunDir: [0.45, 0.66, 0.38],
     cloud: 0xffffff, cloudShade: 0x9db9ea, clouds: 0.85, sunI: 4.4, hemiSky: 0xc4e4ff, hemiGround: 0xa58e78, hemiI: 0.42,
     fog: 0xb6e0f8, fogD: 0.0026, envI: 0.9, exposure: 1.0,
+  },
+  // the plaza's evening: the sun comes from over the sea and lights the square's shopfronts
+  sunset: {
+    zenith: 0x3a62d8, horizon: 0xffb68c, ground: 0x8a6a78, sun: 0xffd29a, sunDir: [-0.62, 0.52, 0.42],
+    cloud: 0xfff3e2, cloudShade: 0xd48cb0, clouds: 0.72, sunI: 4.4, hemiSky: 0xffdccf, hemiGround: 0x9a7486, hemiI: 0.55,
+    fog: 0xf8c4a8, fogD: 0.0026, envI: 0.95, exposure: 1.04,
   },
   golden: {
     zenith: 0x4a55c8, horizon: 0xffb98a, ground: 0x8a6a78, sun: 0xffc888, sunDir: [-0.55, 0.34, -0.45],

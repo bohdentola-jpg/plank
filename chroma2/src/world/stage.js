@@ -67,7 +67,7 @@ export function buildStage(id, scene, renderer, env) {
   paint.finalize();
   paint.bakeAO((p) => level.sdf(p));
   const used = new Set([...def.sym, ...def.mirrored].flatMap((e) => [e[3].mat, e[3].topMat]));
-  const mats = { ...levelMaterials(paint), ...extraMaterials(paint, used) };
+  const mats = { ...levelMaterials(paint, level), ...extraMaterials(paint, used) };
   level.buildMeshes(mats, scene);
 
   // spawn points

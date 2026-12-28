@@ -1,0 +1,9 @@
+/* Self-hosted fonts (SIL Open Font License 1.1, see OFL.txt) */
+@font-face { font-family: 'Unbounded'; font-weight: 700 800; font-display: swap; src: url(unbounded-latin-800-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Unbounded'; font-weight: 900; font-display: swap; src: url(unbounded-latin-900-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Rubik'; font-weight: 400 500; font-display: swap; src: url(rubik-latin-500-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Rubik'; font-weight: 600 700; font-display: swap; src: url(rubik-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Rubik'; font-weight: 800 900; font-display: swap; src: url(rubik-latin-900-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Rubik Mono One'; font-display: swap; src: url(rubik-mono-one-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Rubik Wet Paint'; font-display: swap; src: url(rubik-wet-paint-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Lilita One'; font-display: swap; src: url(lilita-one-latin-400-normal.woff2) format('woff2'); }

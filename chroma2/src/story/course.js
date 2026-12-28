@@ -326,7 +326,7 @@ export class Course {
     P.finalize();
     P.bakeAO((p) => L.sdf(p));
     P.setColors(colors[1], colors[2]);
-    const mats = this.mats = levelMaterials(P);
+    const mats = this.mats = levelMaterials(P, [...L.solids.flatMap((s) => [s.mat, s.topMat]), ...this.dyns.map((d) => d.base)]);
     const glow = this.def.glowInk || 0;
     mats.ghost = { material: ghostMaterial(P, glow > 0), uvScale: 2 };
     const t = getTex('corrugated', {});

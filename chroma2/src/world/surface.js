@@ -54,15 +54,18 @@ export function drawHeight(n, draw, soft = 1) {
 export function blur(h, n, r) {
   r = Math.round(r);
   if (r < 1) return h;
-  let a = h;
-  for (const [dx, dy] of [[1, 0], [0, 1]]) {
-    const b = new Float32Array(n * n);
-    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-      let s = 0;
-      for (let k = -r; k <= r; k++) s += a[((y + dy * k + n) % n) * n + ((x + dx * k + n) % n)];
-      b[y * n + x] = s / (2 * r + 1);
-    }
-    a = b;
+  const w = 2 * r + 1, k = 1 / w;
+  // box blur with a running sum, wrapping at the edges: rows, then columns
+  const t = new Float32Array(n * n), a = new Float32Array(n * n), sum = new Float64Array(n);
+  for (let y = 0; y < n; y++) {
+    const o = y * n; let s = 0;
+    for (let i = -r; i <= r; i++) s += h[o + ((i % n) + n) % n];
+    for (let x = 0; x < n; x++) { t[o + x] = s * k; s += h[o + (x + r + 1) % n] - h[o + (x - r + n) % n]; }
+  }
+  for (let i = -r; i <= r; i++) { const o = (((i % n) + n) % n) * n; for (let x = 0; x < n; x++) sum[x] += t[o + x]; }
+  for (let y = 0; y < n; y++) {
+    const o = y * n, add = ((y + r + 1) % n) * n, sub = ((y - r + n) % n) * n;
+    for (let x = 0; x < n; x++) { a[o + x] = sum[x] * k; sum[x] += t[add + x] - t[sub + x]; }
   }
   return a;
 }

@@ -118,7 +118,7 @@ const MAKERS = {
   plazaTiles({ size = 1024 }) {
     const n = size, g = 8, w = n / g, a = noise(n, 6, 4), b = noise(n, 96, 6, 1);
     const { h, idAt, lev } = tileField(n, g, g, 3, 12, { round: 9, tilt: 0.05 });
-    const pal = [[240, 226, 204], [226, 206, 184], [214, 150, 122], [92, 104, 146]];
+    const pal = [[244, 230, 210], [232, 212, 190], [226, 164, 134], [122, 158, 178]];
     return surface(n, h, (i, x, y, out) => {
       const id = idAt(x, y), cx = id % g, cy = (id / g) | 0, ring = Math.max(Math.abs(cx - 3.5), Math.abs(cy - 3.5));
       const p = ring > 3 ? pal[2] : ring < 1 ? pal[3] : (cx + cy) % 2 ? pal[0] : pal[1];

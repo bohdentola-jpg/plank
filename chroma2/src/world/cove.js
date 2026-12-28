@@ -24,7 +24,7 @@ const WALL = { render: false, paintable: false };
 export function addSecretPassage(B, level) {
   const C = COVE.corridor;
   // the "wall": a canvas painted to look exactly like the block (no collision, ink flies through)
-  B([C.x1, 0, 48], [-28, 3.2, 50], { mat: 'facade2', color: 0xfff1c4, collide: false, paintable: false });
+  B([C.x1, 0, 48], [-28, 3.2, 50], { mat: 'brick', color: 0xffe2a6, collide: false, paintable: false });
   // corridor lining: floor, walls, ceiling
   B([C.x0 - 1, 0, C.z0], [C.x1, 0.04, C.z1], LINING);
   B([C.x0 + 0.4, 0, 48], [C.x1, C.h, C.z0], LINING);

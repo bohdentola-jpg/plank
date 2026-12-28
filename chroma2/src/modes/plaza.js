@@ -3,7 +3,7 @@
 // Clash Tower — and maybe find what's under the back alley.
 import * as THREE from 'three';
 import { Environment } from '../world/env.js';
-import { buildPlaza, PLAZA_SPOTS, ROOMS } from '../world/plaza.js';
+import { buildPlaza, PLAZA_SPOTS, ROOMS, GOLDEN_DRIPS } from '../world/plaza.js';
 import { NewsStudio, HOSTS } from '../world/news.js';
 import { currentRotation } from '../world/rotation.js';
 import { Particles } from '../fx/particles.js';
@@ -25,8 +25,8 @@ const NPC_LINES = [
   'Your special meter fills as you paint. When it glows, hit <b>Q</b>!',
   'Every piece of gear has an ability. I stack Swim Speed. Zoom zoom.',
   'A charger\'s laser sight gives them away. Follow the line!',
-  'Dualies can dodge-roll — tap JUMP while firing with a direction.',
-  'Brellas pop open a shield if you hold fire. Great against snipers.',
+  'Twin blasters can dodge-roll — tap JUMP while firing with a direction.',
+  'A parasol weapon pops open a shield if you hold fire. Great against snipers.',
   'Hold to spin up a Whirlpool, then let it RIP.',
   'Did you see PRISM NEWS today? Nova\'s frill was immaculate.',
   'Blastworks lets you <b>try</b> any weapon before buying. Practice Yard\'s down south!',
@@ -73,10 +73,10 @@ export class NPC {
     const [x0, x1, z0, z1] = this.area;
     for (let i = 0; i < 20; i++) {
       const x = rand(x0, x1), z = rand(z0, z1);
-      if (Math.hypot(x, z - 4) < 6.5) continue;
+      if (Math.abs(x) < 6.5 && z > -9 && z < 12) continue;
       if (this.world.npcs?.some((o) => o !== this && Math.hypot(o.pos.x - x, o.pos.z - z) < 1.6)) continue; // not into a group
       const h = lvl.heightAt(x, z);
-      if (h.y < 0.05 && h.y > -0.5) { this.target = new THREE.Vector3(x, 0, z); return; }
+      if (h.y < 0.05 && h.y > -1.6) { this.target = new THREE.Vector3(x, h.y, z); return; }
     }
     this.target = null;
   }
@@ -215,7 +215,7 @@ export class Plaza {
     const app = this.app;
     const scene = this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.08, 1500);
-    this.env = new Environment(scene, app.renderer, 'golden');
+    this.env = new Environment(scene, app.renderer, 'sunset');
     const pz = this.pz = buildPlaza(scene, app.renderer, this.env);
     const prof = app.profile;
     const inkHex = prof.ink || '#ff2e88';
@@ -235,7 +235,7 @@ export class Plaza {
     const weapon = app.tryWeapon || prof.weapon;
     const player = this.player = new Fighter(world, { name: prof.name, team: 1, look: prof.look, weapon, isPlayer: true, color: this.colors[1] });
     let sp, yaw = Math.PI;
-    if (this.opts.from === 'battle' || this.opts.from === 'tower') sp = PLAZA_SPOTS.tower.clone().add(new THREE.Vector3(0, 0, 3.4));
+    if (this.opts.from === 'battle' || this.opts.from === 'tower') sp = PLAZA_SPOTS.tower.clone().add(new THREE.Vector3(0, 0, 3.6));
     else if (this.opts.from === 'story') { sp = PLAZA_SPOTS.manhole.clone().add(new THREE.Vector3(2.4, 0, 0)); yaw = Math.PI / 2; }
     else if (this.opts.from === 'house') { sp = PLAZA_SPOTS.home.clone().add(new THREE.Vector3(-2.6, 0, 0)); yaw = Math.PI; }
     else if (this.opts.from === 'island') { sp = COVE.arrive.clone(); yaw = Math.PI; }
@@ -257,6 +257,7 @@ export class Plaza {
     }
     this.rotation = currentRotation();
     this.spawnCrowd();
+    this.buildDrips();
     this.cove = new SecretCove(this);
     // news studio + big screen
     this.studio = new NewsStudio();
@@ -282,7 +283,7 @@ export class Plaza {
     this.applyVisibility();
     app.renderer.compile(scene, this.camera);
     app.audio?.music('plaza');
-    this.fountainLoop = app.audio?.loop('fountain', { x: 0, y: 1, z: 4 });
+    this.fountainLoop = app.audio?.loop('fountain', { x: 0, y: 1, z: 5 });
     this.crowdLoop = app.audio?.loop('crowd');
     this.crowdLoop?.setVolume(0.45);
     if (this.opts.title) this.titleMode = true;
@@ -297,13 +298,13 @@ export class Plaza {
     this.npcs = world.npcs = [];
     const add = (o) => { const n = new NPC(world, { name: nm(), color: npcColor(), ...o }); this.npcs.push(n); return n; };
     // wanderers
-    for (let i = 0; i < 7; i++) {
+    for (let i = 0; i < 9; i++) {
       let pos;
-      for (;;) { pos = new THREE.Vector3(rand(-24, 24), 0, rand(-22, 28)); if (Math.hypot(pos.x, pos.z - 4) > 7 && pz.level.heightAt(pos.x, pos.z).y < 0.05) break; }
+      for (;;) { pos = new THREE.Vector3(rand(-24, 24), 0, rand(-22, 28)); const hy = pz.level.heightAt(pos.x, pos.z).y; if (hy < 0.05 && hy > -0.05) break; }
       add({ pos });
     }
     // chatting groups
-    for (const [cx, cz] of [[-14, -8], [14, -10], [6, 22], [-8, 24]]) {
+    for (const [cx, cz] of [[-18.5, -4.5], [19, -6.5], [6.5, 21], [-9.5, 21.5], [19.6, 12]]) {
       const n = 2 + Math.floor(Math.random() * 2);
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2 + rand(-0.3, 0.3);
@@ -311,14 +312,14 @@ export class Plaza {
         add({ pos, mode: 'chat', yaw: Math.atan2(cx - pos.x, cz - pos.z) });
       }
     }
-    // sitters on the tower steps, dancers at the DJ booth
-    // on the top step, legs over the edge (a long raincoat would sink into the stone)
-    const sitLook = () => { const l = randomLook(); if (CLOTH[l.clothes]?.style === 'raincoat') l.clothes = 'tee_sky'; return l; };
-    for (let i = 0; i < 4; i++) add({ pos: new THREE.Vector3(-6 + i * 4 + rand(-0.4, 0.4), 0.37, -28.12), mode: 'fixed', emote: 'sit', yaw: 0, look: sitLook() });
-    for (let i = 0; i < 4; i++) add({ pos: new THREE.Vector3(-25 + (i % 2) * 1.6, 0.6, 4 + i * 1.3), mode: 'fixed', emote: 'dance', yaw: Math.PI / 2 + rand(-0.5, 0.5) });
-    add({ pos: new THREE.Vector3(-27.0, 0.6, 6), mode: 'fixed', emote: 'dance', yaw: Math.PI / 2, name: 'DJ Wobble', lines: ['This track? Fresh out of my brain. You like it?', 'Requests are closed. The vibe decides.'] });
+    // sitters on the grand stair and the court's terraces, a crowd in front of the stage
+    const sitLook = () => { const l = randomLook(); if (CLOTH[l.clothes]?.style === 'raincoat') l.clothes = 'tee_sky'; return l; }; // a long coat would sink into the stone
+    for (const [x, y, z, yaw] of [[-6.5, 0.75, -18.62, 0], [-5.4, 0.75, -18.62, 0.2], [5.8, 0.375, -17.62, -0.1], [-12.1, -0.375, 1.5, Math.PI / 2], [-12.1, -0.375, 2.6, Math.PI / 2 + 0.2], [12.1, -0.375, 8.5, -Math.PI / 2], [11.1, -0.75, 1.2, -Math.PI / 2 - 0.3]]) add({ pos: new THREE.Vector3(x, y, z), mode: 'fixed', emote: 'sit', yaw, look: sitLook() });
+    for (let i = 0; i < 5; i++) add({ pos: new THREE.Vector3(-8.8 + i * 0.9 + (i > 2 ? 11.2 : 0) + rand(-0.2, 0.2), -1.5, -1.6 + (i % 2) * 1.5 + rand(-0.2, 0.2)), mode: 'fixed', emote: 'dance', yaw: Math.PI + (i > 2 ? 0.6 : -0.6) });
+    add({ pos: new THREE.Vector3(0, 0.02, -6.1), mode: 'fixed', emote: 'dance', yaw: 0, name: 'DJ Wobble', lines: ['This track? Fresh out of my brain. You like it?', 'Requests are closed. The vibe decides.', 'From up on the galleries it sounds even better. Paint a pillar and climb!'] });
+    for (const [x, z, yaw] of [[-25.2, 13, 1.2], [26.6, 5.5, -1.9], [3, 26.4, 0.2]]) add({ pos: new THREE.Vector3(x, 5, z), mode: 'chat', yaw, lines: ['Best view in the city, right here.', 'I saw something golden glinting on a rooftop. <b>Twelve</b> of them, people say.', 'You can <b>zip</b> up here from the square. Just aim at the edge and press <b>R</b>!'] });
     // ink swimmers in a painted patch by the fountain
-    const patch = new THREE.Vector3(9, 0, 10);
+    const patch = new THREE.Vector3(-10, 0, 29.5);
     this.pz.paint.splat(patch.clone().setY(0.02), 3.2, 2, { wobble: 0.3 });
     for (let i = 0; i < 2; i++) { const s = add({ pos: patch.clone().setY(0), swim: true, swimR: 1.6 + i * 0.7, interactive: false }); s.swimA = i * 3; }
     // shop staff + guides
@@ -327,7 +328,7 @@ export class Plaza {
       { name: 'Vex', pos: W.clerk, yaw: 0, weapon: 'spritzer', look: { skin: '#d97b54', pattern: 'bands', patternColor: '#3d2b1f', crest: 'horns', eyes: '#18b06a', bottom: '#3d405b', hat: 'goggles', clothes: 'vest', shoes: 'boots_black' }, lines: ['Welcome to <b>Blastworks</b>! Every weapon comes with a sub and a special.', 'Want to feel one out first? Hit <b>TRY IT</b> and go wreck some Bopbots.'] },
       { name: 'Lumi', pos: G.clerk, yaw: 0, look: { skin: '#c98be0', pattern: 'spots', patternColor: '#f4f1ea', crest: 'fan', eyes: '#3a7bff', bottom: '#1d3557', hat: 'beret', clothes: 'raincoat', shoes: 'slip_sun' }, lines: ['Scale &amp; Thread, darling! Every piece has an ability — dress to win.', 'Headgear, clothing, shoes. Mix the abilities that suit your weapon!'] },
       { name: 'Kiko', pos: G.stylist.clone().setY(G.stylist.y + 0.3), yaw: 0.4, emote: 'think', look: { skin: '#e0b54a', pattern: 'stripes', patternColor: '#7a2f2f', crest: 'round', eyes: '#e63946', bottom: '#6d597a', hat: 'none', clothes: 'tee_pink', shoes: 'kicks_white' }, lines: ['Sit down, sit down! New crest? New scales? I can do it all.'] },
-      { name: 'Gate', pos: new THREE.Vector3(-4.6, 0.7, -29.1), yaw: 0.3, weapon: 'roller', lines: ['The Clash Tower runs Turf Rush all day. Walk up to the door when you\'re ready!', `Current stages: <b>${this.rotation.names.join('</b> and <b>')}</b>.`] },
+      { name: 'Gate', pos: new THREE.Vector3(-4.7, 1.5, -27.4), yaw: 0.3, weapon: 'roller', lines: ['The Clash Tower runs Turf Rush all day. Walk up to the door when you\'re ready!', `Current stages: <b>${this.rotation.names.join('</b> and <b>')}</b>.`] },
       { name: 'Coach Pip', pos: new THREE.Vector3(-11, 0.6, 38.5), yaw: 0.6, weapon: 'longshot', lines: ['This is the <b>Practice Yard</b>. Splash those Bopbots to test your weapon!', 'Paint a wall, then hold <b>SHIFT</b> and swim up it.', 'Right-click throws your sub weapon. Subs cost a big chunk of ink!'] },
     ];
     this.staff = {};
@@ -335,6 +336,27 @@ export class Plaza {
       const n = add({ ...s, color: npcColor(), mode: 'fixed', emote: s.emote ?? null });
       n.room = s.name === 'Vex' ? 'weapons' : s.name === 'Lumi' || s.name === 'Kiko' ? 'gear' : 'plaza';
       this.staff[s.name] = n;
+    }
+  }
+
+  // the hidden golden drips: a glowing drop, a chime, and a prize for all twelve
+  buildDrips() {
+    const got = this.app.profile.drips = Array.isArray(this.app.profile.drips) ? this.app.profile.drips : [];
+    this.drips = [];
+    const geo = new THREE.LatheGeometry([[0, -0.3], [0.15, -0.27], [0.26, -0.13], [0.27, 0.02], [0.2, 0.18], [0.1, 0.34], [0.03, 0.48], [0, 0.56]].map((p) => new THREE.Vector2(...p)), 20);
+    const mat = new THREE.MeshPhysicalMaterial({ color: 0xffb818, metalness: 0.55, roughness: 0.15, clearcoat: 1, emissive: 0xff8a00, emissiveIntensity: 0.9 });
+    GOLDEN_DRIPS.forEach((p, i) => { if (got.includes(i)) return; const m = new THREE.Mesh(geo, mat); m.position.set(p[0], p[1] + 0.7, p[2]); m.castShadow = true; this.scene.add(m); this.drips.push({ i, m, y: p[1] + 0.7 }); });
+  }
+
+  updateDrips(dt) {
+    const p = this.player.pos;
+    for (let k = this.drips.length - 1; k >= 0; k--) {
+      const d = this.drips[k], q = d.m.position; d.m.rotation.y += dt * 2; q.y = d.y + Math.sin(this.time * 2.2 + d.i) * 0.1; d.m.visible = this.location === 'plaza';
+      if (Math.hypot(p.x - q.x, p.z - q.z) > 1.1 || Math.abs(p.y + 0.6 - q.y) > 1.4) continue;
+      const prof = this.app.profile; prof.drips.push(d.i); this.drips.splice(k, 1); this.scene.remove(d.m);
+      const all = prof.drips.length >= GOLDEN_DRIPS.length, pay = all ? 3000 : 250; prof.coins += pay; this.app.save(); this.updatePlazaHud();
+      this.fx.explosion(q.clone(), new THREE.Color(0xffb818), 1.2); this.app.audio?.sfx('special_ready', { volume: 0.7 }); this.rig.shake(0.15, 0.2);
+      this.toast(all ? `All twelve <b>Golden Drips</b>! +${pay} coins` : `Golden Drip <b>${prof.drips.length}/${GOLDEN_DRIPS.length}</b> · +${pay} coins`);
     }
   }
 
@@ -638,8 +660,9 @@ export class Plaza {
       p.intent.mx = p.intent.mz = 0; p.intent.fire = p.intent.special = p.intent.sub = false;
     } else if (this.titleMode) {
       const a = this.time * 0.06 + 0.6;
-      this.camera.position.set(Math.cos(a) * 30, 9 + Math.sin(this.time * 0.2) * 1.5, Math.sin(a) * 30 + 4);
-      this.camera.lookAt(0, 5, -8);
+      const r = 17 + Math.sin(this.time * 0.05) * 3;
+      this.camera.position.set(Math.sin(a * 0.7 - 0.35) * r, 3.4 + Math.sin(this.time * 0.11) * 1.6, 6 + Math.cos(a * 0.7 - 0.35) * r * 0.9);
+      this.camera.lookAt(0, 5.2, -6);
       p.intent.mx = p.intent.mz = 0;
       p.model.emote = 'wave';
     } else if (this.uiOpen) {
@@ -681,7 +704,8 @@ export class Plaza {
     this.env.update(dt);
     this.env.follow(this.titleMode ? new THREE.Vector3(0, 0, 0) : p.pos);
     this.pz.decor.update(this.time, dt, this.fx);
-    this.pz.interiors.update(this.time);
+    this.pz.interiors.update(this.time, dt);
+    this.updateDrips(dt);
     this.studio.update(dt, this.newsOn ? this.newsSpeaker : (Math.sin(this.time * 0.9) > 0 ? 1 : 2));
     w.listener.copy(this.camera.position);
     const camYaw = this.titleMode || this.uiOpen || this.newsOn ? Math.atan2(-this.camera.matrixWorld.elements[8], -this.camera.matrixWorld.elements[10]) : this.rig.yaw;
@@ -731,6 +755,7 @@ export class Plaza {
     if (this.newsOn) { this.newsOn = false; removeEventListener('keydown', this.newsSkip); this.newsEl.classList.remove('on'); }
     this.fountainLoop?.stop(); this.crowdLoop?.stop(); this.shopLoop?.stop();
     this.cove?.dispose();
+    this.pz.interiors.dispose();
     this.player.dispose();
     for (const n of this.npcs) n.model.dispose();
     this.combat.dispose();
