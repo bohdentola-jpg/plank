@@ -281,7 +281,7 @@ export async function quickMatch(me, onStatus, token) {
           if (j.room) { if (token.cancelled) { j.room.close(); return null; } return j.room; }
           continue;
         }
-        onStatus?.('Can\'t reach the matchmaking server — check your internet. Retrying…');
+        onStatus?.('Can\'t reach the matchmaking server. This page or your network may block online play. Retrying…');
         await sleep(3000);
         break;
       }

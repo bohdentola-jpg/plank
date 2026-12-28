@@ -105,7 +105,7 @@ async function walk(points, timeout = 400000) {
       if (d < R.best - 0.05) { R.best = d; R.stuckT = 0; } else R.stuckT += dt;
       const k = Math.min(1, d / 0.8 + 0.35);
       f.intent.mx = (dx / d) * k; f.intent.mz = (dz / d) * k;
-      f.intent.jump = !!t[3] && d < (t[3] === true ? 1.4 : t[3]);
+      f.intent.jump = !!t[3] && d < (t[3] === true ? 1.4 : t[3]); f.intent.jumpHeld = true; // a full jump, like holding the key
       f.intent.fire = false; f.intent.goo = false;
     };
   }, points);

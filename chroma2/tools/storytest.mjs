@@ -964,7 +964,8 @@ async function suiteEnding() {
   const desat = [];
   for (const n of [0, 7, 14]) {
     await boot('hub', profile(ORDER.slice(0, n)));
-    await wait(2500);
+    // let the grade finish fading in (slow on a busy machine)
+    await waitFor(() => { const v = window.__chroma.post.uniforms.uDesat.value, d = Math.abs(v - (window.__dv ?? 9)); window.__dv = v; window.__ds = d < 0.0005 ? (window.__ds || 0) + 1 : 0; return window.__ds > 20 && v > 0.001; }, null, 60000);
     desat.push(await ev(() => ({ desat: window.__chroma.post.uniforms.uDesat.value, puddles: window.__chroma.mode.course.goo.length })));
   }
   check('ending: the hideout is less washed out the more cores come home', desat[0].desat > desat[1].desat && desat[1].desat > desat[2].desat && desat[0].puddles > desat[2].puddles, JSON.stringify(desat));
