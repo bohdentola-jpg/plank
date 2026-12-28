@@ -141,7 +141,7 @@ function blocks(b, C, P, phase, { ts, a = () => 0, e = () => 1, up = () => 0, dn
   b.rep(s, P, phase);
 }
 function tyre(id, R, W, Rl, zl, lod) {
-  const T = TYRE[id], C = contour(T, R, W, Rl, zl), b = new Build(), { pts, L, iE, tE, tB, tw } = C, seg = [96, 28, 18][lod], dep = T.dep, side = (s) => pts.map((p, i) => [p[0], p[1] * s, i, L[i]]);
+  const T = TYRE[id], tread = T.tread || id, C = contour(T, R, W, Rl, zl), b = new Build(), { pts, L, iE, tE, tB, tw } = C, seg = [96, 28, 18][lod], dep = T.dep, side = (s) => pts.map((p, i) => [p[0], p[1] * s, i, L[i]]);
   const vS = (l) => .5 * sat((tB - .012 - l) / (tB - .012 - tE)), aoS = (r) => r < Rl + .004 ? lerp(.25, .8, sat((r - Rl + .01) / .014)) : lerp(.86, 1, smooth(Rl, Rl + .05, r));
   // sidewalls
   for (const s of [1, -1]) {
@@ -151,26 +151,35 @@ function tyre(id, R, W, Rl, zl, lod) {
   }
   const band = (ts, off, ao, n, c = WHITE) => { const o = b.a.length, m = n + 1; ts.forEach((t) => { const N = C.at(t), r = N[0] - off(t) * N[2], z = N[1] - off(t) * N[3]; for (let j = 0; j <= n; j++) { const a = j / n * TAU - PI / 2, K = cos(a), S = sin(a); b.v(r * K, r * S, z, N[2] * K, N[2] * S, N[3], ao, c, a / PI, .505 + .49 * sat((t + tE) / (2 * tE))); } }); for (let i = 0; i < ts.length - 1; i++) for (let j = 0; j < n; j++) b.quad(o + i * m + j, o + i * m + j + 1, o + (i + 1) * m + j, o + (i + 1) * m + j + 1); };
   if (lod) { const e = L[iE - (lod === 2 ? 4 : 6)]; band(lod === 1 ? [-e, -tw * .5, 0, tw * .5, e] : [-e, 0, e], () => 0, .85, seg); return b; }
+  if (tread === 'slick') { const n = [-tE, -tE * .97, -tE * .93, -tw, -tw * .5, 0]; band([...n, ...n.slice(0, 5).reverse().map((v) => -v)], () => 0, .96, 96, g3(1.15)); return b; }
   // grooves' floor, then the blocks on it
   const fl = (t) => dep * (1 - smooth(tw * 1.02, tE, abs(t))), dn = (t) => fl(t) + .0006; band([-tE, -tE * .93, -tw, -tw * .62, 0, tw * .62, tw, tE * .93, tE], fl, .10, 60, g3(.45));
   const P = T.P, ph = -PI / 2, arc = [tw * 1.0, lerp(tw, tE, .45), tE], X = (o) => blocks(b, C, P, ph, { dn, tE, cols: o.ts.length > 3 ? 2 : 1, ...o }), both = (f) => { f(1); f(-1); };
   const span = (a, e, n) => Array.from({ length: n }, (_, i) => lerp(a, e, i / (n - 1)) * tw), order = (ts, s) => s > 0 ? ts : ts.map((t) => -t).reverse();
-  if (id === 'strale') {
+  if (tread === 'strale') {
     X({ ts: span(-.13, .13, 3), walls: false });
     both((s) => { X({ ts: order(span(.215, .54, 3), s), a: (t) => .04 + abs(t) / tw * .55 * 1, e: (t) => .97 + abs(t) / tw * .55 }); X({ ts: order([...span(.63, .8, 2), ...arc], s), cols: s > 0 ? 2 : 1, a: (t) => .30 + (abs(t) - .6 * tw) / tE * .5, e: (t) => 1.23 + (abs(t) - .6 * tw) / tE * .5, ends: s > 0 ? [1, 0] : [0, 1] }); });
-  } else if (id === 'marauder') {
+  } else if (tread === 'marauder') {
     X({ ts: span(-.10, .10, 2), walls: false });
     both((s) => { X({ ts: order(span(.19, .52, 3), s), a: (t) => .05 + s * t / tw * .35 * s, e: (t) => .93 + s * t / tw * .35 * s }); X({ ts: order([...span(.62, .8, 2), ...arc], s), cols: s > 0 ? 2 : 1, a: (t) => .05 + .12 * (abs(t) - .6 * tw) / tE, e: (t) => .92 + .12 * (abs(t) - .6 * tw) / tE, ends: s > 0 ? [1, 0] : [0, 1] }); });
-  } else if (id === 'kite') {
+  } else if (tread === 'kite') {
     X({ ts: span(-.12, .12, 3), a: (t) => .02 + abs(t) / tw * 1.2, e: (t) => .95 + abs(t) / tw * 1.2 });
     both((s) => { X({ ts: order(span(.20, .55, 3), s), a: (t) => .30 + abs(t) / tw * .95, e: (t) => 1.18 + abs(t) / tw * .95 }); X({ ts: order([...span(.64, .8, 2), ...arc], s), cols: s > 0 ? 2 : 1, a: (t) => .15 + (abs(t) - .6 * tw) / tE * .55, e: (t) => 1.03 + (abs(t) - .6 * tw) / tE * .55, ends: s > 0 ? [1, 0] : [0, 1] }); });
-  } else if (id === 'ridge') {
+  } else if (tread === 'ridge') {
     both((s) => {
       const o = s > 0 ? 0 : .5; X({ ts: order(span(.045, .26, 2), s), a: (t) => o + .06 + .6 * abs(t) / tw, e: (t) => o + .86 + .3 * abs(t) / tw }); X({ ts: order(span(.32, .56, 2), s), a: (t) => o + .50 - .3 * abs(t) / tw, e: (t) => o + 1.20 + .1 * abs(t) / tw });
       const sh = [...span(.66, .84, 2), ...arc]; X({ ts: order(sh, s), a: () => o + .10, e: (t) => o + .82 - .06 * sat((abs(t) - tw) / (tE - tw)), ends: s > 0 ? [1, 0] : [0, 1] });
       // moulded lugs running down on to the sidewall, long and short in turn
       const up = (h) => (t) => h * smooth(0, .010, min(abs(t) - tE + .013, 1)), q = (len, f0, f1, h) => blocks(b, C, P / 2, ph, { ts: order([tE - .008, tE + .004, tE + len * .6, tE + len], s), a: () => (o + f0) / 2, e: () => (o + f1) / 2, up: up(h), dn: () => .002, tE, ends: [1, 1] });
       q(.046, .14, .72, .0045); q(.026, 1.18, 1.70, .0045);
+    });
+  } else if (tread === 'gravel') {
+    both((s) => { const o = s > 0 ? 0 : .5; X({ ts: order(span(.03, .29, 2), s), a: () => o + .10, e: () => o + .80 }); X({ ts: order(span(.36, .62, 2), s), a: () => o + .58, e: () => o + 1.28 }); X({ ts: order([...span(.70, .84, 2), ...arc], s), a: () => o + .06, e: () => o + .78, ends: s > 0 ? [1, 0] : [0, 1] }); });
+  } else if (tread === 'claw') {
+    both((s) => {
+      const o = s > 0 ? 0 : .5; X({ ts: order(span(.03, .34, 3), s), a: (t) => o + .06 + .5 * abs(t) / tw, e: (t) => o + .60 + .35 * abs(t) / tw }); X({ ts: order(span(.24, .60, 3), s), a: (t) => o + .72 - .2 * abs(t) / tw, e: (t) => o + 1.12 + .1 * abs(t) / tw });
+      X({ ts: order([...span(.68, .86, 2), ...arc], s), a: (t) => o + .16 - .08 * sat((abs(t) - tw) / (tE - tw)), e: () => o + .74, ends: s > 0 ? [1, 0] : [0, 1] });
+      const up = (h) => (t) => h * smooth(0, .012, min(abs(t) - tE + .016, 1)), q = (len, f0, f1, h) => blocks(b, C, P, ph, { ts: order([tE - .010, tE + .005, tE + len * .6, tE + len], s), a: () => o + f0, e: () => o + f1, up: up(h), dn: () => .002, tE, ends: [1, 1] }); q(.070, .10, .72, .0075); q(.034, .82, 1.02, .0055);
     });
   } else both((s) => { if (s > 0) X({ ts: [-.09 * tw, .09 * tw], zz: .005, cols: 2, walls: false }); X({ ts: order([.17 * tw, .36 * tw], s), zz: .005, cols: 2, walls: false }); X({ ts: order([.45 * tw, .66 * tw], s), zz: .005, cols: 2, walls: false }); X({ ts: order([.76 * tw, .9 * tw, ...arc], s), cols: 1, a: () => .06, e: () => .94, ends: s > 0 ? [1, 0] : [0, 1] }); });
   return b;
@@ -179,12 +188,12 @@ function tyre(id, R, W, Rl, zl, lod) {
 const texs = {};
 function tyreTex(id, front, C, R, Rl) {
   const k = id + TYRE[id].size[front ? 0 : 1]; if (texs[k]) return texs[k];
-  const w = 2048, h = 256, T = TYRE[id], cv = document.createElement('canvas'); cv.width = w; cv.height = h * 2; const c = cv.getContext('2d', { willReadFrequently: true }), len = (C.tB - .012 - C.tE) * 1000, cir = PI * (R + Rl) / 2 * 1000, sx = w / cir, sy = h / len;
+  const w = 2048, h = 256, T = TYRE[id], tread = T.tread || id, cv = document.createElement('canvas'); cv.width = w; cv.height = h * 2; const c = cv.getContext('2d', { willReadFrequently: true }), len = (C.tB - .012 - C.tE) * 1000, cir = PI * (R + Rl) / 2 * 1000, sx = w / cir, sy = h / len;
   const H = (v, m = 128) => `rgb(${v},0,${m})`; c.fillStyle = H(110); c.fillRect(0, 0, w, h * 2);
   c.save(); c.scale(sx, sy);                                                                                                 // millimetres; y down from the shoulder to the bead
-  const ring = (y, t, v, m) => { c.fillStyle = H(v, m); c.fillRect(0, y, cir, t); }, wm = id === 'marauder';
+  const ring = (y, t, v, m) => { c.fillStyle = H(v, m); c.fillRect(0, y, cir, t); }, wm = T.wm ?? id === 'marauder';
   for (let i = 0; i < 3; i++) ring(len * .045 + i * 2.1, 1, 150); ring(len * .19, .9, 165); ring(len * .815, .9, 165); for (let i = 0; i < 4; i++) ring(len * .85 + i * 1.7, .8, 145); ring(len - 3.2, 1.2, 60);
-  c.fillStyle = H(138); if (id !== 'ridge') for (let x = 0; x < cir; x += cir / 260) c.fillRect(x, len * .12, 1.3, len * .055);                        // knurled band under the shoulder
+  c.fillStyle = H(138); if (tread !== 'ridge') for (let x = 0; x < cir; x += cir / 260) c.fillRect(x, len * .12, 1.3, len * .055);                        // knurled band under the shoulder
   c.textAlign = 'center'; c.textBaseline = 'middle';
   const txt = (s, x, y, mm, font, v, m, wide = 1, ls = 0) => { for (const o of [-cir, 0, cir]) { c.save(); c.translate(x + o, y); c.scale(wide, 1); c.font = `${font} ${mm * 1.36}px Arial, "Liberation Sans", sans-serif`; c.letterSpacing = ls + 'px'; c.fillStyle = H(v, m); c.fillText(s, 0, 0); c.restore(); } }, bh = len * T.bh, y0 = len * .50;
   if (wm) { c.save(); c.lineJoin = 'round'; c.translate(cir * .25, y0); c.scale(1.1, 1); c.font = `900 ${bh * 1.36}px Arial, "Liberation Sans", sans-serif`; c.letterSpacing = '1.5px'; c.lineWidth = bh * .13; c.strokeStyle = H(225, 238); c.strokeText(T.brand, 0, 0); c.fillStyle = H(190, 128); c.fillText(T.brand, 0, 0); c.restore(); } else txt(T.brand, cir * .25, y0, bh, T.fnt, 235, 150, 1.25, 1.5);
@@ -194,11 +203,11 @@ function tyreTex(id, front, C, R, Rl) {
   c.restore();
   // tread half: sipes and fine texture.  x runs forwards over half the circumference
   c.save(); c.translate(0, h); const P = T.P / 2, pw = w / P, wid = 2 * C.tE * 1000, my = h / wid, sip = (x, y, dx, dy, zz, n = 5) => { c.beginPath(); for (let i = 0; i <= n; i++) c.lineTo(x + dx * i / n + (i % 2 ? zz : -zz), y + dy * i / n); c.strokeStyle = H(20, 26); c.lineWidth = 2.3; c.stroke(); }, tw = C.tw / C.tE, Y = (t) => h * (.5 + .5 * t * tw);
-  for (let p = -1; p <= P + 1; p++) { const x = p * pw; for (const s of [1, -1]) {
-    if (id === 'cento') { for (const [a, e] of [[-.05, .05], [.20, .33], [.48, .63], [.80, .98]]) for (const f of [.12, .37, .62, .87]) sip(x + pw * f, Y(s * a), pw * .1, Y(s * e) - Y(s * a), 0, 1); }
-    else if (id === 'ridge') { for (const [a, e, f] of [[.06, .25, .3], [.06, .25, .62], [.34, .54, .55], [.34, .54, .85], [.68, 1.0, .34], [.68, 1.0, .6]]) sip(x + pw * (f + (s > 0 ? 0 : .5)), Y(s * a), 6, Y(s * e) - Y(s * a), 3, 6); }
-    else if (id === 'marauder') { sip(x + pw * .55, Y(s * .22), pw * .12, Y(s * .5) - Y(s * .22), 2); sip(x + pw * .32, Y(s * .66), pw * .05, Y(s * 1.08) - Y(s * .66), 2); sip(x + pw * .68, Y(s * .66), pw * .05, Y(s * 1.08) - Y(s * .66), 2); sip(x + pw * .5, Y(s * .02), 4, Y(s * .09) - Y(s * .02), 0, 1); }
-    else if (id === 'kite') { sip(x + pw * .98, Y(s * .23), pw * .33, Y(s * .52) - Y(s * .23), 0, 1); sip(x + pw * .62, Y(s * .67), pw * .18, Y(s * 1.08) - Y(s * .67), 1.5); }
+  for (let p = -1; p <= P + 1; p++) { const x = p * pw; if (tread === 'slick' || tread === 'gravel' || tread === 'claw') break; for (const s of [1, -1]) {
+    if (tread === 'cento') { for (const [a, e] of [[-.05, .05], [.20, .33], [.48, .63], [.80, .98]]) for (const f of [.12, .37, .62, .87]) sip(x + pw * f, Y(s * a), pw * .1, Y(s * e) - Y(s * a), 0, 1); }
+    else if (tread === 'ridge') { for (const [a, e, f] of [[.06, .25, .3], [.06, .25, .62], [.34, .54, .55], [.34, .54, .85], [.68, 1.0, .34], [.68, 1.0, .6]]) sip(x + pw * (f + (s > 0 ? 0 : .5)), Y(s * a), 6, Y(s * e) - Y(s * a), 3, 6); }
+    else if (tread === 'marauder') { sip(x + pw * .55, Y(s * .22), pw * .12, Y(s * .5) - Y(s * .22), 2); sip(x + pw * .32, Y(s * .66), pw * .05, Y(s * 1.08) - Y(s * .66), 2); sip(x + pw * .68, Y(s * .66), pw * .05, Y(s * 1.08) - Y(s * .66), 2); sip(x + pw * .5, Y(s * .02), 4, Y(s * .09) - Y(s * .02), 0, 1); }
+    else if (tread === 'kite') { sip(x + pw * .98, Y(s * .23), pw * .33, Y(s * .52) - Y(s * .23), 0, 1); sip(x + pw * .62, Y(s * .67), pw * .18, Y(s * 1.08) - Y(s * .67), 1.5); }
     else { sip(x + pw * .72, Y(s * .28), pw * .10, Y(s * .48) - Y(s * .28), 0, 1); sip(x + pw * .82, Y(s * .7), pw * .14, Y(s * 1.0) - Y(s * .7), 0, 1); }
   } }
   c.restore();
@@ -288,6 +297,25 @@ const SPEC = {
   ridge: { Rl: [.2310, .2310], cc: [.026, .026], dep: [.038, .030], m: 'black', ro: [.172, .168], ri: .102, rh: .078, disc: 0, hat: [.42, .33, .27], rust: 1, cal: { len: .165, np: 2, hy: .037, col: [.17, .165, .16], cast: true }, rc: { len: .135, np: 1 } },
   cento: { Rl: [.2065, .2065], cc: [.02, .02], dep: [.02, .02], m: 'chrome', ro: [.148, .140], ri: .088, rh: .066, disc: 0, hat: [.40, .33, .28], rust: 1, cal: { len: .120, np: 1, hy: .032, col: [.30, .295, .28], cast: true }, rc: { len: .105, np: 1 } },
 };
+// the wider market.  dish = how far the spokes sit inside the lip (front, rear); dc = brightness of the brake disc in the distant models; blur = colour, metalness, roughness of the spinning spokes
+const more = (id, Rl, s, ty) => { const [f, r = f] = Rl, ro = s.ro || [f - .060, r - .064]; SPEC[id] = { Rl: [f, r], cc: [.02, .02], dep: [.026, .020], m: 'silver', ro, ri: ro[0] * .6, rh: ro[0] * .45, disc: 0, hat: g3(.12), dish: [.0085, .0085], dc: .6, ...s, cal: { len: .16, np: 2, hy: .036, col: g3(.16), ...s.cal }, rc: { len: .13, np: 1, ...s.rc } }; TYRE[id] = ty; };
+const OLD = { hat: [.40, .33, .28], rust: 1 }, SMALL = { cal: { len: .105, np: 1, hy: .029, T: .040, col: [.26, .25, .24], cast: true }, rc: { len: .095, np: 1 } };
+more('pip', [.179], { ...OLD, ...SMALL, m: 'plate', dc: .25, dep: [.012, .010], blur: [0xb0b2b5, .2, .4] }, { tread: 'kite', tw: .025, ro: .024, sh: 1.08, crown: .0035, dep: .0065, ri: .014, rib: 0, P: 58, brand: 'KORVI', model: 'ECO 70', size: ['155/70 R13 75T', '155/70 R13 75T'], fnt: '700', bh: .19 });
+more('mule', [.192], { ...OLD, ...SMALL, m: 'plate', dc: .25, dep: [.012, .012], blur: [0xb4b2aa, .1, .45] }, { tread: 'ridge', tw: .022, ro: .020, sh: 1.02, crown: .0035, dep: .0105, ri: .014, rib: 0, P: 34, brand: 'TARNFELL', model: 'FARMHAND C', size: ['195/80 R14 C 106Q', '195/80 R14 C 106Q'], fnt: '900', bh: .17 });
+more('brik', [.2045], { ...OLD, m: 'machined', dc: .5, cc: [.010, .010], dep: [.022, .020], cal: { len: .130, np: 1, hy: .032, col: [.26, .25, .24], cast: true }, rc: { len: .11 }, blur: [0x7f8387, .9, .34] }, { tread: 'marauder', tw: .024, ro: .024, sh: 1.08, crown: .0035, dep: .0072, ri: .012, rib: 1, P: 54, brand: 'KORVI', model: 'TOURING M+S', size: ['205/60 R15 91V', '205/60 R15 91V'], fnt: '700', bh: .20 });
+more('lido', [.192], { ...OLD, ...SMALL, dish: [.016, .020], cc: [.012, .012], dep: [.030, .020], blur: [0xa3a6aa, .9, .3] }, { tread: 'cento', tw: .030, ro: .030, sh: 1.0, crown: .005, dep: .0062, ri: .018, rib: 0, P: 56, brand: 'ALDESSA', model: 'Corsa 70', size: ['185/65 HR 14', '185/65 HR 14'], fnt: '700', bh: .18 });
+more('kurier', [.230], { m: 'black', dc: 14, cc: [.020, .020], dep: [.034, .022], cal: { len: .165, np: 2, hy: .037, col: [.05, .05, .052], cast: true }, blur: [0x0d0e10, .5, .34] }, { tread: 'marauder', tw: .024, ro: .023, sh: 1.10, crown: .003, dep: .0080, ri: .011, rib: 1, P: 50, brand: 'SOLVANE', model: 'Cargo Sport', size: ['235/60 R17 C 109T', '235/60 R17 C 109T'], fnt: 'italic 900', bh: .22 });
+more('tora', [.230], { dish: [.018, .044], cc: [.020, .024], dep: [.034, .024], disc: 2, hat: g3(.10), cal: { len: .165, np: 2, col: [.012, .012, .013], word: 'ISHIDA' }, rc: { len: .13 }, blur: [0xa3a6aa, .9, .3] }, { tread: 'kite', tw: .022, ro: .022, sh: 1.12, crown: .003, dep: .0070, ri: .009, rib: 1, P: 48, brand: 'KORVI', model: 'RACER GS', size: ['225/45 ZR17', '255/40 ZR17'], fnt: 'italic 900', bh: .25 });
+more('sabre', [.2045], { ...OLD, m: 'chrome', dc: .45, dish: [.020, .046], cc: [.010, .010], dep: [.040, .030], cal: { len: .125, np: 1, hy: .032, col: [.26, .25, .24], cast: true }, rc: { len: .11 }, blur: [0x8f9297, 1, .22] }, { tread: 'cento', wm: 1, tw: .028, ro: .028, sh: 1.04, crown: .0045, dep: .0078, ri: .014, rib: 0, P: 48, brand: 'BRANNOCK', model: 'WIDE TRACK 60', size: ['F60-15 2 PLY', 'G60-15 2 PLY'], fnt: '900', bh: .20 });
+more('kestrel', [.217], { m: 'plate', dc: .35, dish: [.012, .012], cc: [.006, .006], dep: [.036, .030], disc: 2, hat: g3(.10), cal: { len: .150, np: 2, hy: .035, col: [.60, .42, .02], word: 'AUREL', wcol: g3(.02) }, rc: { len: .13 }, blur: [0xd9d8d2, .05, .45] }, { tread: 'gravel', tw: .020, ro: .018, sh: 1.02, crown: .003, dep: .0115, ri: .012, rib: 0, P: 42, brand: 'KORVI', model: 'RALLYE GRAVEL', size: ['20/65-16 SOFT', '20/65-16 SOFT'], fnt: 'italic 900', bh: .24 });
+more('merid', [.281], { m: 'machined', dc: .5, cc: [.036, .058], dep: [.034, .022], ro: [.208, .198], disc: 1, hat: g3(.10), cal: { len: .235, np: 3, col: [.010, .010, .011], word: 'HALDEN' }, rc: { len: .18, np: 2 }, blur: [0x7f8387, .9, .32] }, { tread: 'strale', tw: .021, ro: .022, sh: 1.12, crown: .0028, dep: .0072, ri: .009, rib: 1, P: 48, brand: 'SOLVANE', model: 'Gran Passo', size: ['265/35 ZR21 101Y', '295/30 ZR21 102Y'], fnt: 'italic 900', bh: .24 });
+more('kaze', [.268], { m: 'gunmetal', dc: 3.2, cc: [.030, .046], dep: [.034, .022], ro: [.200, .192], disc: 2, hat: g3(.07), cal: { len: .225, np: 3, col: [.42, .012, .012], word: 'ISHIDA' }, rc: { len: .17, np: 2 }, blur: [0x5a4426, .85, .36] }, { tread: 'strale', tw: .020, ro: .020, sh: 1.14, crown: .0025, dep: .0062, ri: .009, rib: 1, P: 46, brand: 'KORVI', model: 'APEX R', size: ['265/35 ZR20 99Y', '295/35 ZR20 105Y'], fnt: 'italic 900', bh: .26 });
+more('cuneo', [.217], { dish: [.014, .064], cc: [.006, .006], dep: [.024, .020], disc: 0, hat: g3(.10), cal: { len: .150, np: 2, hy: .034, col: [.05, .05, .052] }, rc: { len: .12 }, blur: [0xa8a18c, .9, .3] }, { tread: 'strale', tw: .024, ro: .025, sh: 1.10, crown: .003, dep: .0070, ri: .010, rib: 1, P: 46, brand: 'ALDESSA', model: 'Veloce P', size: ['225/50 VR16', '345/40 VR16'], fnt: 'italic 700', bh: .24 });
+more('arc', [.281], { m: 'machined', dc: .5, cc: [.010, .012], dep: [.020, .016], ro: [.205, .200], disc: 0, hat: g3(.10), cal: { len: .19, np: 2, col: [.02, .16, .17], word: 'OHMEN' }, rc: { len: .15, np: 1 }, blur: [0x3a3d41, .8, .34] }, { tread: 'marauder', tw: .022, ro: .023, sh: 1.12, crown: .003, dep: .0066, ri: .008, rib: 1, P: 46, brand: 'SOLVANE', model: 'E-Strada', size: ['265/35 R21 101Y', '305/30 R21 104Y'], fnt: 'italic 900', bh: .22 });
+more('dunefang', [.230], { m: 'black', dc: 14, dish: [.020, .020], cc: [.030, .030], dep: [.044, .032], ro: [.170, .168], disc: 2, hat: g3(.12), cal: { len: .180, np: 3, hy: .037, col: [.62, .14, .012], word: 'NORDHAVN' }, rc: { len: .14, np: 2 }, blur: [0x0d0e10, .5, .36] }, { tread: 'claw', tw: .032, ro: .026, sh: 1.05, crown: .006, dep: .0190, ri: .030, rib: 0, P: 24, brand: 'TARNFELL', model: 'DUNE CLAW', size: ['37x12.50 R17 LT', '37x12.50 R17 LT'], fnt: '900', bh: .16 });
+more('talon', [.243], { m: 'silver', cc: [.058, .084], dep: [.030, .020], ro: [.182, .176], disc: 2, hat: g3(.05), cal: { len: .225, np: 3, hy: .037, col: [.55, .40, .03], word: 'CORVANE', wcol: g3(.02) }, rc: { len: .18, np: 2 }, blur: [0x8f9297, .85, .32] }, { tread: 'slick', tw: .016, ro: .020, sh: 1.20, crown: .0022, dep: 0, ri: .012, rib: 0, P: 40, brand: 'BRANNOCK', model: 'RACING', size: ['30/68-18 M', '31/71-18 M'], fnt: 'italic 900', bh: .30, wm: 1 });
+more('zenit', [.268, .281], { m: 'carbon', dc: 1, cc: [.040, .078], dep: [.030, .020], ro: [.204, .204], disc: 3, hat: g3(.05), cal: { len: .235, np: 3, col: [.50, .52, .55], word: 'TESSARO', wcol: g3(.02) }, rc: { len: .19, np: 2 }, blur: [0x0d0e10, .4, .34] }, { tread: 'strale', tw: .018, ro: .019, sh: 1.15, crown: .0024, dep: .0056, ri: .009, rib: 1, P: 42, brand: 'SOLVANE', model: 'Tracciato Corsa', size: ['265/35 ZR20 99Y', '345/30 ZR21 111Y'], fnt: 'italic 900', bh: .25 });
+more('proto', [.243], { m: 'black', dc: 14, cc: [.066, .092], dep: [.028, .018], ro: [.184, .180], disc: 3, hat: g3(.04), cal: { len: .215, np: 3, hy: .036, col: [.44, .45, .47], word: 'MIRAVEL', wcol: g3(.02) }, rc: { len: .18, np: 2 }, blur: [0x0d0e10, .5, .34] }, { tread: 'slick', tw: .016, ro: .021, sh: 1.20, crown: .0022, dep: 0, ri: .012, rib: 0, P: 40, brand: 'SOLVANE', model: 'ENDURANCE', size: ['31/71-18 SC', '33/71-18 SC'], fnt: 'italic 900', bh: .32 });
 /** Rolled lip and stepped barrel in one turned profile, from the bead seat over the lip and down to the inner flange */
 function rim(b, Rl, zl, W, zb, rb, seg, lod, { col = WHITE, lip = col, wire = false } = {}) {
   const zi = -(W - .012), dk = (v) => col.map((e) => e * v);
@@ -309,6 +337,7 @@ function design(id, S, k, zl, W, lod) {
   const conc = (r0, p = 1) => (r) => { const t = sat((rb - r) / (rb - r0)); return zb - cc * sin(t * PI / 2) ** p; };
   let zf, dep = (r) => lerp(S.dep[0], S.dep[1], sat((r - .06) / (rb - .06))), cover = () => 1, r1 = rb - .004;
   const opt = { ra: 0, rb: rb + (lod ? 0 : .0018), back: (r) => zf(r) - dep(r), n: q(12, 3, 3), step: q(.012, .06, .2), rings: 1, lod }, thin = lod === 2;
+  if (RIM[id]) return RIM[id](kit(S, k, zl, W, lod, out));
   if (id === 'strale') {
     zf = conc(.050, 1.05); const N = 10, hw = (r) => lerp(.0062, .0058, sat((r - .1) / .12)) + .010 * max(0, (r - (r1 - .016)) / .016) ** 2 * 0, del = (r) => lerp(.040, .138, sat((r - .062) / (r1 - .062)) ** .72), P = TAU / N;
     let rv = .08; while (del(rv) - hw(rv) / rv < .002) rv += .0005;
@@ -378,10 +407,144 @@ function design(id, S, k, zl, W, lod) {
   return { ...out, zf, dep, cover, rb, seg };
 }
 
+// ---------------------------------------------------------------- the wider market
+/** Everything a rim design needs: the lip and barrel are turned first, then the design adds a face, a hub and its hardware */
+function kit(S, k, zl, W, lod, out) {
+  const Rl = S.Rl[k], cc = S.cc[k], { spin, spoke, metal } = out, hi = !lod, thin = lod === 2, q = (a, b, c) => [a, b, c][lod], seg = q(72, 28, 18), dish = S.dish[k], rb = Rl - .0105 - .10 * max(0, dish - .0085), zb = zl - dish;
+  const K = { S, k, Rl, W, lod, hi, thin, q, seg, rb, zb, zl, r1: rb - .004, spin, spoke, metal, zf: null, dep: (r) => lerp(S.dep[0], S.dep[1], sat((r - .06) / (rb - .06))), cover: () => 1 };
+  K.conc = (r0, p = 1) => (r) => { const t = sat((rb - r) / (rb - r0)); return zb - cc * sin(t * PI / 2) ** p; };
+  K.rim = (o) => rim(spin, Rl, zl, W, zb, rb, seg, lod, o);
+  K.face = (o) => { const f = face(spoke, { ra: .02, rb: rb + (lod ? 0 : .0018), back: (r) => K.zf(r) - K.dep(r), step: q(.014, .06, .2), rings: 1, lod, z: K.zf, ...o }); K.cover = f.cover; };
+  /** n nuts on pitch radius r, let into a pad of radius R; the face starts at R in the full model */
+  K.nuts = (n, r, R, col, o = {}) => {
+    if (!hi) return; const rad = o.rad || .0124, lug = { c: 0, r0: r - rad, r1: r + rad, h: (x) => rad / x, p0: 2, p1: 2, n: 8, plain: 1, back: () => K.zf(r) - .004 };
+    face(spin, { N: n, ra: o.ra ?? .024, rb: R, wins: [lug], z: K.zf, back: (x) => K.zf(x) - .02, bv: .003, bz: .0022, E: [0, .0015, .003], mid: 3, step: .010, n: 10, rings: 2, phase: o.ph || 0, col: () => col, ao: () => .88 });
+    lugs(metal, n, r, K.zf(r) - .0190, K.zf(r), { h: .0205, rad, hex: .0100, seat: g3(.2), phase: o.ph || 0, ...o.nut });
+  };
+  /** centre cap: radius, height, main colour, badge colour and letter */
+  K.cap = (r, h, col, badge, ch, o = {}) => {
+    if (thin) return; const z0 = o.z ?? K.zf(r) - .001, m = o.on || (hi ? metal : spin); if (!hi) return lathe(m, [[r, z0, .8, col], [r * .94, z0 + h, 1, col], [0, z0 + h + .001, 1, col]], 12);
+    lathe(m, [[r, z0 - .003, .4, col], [r, z0 + h * .7, .9, col], [r - .0014, z0 + h, 1, col], [r * .80, z0 + h + .0002, 1, col], [r * .77, z0 + h - .0010, .8, badge], [r * .4, z0 + h + .0004, 1, badge], [0, z0 + h + .0008, 1, badge]], 36); if (ch) letters(m, ch, r * .62, (x, y) => [x, y, z0 + h + .0016], o.ink || g3(1.4), () => [0, 0, 1]);
+  };
+  /** race nut: toothed anodised ring, locking insert and drive pegs */
+  K.lock = (r0, nt, pegs = 10) => {
+    const z0 = K.zf(r0); if (thin) { lathe(spin, [[r0 + .003, z0, .7], [0, z0 + .004, .7]], 10); return; } const s = r0 / .052;
+    lathe(spin, [[r0 + .0015, z0, .7], [r0 + .0005, z0 + .0016, .9], [r0 - .002, z0 + .0022, 1], [r0 - .0055, z0 + .001, .9], [r0 - .008, z0 - .005, .5], [r0 - .014, z0 - .006, .4]], q(48, 16));
+    if (hi && pegs) { const p = new Build(); lathe(p, [[.003, z0 + .001, .5, g3(.6)], [.003, z0 + .004, 1, g3(.6)], [0, z0 + .005, 1, g3(.6)]], 8, { x: r0 - .0025 }); metal.rep(p, pegs, .3); }
+    const cr = hi ? ngon(20, .0365 * s, 0, .0325 * s) : ngon(8, .035 * s); prism(hi ? metal : spin, cr, [[1, z0 - .008, .4], [1, z0 + .0125, 1], [.955, z0 + .0145, 1]], 0, 0, hi ? nt : nt.map((v) => min(8, v * (S.dc > 3 ? 9 : .8))), !hi);
+    if (hi) { lathe(metal, [[.0355 * s, z0 + .0144, 1, nt], [.0300 * s, z0 + .0150, 1, nt], [.0262 * s, z0 + .0225, 1, nt], [.0222 * s, z0 + .0225, .9, nt], [.0212 * s, z0 + .0120, .5, nt], [.0150 * s, z0 + .0110, .35, g3(.22)], [.0145 * s, z0 + .0165, .9, g3(.8)], [.0060 * s, z0 + .0182, 1, g3(.8)], [0, z0 + .0120, .2, g3(.1)]], 36); const l = new Build(); prism(l, [[.021 * s, -.0022], [.0245 * s, -.0022], [.0245 * s, .0022], [.021 * s, .0022]], [[1, z0 + .012, .5], [1, z0 + .0238, 1]], 0, 0, g3(.9)); metal.rep(l, 6); }
+  };
+  K.valve = (a = .3, r = Rl - .028, z = zb - .036) => hi && valve(metal, r, z, a);
+  K.done = (o) => ({ ...out, zf: K.zf, dep: K.dep, cover: K.cover, rb, seg, ...o }); return K;
+}
+/** straight spokes: half width hw(r) either side, windows centred between them */
+const between = (N, hw, r0, r1, o = {}) => ({ c: PI / N, r0, r1, h: (r) => PI / N - hw(r) / r, p0: 2.4, p1: 4, arc: 1, ...o });
+const RIM = {
+  // pressed steel under a clipped-on plastic cover: seven shallow slots round a soft dome
+  pip(K) {
+    const { q, hi, rb, zb } = K, c = [.33, .34, .36], st = g3(.022); K.zf = (r) => { const t = r / rb; return zb + .0105 - .0105 * t ** 5 + .0035 * smooth(.40, .34, t) - .0030 * smooth(.075, .045, r); };
+    K.rim({ col: st, lip: g3(.06) }); K.face({ N: 7, ra: .004, wins: [{ c: 0, r0: .104, r1: .150, h: (r) => .245 - .5 * (r - .104), p0: 3.2, p1: 3.4, arc: 1, n: q(14, 4, 3) }], bv: .004, bz: .003, E: hi ? [0, .002, .004] : [0], mid: hi ? 2 : 0, step: q(.011, .06, .2), col: () => c, wcol: () => g3(.2), ao: (r) => lerp(.85, 1, smooth(.03, .10, r)) });
+    if (K.thin) return K.done(); lathe(K.spin, [[rb - .004, zb - .012, .25, st], [.095, zb - .016, .35, st], [.080, zb - .004, .3, st]], K.seg);
+    if (hi) { lathe(K.metal, [[.030, K.zf(.03) - .002, .5, g3(.45)], [.030, K.zf(.03) + .0008, .9, g3(.45)], [.028, K.zf(.03) + .0016, 1, g3(.45)], [0, K.zf(0) + .0020, 1, g3(.45)]], 28); letters(K.metal, 'A', .020, (x, y) => [x, y, K.zf(0) + .0030], g3(.10), () => [0, 0, 1]); K.valve(PI / 7, .127, zb - .012); } return K.done();
+  },
+  // painted steel disc, eight vent holes on a pressed ring, bare hub and bright nuts
+  mule(K) {
+    const { q, hi, rb, zb } = K, c = [.52, .51, .47]; K.zf = (r) => zb - .006 - .016 * smooth(rb - .006, rb - .030, r) + .020 * smooth(.118, .092, r) * smooth(.040, .075, r) - .004 * smooth(.066, .056, r);
+    K.rim({ col: c, lip: c }); const R = .072; K.face({ N: 8, ra: hi ? R : .03, wins: [{ c: 0, r0: .108, r1: .142, h: (r) => .0175 / r, p0: 2.3, p1: 2.6, arc: 1, n: q(12, 4, 3) }], bv: .0035, bz: .0030, E: hi ? [0, .0018, .0035] : [0], mid: hi ? 2 : 0, step: q(.009, .06, .2), col: () => c, ao: (r) => lerp(.65, 1, smooth(.10, .085, r)) + .3 * smooth(.12, .15, r) });
+    if (K.thin) return K.done(); K.nuts(5, .055, R, c, { rad: .0112, nut: { hex: .0104, h: .026, col: g3(1.15), seat: g3(.3), lip: g3(.5) } }); if (!hi) { const s = new Build(); prism(s, ngon(5, .009), [[1, K.zf(.055), .6], [1, K.zf(.055) + .014, 1]], .055, 0, g3(.8)); K.spin.rep(s, 5); }
+    lathe(hi ? K.metal : K.spin, [[.0300, K.zf(.03) - .003, .4, g3(.35)], [.0300, K.zf(.03) + .030, .8, g3(.5)], [.0275, K.zf(.03) + .034, 1, g3(.5)], [.012, K.zf(.03) + .036, 1, g3(.5)], [0, K.zf(.03) + .036, 1, g3(.5)]], q(32, 10)); K.valve(PI / 8, .152, zb - .020); return K.done();
+  },
+  // flat turbine: twenty square-cut vanes, machined on top and dark between
+  brik(K) {
+    const { q, hi, rb, zb, r1 } = K, N = 20, dk = g3(.05); K.zf = K.conc(.06, 1.2); K.rim({ col: g3(.30), lip: g3(.95) });
+    K.face({ N, ra: hi ? .070 : .02, wins: [{ c: 0, r0: .092, r1: r1 - .006, h: (r) => .46 * PI / N + .0014 / r, p0: 5, p1: 7, n: q(6, 3, 3) }], hard: true, bv: .0014, bz: .0012, E: hi ? [0, .0014] : [0], mid: 0, step: q(.03, .06, .2), wcol: () => dk, wao: [.9, .5, .2], ao: (r) => lerp(.85, 1, smooth(.08, .12, r)) });
+    if (K.thin) return K.done(); if (hi) K.nuts(5, .054, .070, g3(.9), { rad: .0118, nut: { hex: .0098, lip: g3(.8) } }); K.cap(.0310, .006, g3(.9), g3(.04), 'H', { ink: g3(1.1) }); K.valve(0, r1 - .016, zb - .034); return K.done();
+  },
+  // slim cast alloy: nine tapering ribs with teardrop windows inside a polished lip
+  lido(K) {
+    const { q, hi, rb, r1 } = K, N = 9, c = g3(.95), hw = (r) => lerp(.0155, .0068, smooth(.055, .13, r)) + .004 * smooth(r1 - .02, rb, r), R = .058; K.zf = (r) => K.conc(.05, 1.1)(r) + .006 * smooth(.09, .05, r); K.rim({ col: c, lip: g3(1.25) });
+    K.face({ N, ra: hi ? R : .02, wins: [between(N, hw, .066, r1 - .001, { p0: 1.8, p1: 3, n: q(14, 4, 3) })], bv: .0055, bz: .0048, E: hi ? [0, .0025, .0055] : [0], mid: hi ? 1 : 0, col: () => c, rings: 2, ao: (r) => lerp(.75, 1, smooth(.05, .11, r)) });
+    if (K.thin) return K.done(); K.nuts(4, .0420, R, c, { rad: .0108, ra: .020, nut: { hex: .0094, col: g3(1.1) } }); K.cap(.0225, .010, g3(1.0), [.35, .012, .02], 'M'); K.valve(PI / 9, r1 - .012, K.zb - .032); return K.done();
+  },
+  // seven split spokes in satin black
+  kurier(K) {
+    const { q, hi, rb, r1 } = K, N = 7, c = SATIN, P = PI / N, hw = (r) => lerp(.0300, .0265, smooth(.08, .2, r)) + .004 * smooth(.18, rb, r), R = .074; K.zf = K.conc(.06, .95); K.rim({ col: c });
+    K.face({ N, ra: hi ? R : .02, wins: [{ c: 0, r0: .112, r1: r1 - .008, h: (r) => lerp(.0050, .0135, (r - .112) / .09) / r, p0: 2, p1: 4, n: q(10, 3, 3) }, between(N, hw, .088, r1, { n: q(12, 4, 3) })], bv: .0045, bz: .0036, E: hi ? [0, .0045] : [0], mid: hi ? 1 : 0, col: () => c, ao: (r) => lerp(.72, 1, smooth(.06, .15, r)), rings: 1, draft: .002 });
+    if (K.thin) return K.done(); K.nuts(5, .0570, R, c, { nut: { col: g3(.7), hex: .0104 } }); K.cap(.0310, .005, g3(.10), g3(.03), 'H'); K.valve(P, r1 - .014, K.zb - .036); return K.done();
+  },
+  // light six-spoke with a flat face; the rear sits deep inside a polished lip
+  tora(K) {
+    const { q, hi, rb, r1 } = K, N = 6, c = g3(1.25), hw = (r) => lerp(.0290, .0195, smooth(.06, .16, r)) + .006 * smooth(r1 - .03, rb, r), R = .070; K.zf = K.conc(.055, 1.1); K.rim({ col: c, lip: g3(1.5) });
+    K.face({ N, ra: hi ? R : .02, wins: [between(N, hw, .080, r1, { p0: 2.8, p1: 4.5, n: q(16, 4, 3) })], bv: .0050, bz: .0042, E: hi ? [0, .0022, .0050, .0115] : [0], mid: hi ? 1 : 0, feat: (r, d) => hi ? -.0022 * smooth(.0105, .0135, d) * smooth(.09, .105, r) * smooth(r1 - .008, r1 - .02, r) : 0, col: () => c, rings: 2, ao: (r) => lerp(.76, 1, smooth(.06, .14, r)) });
+    if (K.thin) return K.done(); K.nuts(5, .0545, R, c, { ph: PI / 5, nut: { col: [.55, .10, .55], hex: .0104, h: .030 } }); K.cap(.0285, .007, g3(.9), [.10, .02, .22], 'I'); K.valve(PI / 6, r1 - .012, K.zb - .032); return K.done();
+  },
+  // five-spoke muscle wheel: grey cast spokes with a raised spine in a deep chrome hoop
+  sabre(K) {
+    const { q, hi, rb, r1 } = K, N = 5, c = g3(.72), ch = WHITE, hw = (r) => lerp(.0310, .0200, smooth(.07, .16, r)) + .010 * smooth(r1 - .026, rb, r), R = .076; K.zf = (r) => K.conc(.05, 1.2)(r) + .010 * smooth(.10, .05, r); K.rim({ col: g3(.6), lip: ch });
+    K.face({ N, ra: hi ? R : .02, wins: [between(N, hw, .084, r1, { p0: 2.2, p1: 3.6, n: q(18, 4, 3) })], bv: .010, bz: .0080, E: hi ? [0, .003, .0065, .010] : [0], mid: hi ? 1 : 0, col: (r, d) => hi && d > .0098 && r > .08 ? ch : c, rings: 2, ao: (r, d) => lerp(.7, 1, smooth(.06, .13, r)) * lerp(.7, 1, sat(d / .006)) });
+    if (K.thin) return K.done(); K.nuts(5, .0572, R, g3(.42), { ph: PI / 5, rad: .0130, nut: { hex: .0110, h: .030, col: g3(1.3), lip: g3(1.2) } }); const z0 = K.zf(.03); lathe(hi ? K.metal : K.spin, [[.0340, z0 - .003, .4, g3(1.1)], [.0340, z0 + .010, .8, g3(1.1)], [.0315, z0 + .020, 1, g3(1.1)], [.0240, z0 + .026, 1, g3(1.1)], [.0225, z0 + .0255, .8, [.02, .09, .04]], [0, z0 + .0285, 1, [.02, .09, .04]]], q(36, 10)); if (hi) letters(K.metal, 'C', .018, (x, y) => [x, y, z0 + .0294], g3(1.3), () => [0, 0, 1]); K.valve(PI / 5, r1 - .012, K.zb - .032); return K.done();
+  },
+  // white gravel wheel: ten thick stubby spokes that shrug off stones
+  kestrel(K) {
+    const { q, hi, rb, zb, r1 } = K, N = 10, c = [.80, .79, .74], hw = (r) => lerp(.0170, .0130, smooth(.08, .13, r)) + .005 * smooth(r1 - .02, rb, r), R = .076; K.zf = (r) => K.conc(.07, 1)(r) - .012 * smooth(.080, .060, r); K.rim({ col: c, lip: c });
+    K.face({ N, ra: hi ? R : .02, wins: [between(N, hw, .100, r1 - .006, { p0: 2.6, p1: 3.2, n: q(12, 4, 3) })], bv: .0065, bz: .0050, E: hi ? [0, .003, .0065] : [0], mid: hi ? 1 : 0, col: () => c, rings: 2, wao: [.7, .4, .14], ao: (r) => lerp(.66, 1, smooth(.062, .09, r)) });
+    if (K.thin) return K.done(); K.nuts(5, .0545, R, c, { ph: PI / 5, nut: { col: [.85, .55, .06], hex: .0108, h: .032, seat: g3(.4) } }); K.cap(.0290, .012, g3(.10), g3(.05), null, { z: K.zf(.029) }); K.valve(PI / 10, r1 - .014, zb - .034); return K.done();
+  },
+  // forged ten twin-spokes, cut faces over black flanks
+  merid(K) {
+    const { q, hi, rb, r1 } = K, N = 10, dk = g3(.035), P = PI / N, gap = (r) => lerp(.0042, .0155, sat((r - .12) / (r1 - .12))), sw = (r) => lerp(.0068, .0062, sat((r - .1) / .15)), R = .076; K.zf = K.conc(.055, 1); K.rim({ col: g3(.06), lip: g3(1) });
+    K.face({ N, ra: hi ? R : .02, wins: [{ c: 0, r0: .118, r1: r1 - .004, h: (r) => gap(r) / r, p0: 1.8, p1: 5, n: q(7, 3, 3) }, { c: P, r0: .092, r1, h: (r) => P - (gap(r) + 2 * sw(r)) / r, p0: 2.4, p1: 5, n: q(8, 3, 3) }], hard: true, bv: .0016, bz: .0015, E: hi ? [0, .0016] : [0], mid: 0, step: q(.028, .06, .2), wcol: () => dk, wao: [.9, .55, .16], draft: .002, ao: (r) => lerp(.72, 1, smooth(.06, .17, r)) });
+    if (K.thin) return K.done(); K.nuts(5, .0572, R, g3(.85), { ph: PI / 5, nut: { col: g3(.35), hex: .0106 } }); K.cap(.0320, .005, g3(1.0), g3(.03), 'H'); K.valve(P, r1 - .018, K.zb - .038); return K.done();
+  },
+  // bronze forging: six spokes that fork towards the rim
+  kaze(K) {
+    const { q, hi, rb, r1 } = K, N = 6, c = [9.5, 5.4, 2.0], P = PI / N, half = (r) => lerp(.0205, .0600, smooth(.095, r1, r) ** 1.05), arm = .0092, R = .074; K.zf = K.conc(.055, .95); K.rim({ col: c.map((v) => v * .55), lip: c });
+    K.face({ N, ra: hi ? R : .02, wins: [{ c: 0, r0: .138, r1: r1 - .002, h: (r) => max(0, half(r) - 2 * arm + .001) / r, p0: 1.5, p1: 5, n: q(10, 4, 3) }, { c: P, r0: .086, r1, h: (r) => P - half(r) / r, p0: 2.2, p1: 4.5, arc: 1, n: q(12, 4, 3) }], bv: .0040, bz: .0034, E: hi ? [0, .0018, .0040] : [0], mid: hi ? 1 : 0, step: q(.016, .06, .2), col: () => c, rings: 1, draft: .002, ao: (r) => lerp(.72, 1, smooth(.06, .16, r)) });
+    if (K.thin) return K.done(); K.nuts(5, .0572, R, c, { ph: .3, nut: { col: g3(.10), hex: .0104, h: .028 } }); K.cap(.0310, .005, g3(.07), g3(.03), 'I'); K.valve(P, r1 - .016, K.zb - .036); return K.done();
+  },
+  // flat eighties disc pierced by seven round holes; the rear one sits far inside its hoop
+  cuneo(K) {
+    const { q, hi, rb, r1 } = K, N = 7, c = [.82, .74, .56], rc = .1385, rh = .0365, R = .072; K.zf = (r) => K.conc(.07, 1)(r) + .0035 * smooth(.088, .080, r); K.rim({ col: c, lip: g3(1.15) });
+    K.face({ N, ra: hi ? R : .02, wins: [{ c: 0, r0: rc - rh, r1: rc + rh, h: (r) => rh / r, p0: 2, p1: 2, arc: 1, n: q(18, 5, 4) }], bv: .0055, bz: .0055, E: hi ? [0, .0025, .0055] : [0], mid: hi ? 2 : 0, col: () => c, rings: 2, draft: .003, ao: (r) => lerp(.85, 1, smooth(.06, .1, r)) });
+    if (K.thin) return K.done(); K.nuts(5, .0540, R, c, { ph: PI / 5, nut: { col: g3(1.0), hex: .0106 } }); K.cap(.0290, .010, g3(.9), g3(.04), 'T'); K.valve(PI / 7, r1 - .010, K.zb - .032); return K.done();
+  },
+  // nearly closed aero disc: five swept blades with thin slits, gloss black field and machined edges
+  arc(K) {
+    const { q, hi, rb, r1 } = K, N = 5, dk = g3(.045), P = TAU / N, tw = (r) => -.62 * smooth(.05, rb + .05, r), bl = (r, d) => d > .0062 && r > .086 && r < r1 - .014; K.zf = (r) => K.conc(.05, 1.4)(r) - .0020 * smooth(rb - .03, rb, r);
+    K.rim({ col: g3(.05), lip: g3(1) }); K.face({ N, tw, wins: [{ c: 0, r0: .110, r1: r1 - .010, h: (r) => lerp(.0030, .0145, sat((r - .11) / .15) ** 1.4) / r, p0: 2, p1: 4, n: q(10, 4, 3) }, { c: P * .30, r0: .185, r1: r1 - .010, h: (r) => .0042 / r, p0: 2, p1: 2.5, n: q(7, 3, 3) }], hard: true, bv: .0018, bz: .0016, E: hi ? [0, .0018, .0060, .0064] : [0], mid: hi ? 2 : 0, step: q(.015, .06, .2), rx: hi ? [.0858, .0862, r1 - .0142, r1 - .0138] : [], feat: (r, d) => hi && bl(r, d) ? -.0024 * smooth(0, .003, min(d - .0062, r - .086, r1 - .014 - r)) : 0, col: (r, d) => (hi ? bl(r, d) : K.thin || r > .09 && r < r1 - .016) ? dk : WHITE, wcol: () => dk, wao: [.8, .4, .12] });
+    if (K.thin) return K.done(); K.cap(.0520, .006, g3(.08), g3(.03), 'O', { ink: [.1, 1.1, 1.15] }); return K.done();
+  },
+  // beadlock: eight ribbed spokes behind a bolted clamping ring
+  dunefang(K) {
+    const { q, hi, thin, rb, zl, r1, Rl, seg } = K, N = 8, c = SATIN, rr = rb - .010, P = PI / N, hw = (r) => lerp(.0220, .0165, smooth(.08, .14, r)) + .006 * smooth(.15, rb, r), R = .092, fp = (r, d) => min(d - .0072, r - .112, rr - .020 - r); K.zf = (r) => K.zb - .002 - K.S.cc[0] * smooth(0, 1, sat((rr - r) / (rr - .075)));
+    K.rim({ col: c }); K.face({ N, ra: hi ? R : .02, rb: hi ? rr : rb, wins: [between(N, hw, .104, rr - .010, { p0: 2.6, p1: 4.5, n: q(12, 4, 3) })], bv: .0050, bz: .0040, E: hi ? [0, .0050, .0092] : [0], mid: hi ? 1 : 0, col: () => c, feat: (r, d) => hi && fp(r, d) > 0 ? -.0050 * smooth(0, .004, fp(r, d)) : 0, rings: 2, draft: .003, ao: (r, d) => lerp(.72, 1, smooth(.08, .15, r)) * (fp(r, d) > .002 ? .7 : 1) });
+    if (thin) { lathe(K.spin, [[Rl + .002, zl + .008, 1, g3(22)], [rr, zl + .008, 1, g3(22)]], 14); return K.done(); }
+    const zt = zl + .010, ro = Rl + .004, ri = rr - .002, al = hi ? g3(.62) : g3(24); lathe(hi ? K.metal : K.spin, [[ro - .004, zl - .012, .4, al], [ro, zl - .006, .6, al], [ro, zt - .003, .9, al], [ro - .003, zt, 1, al], [ri + .006, zt, 1, al], [ri + .001, zt - .005, .8, al], [ri, K.zf(ri) - .004, .4, al]], seg);
+    if (hi) { const s = new Build(), rm = (ro + ri) / 2 + .001; lathe(s, [[.0066, zt, .55, g3(.3)], [.0064, zt + .0013, 1, g3(.3)], [.0052, zt + .0014, .9, g3(.3)]], 8, { x: rm }); prism(s, ngon(6, .0052, .3), [[1, zt + .001, .6], [1, zt + .0062, 1]], rm, 0, g3(.14)); K.metal.rep(s, 32, P / 4); }
+    K.nuts(6, .0698, R, c, { ph: .26, rad: .0136, ra: .045, nut: { hex: .0112, h: .028, col: [.75, .18, .02] } }); const z0 = K.zf(.05); lathe(hi ? K.metal : K.spin, [[.050, z0 - .004, .4, g3(.12)], [.050, z0 + .024, .9, g3(.12)], [.047, z0 + .028, 1, g3(.12)], [.020, z0 + .029, .95, g3(.12)], [.018, z0 + .033, 1, g3(.5)], [0, z0 + .034, 1, g3(.5)]], q(36, 12)); if (hi) { const s = new Build(); prism(s, ngon(6, .0038), [[1, z0 + .027, .5], [1, z0 + .0325, 1]], .034, 0, g3(.7)); K.metal.rep(s, 8); } K.valve(P, rr - .020, K.zb - .036); return K.done();
+  },
+  // centre-lock endurance wheel: twelve blades in natural aluminium
+  talon(K) {
+    const { q, hi, rb, r1 } = K, N = 12, c = [.60, .60, .62], hw = (r) => lerp(.0092, .0066, smooth(.07, .16, r)) + .004 * smooth(r1 - .024, rb, r); K.zf = K.conc(.050, .95); K.rim({ col: c, lip: g3(.85) });
+    K.face({ N, ra: .052, wins: [between(N, hw, .070, r1, { p0: 2, p1: 3.4, n: q(13, 4, 3) })], bv: .0038, bz: .0034, E: hi ? [0, .0018, .0038] : [0], mid: hi ? 1 : 0, col: () => c, rings: 2, draft: .002, ao: (r) => lerp(.62, 1, smooth(.06, .15, r)) }); K.lock(.052, [.62, .42, .03]); K.valve(PI / N, r1 - .014, K.zb - .036); return K.done();
+  },
+  // woven blades: ten swept spokes, each with a slit window and a hooked shoulder
+  zenit(K) {
+    const { q, hi, rb, r1 } = K, N = 10, P = PI / N, tw = (r) => .30 * smooth(.05, rb + .04, r) ** 1.2, half = (r) => lerp(.0105, .0215, smooth(.09, r1, r)); K.zf = (r) => K.conc(.050, 1)(r) + .005 * sin(PI * sat((r - .06) / (rb - .06))) ** 2; K.rim({});
+    K.face({ N, ra: .054, tw, wins: [{ c: 0, r0: .125, r1: r1 - .012, h: (r) => max(0, half(r) - .0088) / r, p0: 1.7, p1: 3, n: q(8, 3, 3) }, { c: P, r0: .076, r1, h: (r) => P - half(r) / r, p0: 1.9, p1: 4, n: q(9, 4, 3) }], hard: true, bv: .0034, bz: .0030, E: hi ? [0, .0034] : [0], mid: 0, step: q(.020, .06, .2), rings: 1, draft: .002, ao: (r) => lerp(.62, 1, smooth(.06, .17, r)) });
+    if (!hi) { K.lock(.054, [.5, .05, .03]); return K.done(); } K.lock(.054, [.80, .80, .84], 12); { const s = new Build(); lathe(s, [[.0036, K.zf(rb - .012) + .0002, .7, [.9, .32, .08]], [.0030, K.zf(rb - .012) + .0014, 1, [.9, .32, .08]], [0, K.zf(rb - .012) + .0016, 1, [.9, .32, .08]]], 8, { x: rb - .006 }); K.metal.rep(s, 20, tw(rb)); } K.valve(P + tw(r1), r1 - .012, K.zb - .036); return K.done();
+  },
+  // featherweight black star: nine V spokes
+  proto(K) {
+    const { q, hi, rb, r1 } = K, N = 9, c = SATIN, P = PI / N, half = (r) => lerp(.0100, .0400, smooth(.075, r1, r)), arm = .0058; K.zf = K.conc(.052, .9); K.rim({ col: c, lip: [2.6, 2.6, 2.7] });
+    K.face({ N, ra: .052, wins: [{ c: 0, r0: .100, r1: r1 - .002, h: (r) => max(0, half(r) - 2 * arm) / r, p0: 1.4, p1: 5, n: q(10, 3, 3) }, { c: P, r0: .072, r1, h: (r) => max(0, P - half(r) / r), p0: 2, p1: 5, n: q(10, 3, 3) }], bv: .0030, bz: .0026, E: hi ? [0, .0030] : [0], mid: hi ? 1 : 0, step: q(.018, .06, .2), col: () => c, rings: 1, draft: .002, ao: (r) => lerp(.62, 1, smooth(.06, .16, r)) }); K.lock(.052, [.05, .16, .75]); K.valve(P, r1 - .014, K.zb - .036); return K.done();
+  },
+};
+
 const cache = {}, blurM = {};
 const BLUR = { strale: [0x0d0e10, .5, .34], marauder: [0x8f9297, .9, .30], kite: [0x2b2d31, .85, .34], ridge: [0x0d0e10, .5, .36], cento: [0xc6c8cc, 1, .16] };
 /** Blur discs come in eight strengths per wheel type, so cars at different speeds still share materials */
-const blurMat = (id, q) => blurM[id + q] ||= (() => { const [c, m, r] = BLUR[id], x = carMat({ color: c, metalness: m, roughness: r, clearcoat: .6, clearcoatRoughness: .1, vertexColors: true, transparent: true, depthWrite: false, opacity: q / 8 }); x.blending = THREE.CustomBlending; x.blendSrc = THREE.SrcAlphaFactor; x.blendDst = THREE.OneMinusSrcAlphaFactor; x.blendSrcAlpha = THREE.ZeroFactor; x.blendDstAlpha = THREE.OneFactor; return x; })();
+const blurMat = (id, q) => blurM[id + q] ||= (() => { const [c, m, r] = SPEC[id].blur || BLUR[id], x = carMat({ color: c, metalness: m, roughness: r, clearcoat: .6, clearcoatRoughness: .1, vertexColors: true, transparent: true, depthWrite: false, opacity: q / 8 }); x.blending = THREE.CustomBlending; x.blendSrc = THREE.SrcAlphaFactor; x.blendDst = THREE.OneMinusSrcAlphaFactor; x.blendSrcAlpha = THREE.ZeroFactor; x.blendDstAlpha = THREE.OneFactor; return x; })();
 
 function build(id, front, lod, left) {
   const key = id + (front ? 'f' : 'r') + lod, sideKey = key + (left ? 'l' : ''); if (cache[sideKey]) return cache[sideKey];
@@ -393,11 +556,11 @@ function build(id, front, lod, left) {
     // brake package sits as far out as the spokes let it
     const cd = { hy: .040, T: .046, ...S.cal, ...(front ? {} : S.rc) }, ro = S.ro[k]; let lim = 1; for (let r = ro - 2 * cd.hy + .014; r < ro + .016; r += .005) lim = min(lim, d.zf(r) - d.dep(r)); c.zd = lim - cd.T - (d.wire ? .024 : .008); c.cd = { ...cd, ro };
     const zm = d.wire ? d.zn - .108 : d.zf(.06) - S.dep[0] + .001, zd = c.zd, solid = d.spin.i.length;
-    if (lod) { const m = lod === 1 ? 24 : 14, dc = { black: 14, machined: .5, gunmetal: 3.2, chrome: .45 }[S.m], q = d.spin; if (lod === 1) { lathe(q, [[ro, zd - .012, .5, g3(dc * .5)], [ro, zd + .012, .7, g3(dc * .6)], [S.ri, zd + .012, .6, g3(dc)], [S.rh, zd + .013, .5, g3(dc * .3)], [S.rh, zm, .4, g3(dc * .3)], [0, zm, .3, g3(dc * .3)]], m); } else lathe(q, [[Rl - .012, zd - .01, .10, g3(.3)], [ro, zd + .012, .30, g3(dc * .7)], [.02, zd + .02, .25, g3(dc * .5)]], m); }
+    if (lod) { const m = lod === 1 ? 24 : 14, dc = { black: 14, machined: .5, gunmetal: 3.2, chrome: .45 }[S.m] ?? S.dc, q = d.spin; if (lod === 1) { lathe(q, [[ro, zd - .012, .5, g3(dc * .5)], [ro, zd + .012, .7, g3(dc * .6)], [S.ri, zd + .012, .6, g3(dc)], [S.rh, zd + .013, .5, g3(dc * .3)], [S.rh, zm, .4, g3(dc * .3)], [0, zm, .3, g3(dc * .3)]], m); } else lathe(q, [[Rl - .012, zd - .01, .10, g3(.3)], [ro, zd + .012, .30, g3(dc * .7)], [.02, zd + .02, .25, g3(dc * .5)]], m); }
     const rimB = d.spin, base = rimB.i.length; rimB.rep(d.spoke); const rg = rimB.geo(), slim = new THREE.BufferGeometry(); for (const a in rg.attributes) slim.setAttribute(a, rg.attributes[a]); slim.setIndex(new THREE.BufferAttribute(rg.index.array.slice(0, base), 1)); slim.boundingSphere = rg.boundingSphere; c.rim = [rg, slim]; c.parts.push([rg, finish(S)]);
     if (!lod) { c.parts.push([d.metal.geo(), mat(d.wire ? 'chrome' : 'alu')]); const b = new Build(); disc(b, S.ri, ro, zd, zm, S.rh, { hat: S.hat, rust: S.rust, pins: S.rust ? 0 : 10, thick: d.wire ? .0095 : .014, vanes: d.wire ? 0 : 48 }); if (!d.wire) { const w = new Build(); lathe(w, [[Rl - .0318, -W * .45, .25], [Rl - .0360, -W * .45, .3], [Rl - .0360, -W * .45 - .018, .2]], 14, { a0: 1.1, a1: 1.7, col: g3(1.1) }); b.rep(w); } c.parts.push([b.geo(), discMat(S.disc, S.ri, ro)]); }
     if (lod < 2) { // blurred spokes: the same turned surface, as opaque as the spokes are wide
-      const b = new Build(), n = 12, prof = []; for (let i = 0; i <= n; i++) { const r = lerp(d.rb, id === 'cento' ? .034 : .044, i / n); prof.push([r, d.zf(r) + (id === 'cento' ? -.004 - .030 * sin(i / n * PI) : .0015), lerp(1, .7, i / n)]); } lathe(b, prof, lod ? 24 : 48); const g = b.geo(), A = new Float32Array(g.attributes.ao.count * 4), sg = (lod ? 24 : 48) + 1; for (let i = 0; i < A.length / 4; i++) { const r = prof[Math.floor(i / sg)][0], q = d.cover(r); A.set([1, 1, 1, min(1, q ** .45 * 1.05) * (r < .07 ? .5 : 1)].map((v, j) => j < 3 ? v * (.86 + .14 * sin(r * 700)) : v), i * 4); } g.setAttribute('color', new THREE.BufferAttribute(A, 4)); c.blur = g;
+      const b = new Build(), n = 12, prof = []; for (let i = 0; i <= n; i++) { const r = lerp(d.rb, d.wire ? .034 : .044, i / n); prof.push([r, d.zf(r) + (d.wire ? -.004 - .030 * sin(i / n * PI) : .0015), lerp(1, .7, i / n)]); } lathe(b, prof, lod ? 24 : 48, { crease: PI }); const g = b.geo(), A = new Float32Array(g.attributes.ao.count * 4), sg = (lod ? 24 : 48) + 1; for (let i = 0; i < A.length / 4; i++) { const r = prof[Math.floor(i / sg)][0], q = d.cover(r); A.set([1, 1, 1, min(1, q ** .45 * 1.05) * (r < .07 ? .5 : 1)].map((v, j) => j < 3 ? v * (.86 + .14 * sin(r * 700)) : v), i * 4); } g.setAttribute('color', new THREE.BufferAttribute(A, 4)); c.blur = g;
     }
     cache[key] = c;
   }

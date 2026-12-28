@@ -165,8 +165,21 @@ class Sheet:
             E, eo = s._edges(); ln = np.linalg.norm(s.V[E[:, 0]]-s.V[E[:, 1]], axis=1); m = np.zeros(len(E), bool); m[eo[s.L == s.lab(label)].ravel()] = True; sel = m & (ln > h)
             if not sel.any(): break
             a, b = E[sel].T; ids = s._add((s.V[a]+s.V[b])/2, s.N[a]+s.N[b]); mid = np.zeros(len(E), int); mid[sel] = ids; s._split(eo, sel, mid)
+    def refine(s, field, h, label='paint'):
+        """smaller triangles (edges below h) where field < 0, e.g. along the edge of a carved duct before cut() follows it"""
+        s.cut(field, '_fine', [label]); s.fine('_fine', h); s.L[s.L == s.lab('_fine')] = s.lab(label)
+    def snap(s, label, field, it=8):
+        """slides the border of `label` onto the line where field = 0 meets the solid: keeps the lip of a carved duct from looking saw-toothed"""
+        i = np.unique(s.rim(label)); P = s.V[i]; ok = np.abs(field(P)) < .012; i = i[ok]; P = P[ok]; O = P.copy()
+        for _ in range(it):
+            g = np.stack([field(P+e)-field(P-e) for e in np.eye(3)*.001], 1)/.002; d = field(P)[:, None]*g/np.maximum((g*g).sum(1), .2)[:, None]; P = P-d*np.minimum(1, .006/np.maximum(np.linalg.norm(d, axis=1), 1e-9))[:, None]; P = s.surf.project(P, 1)
+        ok = np.linalg.norm(P-O, axis=1) < .014; s.V[i[ok]] = P[ok]; s.N[i[ok]] = s.surf.normal(P[ok])
+    def lip(s, near, base, walls):
+        """panels keep the shading normals of `base` (c.base) right up to a carved edge.  near(P) = distance from the hole; walls = labels that line it"""
+        s.crisp = (lambda V: (np.abs(base.val(V)) < .005) & (near(V) < .016), walls, base)
     def take(s, label, drop=False):
-        m = s.L == s.lab(label); f = s.F[m]; u, inv = np.unique(f, return_inverse=True); q = Sheet(s.V[u].copy(), inv.reshape(-1, 3), s.N[u].copy())
+        m = s.L == s.lab(label); f = s.F[m]; u, inv = np.unique(f, return_inverse=True); q = Sheet(s.V[u].copy(), inv.reshape(-1, 3), s.N[u].copy()); fx = getattr(s, 'crisp', None)
+        if fx and label not in fx[1]: m = fx[0](q.V); q.N[m] = fx[2].normal(q.V[m]) if m.any() else q.N[m]
         if drop: s.F = s.F[~m]; s.L = s.L[~m]
         return q
     def rim(s, label):
@@ -202,14 +215,16 @@ MIR = np.array([1., 1., -1.])
 class Car:
     def __init__(s, id, lod=0): s.id = id; s.h = hard(id); s.lod = lod; s.parts = []; s.post = []; s.t0 = time.time(); s.occ = []
     # ---- base solid
-    def shape(s, side, top, nose, tail, gside, roof, bottom, k=dict(), tris=(64000, 9000, 1800), box=None):
+    def shape(s, side, top, nose, tail, gside, roof, bottom, k=dict(), tris=(64000, 9000, 1800), box=None, mod=None, step=.0135):
         """side(x,y)->half width of the lower body; top(x,z)->height of bonnet/deck; nose(y,z)->front x; tail(y,z)->rear x; gside(x,y)->half width of the greenhouse; roof(x,z)->height of windscreen/roof/rear glass; bottom(x,z)->underside y.
-        k: blend widths  side_top, nose, tail, bottom, roof (roof edge), join (greenhouse foot)"""
+        k: blend widths  side_top, nose, tail, bottom, roof (roof edge), join (greenhouse foot).
+        mod(d, x, y, z)->d: optional last word on the solid, to carve ducts (smax(d, -hole, k)) or join on struts and buttresses (smin); c.base keeps the solid without it, so region(lambda P: c.base.val(P)+.01, ...) finds the walls of a carved duct.
+        step: voxel size at lod 0 (or a tuple for all three); about .009 keeps thin blades and duct edges crisp"""
         K = dict(side_top=.10, nose=.10, tail=.07, bottom=.05, roof=.10, join=.05); K.update(k); g = lambda n, x: K[n](x) if callable(K[n]) else K[n]; h = s.h
         def f(x, y, z):
             b = smax(z-side(x, y), y-top(x, z), g('side_top', x)); b = smax(b, x-nose(y, z), g('nose', x)); b = smax(b, tail(y, z)-x, g('tail', x)); b = smax(b, bottom(x, z)-y, g('bottom', x))
             c = smax(z-gside(x, y), y-roof(x, z), g('roof', x)); c = np.maximum(c, h['belt']-.25-y); c = np.maximum(c, tail(y, z)+.004-x) ; return smin(b, c, g('join', x))
-        s.body = B = Body(f); st = (.0135, .024, .045)[s.lod]; bx = box or (h['L'][1]-.15, h['L'][0]+.15, .04, h['H']+.12); xs = np.arange(bx[0], bx[1], st); ys = np.arange(bx[2], bx[3], st); zs = np.arange(0, int(1.15/st))*st
+        s.base = Body(f); f0 = f; f = f if mod is None else (lambda x, y, z: mod(f0(x, y, z), x, y, z)); s.body = B = Body(f); st = (step if isinstance(step, tuple) else (step, .024, .045))[s.lod]; bx = box or (h['L'][1]-.15, h['L'][0]+.15, .04, h['H']+.12); xs = np.arange(bx[0], bx[1], st); ys = np.arange(bx[2], bx[3], st); zs = np.arange(0, int(1.15/st))*st
         X, Y, Z = np.meshgrid(xs, ys, zs, indexing='ij'); D = f(X.ravel(), Y.ravel(), Z.ravel()).reshape(X.shape).astype(np.float32); D = np.concatenate([D[:, :, :0:-1], D], 2); v, t, _, _ = marching_cubes(D, 0, spacing=(st,)*3); v = v+[xs[0], ys[0], -zs[-1]]
         v, t = fast_simplification.simplify(v.astype(np.float32), t.astype(np.int32), target_reduction=max(0., 1-tris[s.lod]/len(t)), agg=2); v = B.project(v.astype(float), 6); n = B.normal(v); fn = np.cross(v[t[:, 1]]-v[t[:, 0]], v[t[:, 2]]-v[t[:, 0]])
         if (fn*n[t[:, 0]]).sum(1).mean() < 0: t = t[:, ::-1]
@@ -335,7 +350,7 @@ class Car:
         """round parabolic reflector with a bulb: classic lamps, fog lamps, tail lamps"""
         a = np.linspace(1, .12, 9); s.lathe(mat, [(r*t, -depth*(1-t*t)) for t in a], pos, d, 36, sym, lod, 80); b = r*.17; return s.lathe(bulb, [(b, -depth), (b, -depth*.55), (b*.75, -depth*.42), (0.0005, -depth*.36)], pos, d, 14, sym, lod, 80) if bulb else s
     def exhaust(s, pos, r=.045, length=.14, d=(-1, 0, 0), mat='chrome', sym=True, squash=(1, 1)):
-        s.lathe('dark', [(r*.88, -.01), (r*.879, -length)], pos, d, 28, sym, 1, 40, squash); return s.lathe(mat, [(r*.96, -length), (r, -length*.6), (r, -.004), (r*.985, 0), (r*.93, .0005), (r*.90, -.004), (r*.88, -.03), (r*.88, -length*.8)], pos, d, 32, sym, 1, 50, squash)
+        s.lathe('dark', [(r*.88, -.01), (r*.879, -length)], pos, d, 28, sym, 1, 40, squash); return s.lathe(mat, [(r*.96, -length), (r, -length*.6), (r, -.004), (r*.985, 0), (r*.93, .0005), (r*.90, -.004), (r*.882, -.012), (r*.905, -.03), (r*.905, -length*.8)], pos, d, 32, sym, 1, 50, squash)
     def plate(s, pos, txt, nx=1, w=.44, h=.105, tilt=0.):
         """number plate centred at pos facing +x (nx=1) or -x (nx=-1); tilt leans the top back, radians"""
         c, t = math.cos(tilt), math.sin(tilt); n = np.array([nx*c, t, 0]); up = np.array([-nx*t, c, 0]); R = np.cross(up, n); p = np.array(pos, float); rr = [(a*(w/2-.012)+math.cos(q)*.012, b*(h/2-.012)+math.sin(q)*.012) for a, b, q0 in ((1, 1, 0), (-1, 1, .5), (-1, -1, 1), (1, -1, 1.5)) for q in np.linspace(q0*math.pi, (q0+.5)*math.pi, 5)]; s.extrude('trim', [p-n*.004+R*(u*1.03)+up*(v*1.10) for u, v in rr], n*.006, False, 1); s.extrude('plate', [p+R*u+up*v for u, v in rr], n*.0035, False, 1, .0008); return s.text('gloss', txt, p+n*.0036, R, up, h*.56, .0012, font='DejaVu Sans Mono', weight='bold', stretch=.98)
@@ -364,7 +379,7 @@ class Car:
                 g = Sheet(q.V-q.N*inset, q.F, q.N); cell *= (1, 3, 1)[s.lod]; g.fine('paint', cell); ax = dict(front=(2, 1), rear=(2, 1), side=(0, 1), top=(0, 2))[view]; g.cut(lambda P: pat(P[:, ax[0]], P[:, ax[1]]), 'bars'); b = g.take('bars'); out.append((mat, b.V, b.N, b.F))
                 if s.lod == 0: E = g.rim('bars'); V, N, F = walls(g.V, g.N, E, .0008, thick, None, 1, True); out.append((mat, V, N, F))
             elif op == 'arch':
-                lip, r, xw, yw, R, inner, wall, sq, th, low = a; E = k.rim(n)
+                lip, r, xw, yw, R, inner, wall, sq, th, low = a; E = k.rim(n); E = E[np.abs(k.V[E, 2]).max(1) > s.h['tz']-.147]   # no lip along the hidden cut under the floor
                 if s.lod == 0 and len(E): V, N, F = walls(k.V+k.N*th, k.N, E, r, lip, lambda P: np.stack([np.zeros(len(P)), np.zeros(len(P)), -np.sign(P[:, 2])], 1)); out.append((wall, V, N, F))
                 m = (40, 20, 10)[s.lod]; t = np.linspace(-low, math.pi+low, m); Rw = R+.012; zo = s.h['tz']+.13
                 for sg in (1, -1):
@@ -389,7 +404,17 @@ class Car:
         s.out = {m: [np.concatenate(e[0]), np.concatenate(e[1]), np.concatenate(e[2])] for m, e in M.items()}
         for m, e in s.out.items():   # weld identical vertices
             k = np.round(np.concatenate([e[0]*20000, e[1]*60], 1)).astype(np.int64); _, i, inv = np.unique(k, axis=0, return_index=True, return_inverse=True); f = inv.ravel()[e[2]]; f = f[(f[:, 0] != f[:, 1]) & (f[:, 1] != f[:, 2]) & (f[:, 0] != f[:, 2])]; s.out[m] = [e[0][i], e[1][i], f]
+        if getattr(s, 'budget', None): s._thin(s.budget[s.lod])
         s._ao(); return s
+    def _thin(s, budget):
+        """c.budget = (None, 29000, 8800): merges triangles with the least visible change until each level fits (None = leave alone)"""
+        import meshoptimizer as mo
+        for err in (.001, .002, .003, .0045, .0065, .009, .013, .018):
+            n = sum(len(e[2]) for e in s.out.values())
+            if not budget or n <= budget: return
+            for m, e in s.out.items():
+                i = np.ascontiguousarray(e[2]).astype(np.uint32).ravel(); o = np.zeros_like(i); k = mo.simplify(o, i, np.ascontiguousarray(e[0]).astype(np.float32), target_index_count=max(12, int(len(e[2])*budget/n*.985))*3, target_error=err, options=mo.SIMPLIFY_ERROR_ABSOLUTE); e[2] = o[:k].reshape(-1, 3).astype(int)
+        print('  over budget:', sum(len(e[2]) for e in s.out.values()))
     def _ao(s, rays=(72, 24, 12)):
         from embreex import rtcore_scene as rs; from embreex.mesh_construction import TriangleMesh
         clear = ('glass', 'privacy', 'lens', 'lensR', 'lensA'); T = [e[0][e[2]] for m, e in s.out.items() if m not in clear]; h = s.h

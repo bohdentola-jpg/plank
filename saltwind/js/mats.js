@@ -31,7 +31,7 @@ const cache = {}, D = THREE.DoubleSide;
 const clear = (o, a, rim) => { const m = carMat({ metalness: 0, roughness: .01, transparent: true, depthWrite: false, specularIntensity: 1, ior: 1.55, ...o }, { cubeW: '1.', end: `{float f=pow(1.-saturate(dot(normalize(vViewPosition),normal)),4.);gl_FragColor.a=clamp(${a}+f*${rim},0.,1.);}` }); m.blending = THREE.CustomBlending; m.blendSrc = THREE.OneFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; m.blendSrcAlpha = THREE.ZeroFactor; m.blendDstAlpha = THREE.OneFactor; return m; };
 const DEF = {
   gloss: () => carMat({ color: 0x060607, roughness: .10, clearcoat: 1, clearcoatRoughness: .03, vertexColors: true, side: D }),          // piano black
-  trim: () => carMat({ color: 0x141516, roughness: .62, vertexColors: true, side: D }, { cubeW: '.5' }),                                 // satin black plastic
+  grey: () => carMat({ color: 0x4a4d50, roughness: .68, vertexColors: true, side: D }, { cubeW: '.4' }), trim: () => carMat({ color: 0x141516, roughness: .62, vertexColors: true, side: D }, { cubeW: '.5' }),                                 // satin black plastic
   rubber: () => carMat({ color: 0x0b0b0c, roughness: .82, vertexColors: true, side: D }, { cubeW: '.3' }),
   dark: () => carMat({ color: 0x050506, roughness: .95, side: D }, { cubeW: '.1' }),                                                     // wheel wells, underbody
   chrome: () => carMat({ color: 0xdfe1e4, metalness: 1, roughness: .05, vertexColors: true, side: D }, { cubeW: '1.' }),

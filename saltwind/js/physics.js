@@ -5,8 +5,8 @@ const V3 = THREE.Vector3, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.
 const GRIP = [1, .74, .60, .52, .46, .72], ROLL = [.012, .026, .055, .11, .06, .03];
 const a = new V3(), b = new V3(), c = new V3(), F = new V3(), T = new V3(), n = new V3(), qd = new THREE.Quaternion();
 export class Car {
-  constructor(id, meta, world, props, veg) {
-    this.id = id; this.s = CARS[id]; this.m = meta; this.w = world; this.props = props; this.veg = veg; const s = this.s; this.p = new V3(); this.q = new THREE.Quaternion(); this.v = new V3(); this.av = new V3(); this.fx = new V3(1, 0, 0); this.up = new V3(0, 1, 0); this.rt = new V3(0, 0, 1);
+  constructor(id, meta, world, props, veg, spec) {
+    this.id = id; this.s = spec || CARS[id]; this.m = meta; this.w = world; this.props = props; this.veg = veg; const s = this.s; this.p = new V3(); this.q = new THREE.Quaternion(); this.v = new V3(); this.av = new V3(); this.fx = new V3(1, 0, 0); this.up = new V3(0, 1, 0); this.rt = new V3(0, 0, 1);
     this.L = meta.L[0] - meta.L[1]; this.I = [s.mass * (1.85 ** 2 + 1.2 ** 2) / 12 * 1.25, s.mass * (this.L ** 2 + 1.85 ** 2) / 12 * 1.02, s.mass * (this.L ** 2 + 1.2 ** 2) / 12 * 1.15]; const wb = meta.xf - meta.xr, cgx = meta.xr + wb * s.bias; this.cg = new V3(cgx, s.cg, 0);
     const travel = s.dirt ? .15 : .10; this.wh = [0, 1, 2, 3].map((i) => { const f = i < 2, load = s.mass * G * (f ? s.bias : 1 - s.bias) / 2, k = load / (travel * .75) * s.stiff; return { x: (f ? meta.xf : meta.xr) - cgx, z: (i % 2 ? 1 : -1) * meta.tz, r: f ? meta.rf : meta.rr, load, k, d: 2 * Math.sqrt(k * load / G) * .42, travel, c0: travel * .75 / s.stiff, comp: 0, pc: 0, w: 0, spin: 0, fz: 0, sr: 0, sa: 0, kind: 0, ground: false, drive: 0 }; });
     this.gear = 1; this.rpm = s.idle; this.shift = 0; this.steer = 0; this.thr = 0; this.brk = 0; this.hb = 0; this.air = 0; this.slip = 0; this.skid = 0; this.slipR = 0; this.hitN = 0; this.assist = { tc: .8, abs: 1, stab: .55 }; this.boost = 0; this.acc = 0; this.speed = 0; this.lat = 0; this.g = new V3(); this.surface = 0; this.wet = 0; this.manual = false;
