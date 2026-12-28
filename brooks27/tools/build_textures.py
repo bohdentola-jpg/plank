@@ -4,7 +4,7 @@ import sys, json, glob
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 SYS, OUT = sys.argv[1:3]
-meta = json.load(open(OUT + '/athlete.json')); blob = open(OUT + '/athlete.bin', 'rb').read()
+meta = json.load(open(OUT + '/athlete.json')); blob = b''.join(map(__import__('base64').b64decode, json.load(open(OUT + '/athlete-mesh.json'))))
 N = 1024
 mask = Image.new('L', (N, N), 0); d = ImageDraw.Draw(mask)
 for nm in ('bodyLo', 'bodyHi'):

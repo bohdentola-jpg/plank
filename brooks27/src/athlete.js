@@ -15,7 +15,8 @@ function loadTex(name, srgb = true) {
 
 export async function loadAthletes(progress = () => {}) {
   const meta = await (await fetch(url('athlete.json'))).json(); progress(.1);
-  const buf = await (await fetch(url('athlete.bin'))).arrayBuffer(); progress(.6);
+  // base64 text in 48 KiB pieces, because some hosts will not serve raw binaries
+  const parts = await (await fetch(url('athlete-mesh.json'))).json(); progress(.5); const raw = parts.map(atob), by = new Uint8Array(raw.reduce((t, q) => t + q.length, 0)); let at = 0; for (const q of raw) for (let i = 0; i < q.length; i++) by[at++] = q.charCodeAt(i); const buf = by.buffer; progress(.6);
   const D = DATA; D.meta = meta; D.bones = meta.bones; D.par = meta.parents; D.nb = meta.bones.length;
   D.bi = Object.fromEntries(meta.bones.map((b, i) => [b, i]));
   D.frames = new Int16Array(buf, meta.frames.off, meta.frames.n * meta.frames.w); D.fw = meta.frames.w;

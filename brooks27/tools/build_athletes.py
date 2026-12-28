@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds assets/athlete.bin + athlete.json: skinned, kitted-up athletes + animation clips.
+"""Builds assets/athlete-mesh.json + athlete.json: skinned, kitted-up athletes + animation clips.
 
 Inputs (all CC0):
   MH   checkout of makehumancommunity/makehuman (base mesh, targets, rig, weights)
@@ -7,7 +7,7 @@ Inputs (all CC0):
   UAL  Quaternius Universal Animation Library glb
 Usage: build_athletes.py MH SYS UAL OUTDIR
 """
-import sys, os, json, struct, glob
+import sys, os, json, struct, glob, base64
 import numpy as np
 from scipy.spatial import cKDTree
 from scipy.spatial.transform import Rotation as Rot
@@ -474,5 +474,5 @@ for k, (pose, J1) in enumerate(poses): meta['joints'].append([[round(float(x), 5
 meta['floor'] = [round(float(f), 5) for f in floors]
 meta['ual'] = dict(pelvis=[float(x) for x in UP['pelvis']], thighY=float(UP['thigh_l'][1]))
 meta['frames'] = dict(off=put(np.concatenate([np.round(frames[:, :3] * 8000), np.round(frames[:, 3:] * 32767)], 1).astype(np.int16)), n=len(frames), w=frames.shape[1])
-open(OUT + '/athlete.bin', 'wb').write(blob); json.dump(meta, open(OUT + '/athlete.json', 'w'), separators=(',', ':'))
+json.dump([base64.b64encode(blob[i:i + 49152]).decode() for i in range(0, len(blob), 49152)], open(OUT + '/athlete-mesh.json', 'w'), indent=0); json.dump(meta, open(OUT + '/athlete.json', 'w'), separators=(',', ':'))
 print('bin', len(blob) / 1e6, 'MB', 'heights', [round(float(P[:, 1].max() - f), 2) for P, f in zip([pose(v, WB)[bodyverts] for v, (pose, _) in zip(VV, poses)], floors)])
