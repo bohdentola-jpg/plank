@@ -69,9 +69,9 @@ export const SKIES = {
     fog: 0xf8c4a8, fogD: 0.0026, envI: 0.95, exposure: 1.04,
   },
   golden: {
-    zenith: 0x4a55c8, horizon: 0xffb98a, ground: 0x8a6a78, sun: 0xffc888, sunDir: [-0.55, 0.34, -0.45],
-    cloud: 0xfff0dc, cloudShade: 0xc878a0, clouds: 0.8, sunI: 4.3, hemiSky: 0xffd2c4, hemiGround: 0x7a5a6c, hemiI: 0.42,
-    fog: 0xf6bfa2, fogD: 0.0030, envI: 0.85, exposure: 1.02,
+    zenith: 0x4668d4, horizon: 0xffc49a, ground: 0x9a7a80, sun: 0xffd6a0, sunDir: [-0.55, 0.42, -0.45],
+    cloud: 0xfff3e2, cloudShade: 0xd08cae, clouds: 0.75, sunI: 4.6, hemiSky: 0xffdcd0, hemiGround: 0x96707c, hemiI: 0.6,
+    fog: 0xf8c8ac, fogD: 0.0026, envI: 0.92, exposure: 1.06,
   },
 };
 

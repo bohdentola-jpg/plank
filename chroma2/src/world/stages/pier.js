@@ -3,6 +3,7 @@
 // station catwalk, a sunken bumper-car rink, bandstands and a carousel at the
 // pier head, and a Ferris wheel turning over the water on each side.
 import * as THREE from 'three';
+import { cityRing } from '../scenery.js';
 import { rng } from '../../util.js';
 import { decorGroup, spawnPads, setTeamColors, std, glow, basic, instanced, nameBoard, canvasTex, allEntries, edgePoints, railings } from './common.js';
 import { box, ramp, deck, rail, room, solid } from './kit.js';
@@ -111,9 +112,9 @@ export const PIER = {
   blurb: 'Night-time amusement pier: arcade roofs, a coaster catwalk and a bumper-car pit',
   quip: 'Glowtide Pier tonight! Take the coaster catwalk over the arcade, and don\'t fall in the channels.',
   sky: {
-    zenith: 0x070b24, horizon: 0x4a2a6e, ground: 0x0a0c1c, sun: 0xb8c8ff, sunDir: [0.35, 0.55, -0.45],
-    cloud: 0x3a3266, cloudShade: 0x120f2a, clouds: 0.35, sunI: 2.1, hemiSky: 0x7a86d8, hemiGround: 0x3a2a4a, hemiI: 0.95,
-    fog: 0x1c1838, fogD: 0.0042,
+    zenith: 0x14194f, horizon: 0x8a3f94, ground: 0x15173a, sun: 0xc4d2ff, sunDir: [0.35, 0.55, -0.45],
+    cloud: 0x7a5aa8, cloudShade: 0x2a2560, clouds: 0.45, sunI: 3.4, hemiSky: 0x98a4f4, hemiGround: 0x7a4a80, hemiI: 1.7,
+    fog: 0x3c2a68, fogD: 0.0036, exposure: 1.18,
   },
   water: 0x0d2a4a,
   killY: -1.3,
@@ -375,15 +376,7 @@ function buildPierDecor(scene, def, env) {
   }
 
   // ---- distant town lights across the bay + a lighthouse
-  const town = [];
-  for (let i = 0; i < 60; i++) {
-    const a = (i / 60) * Math.PI * 2 + r() * 0.05, d = 230 + r() * 80;
-    const w = 10 + r() * 20, h = 8 + Math.pow(r(), 2) * 60;
-    town.push({ p: [Math.cos(a) * d, h / 2 - 1.5, Math.sin(a) * d * 1.2], s: [w, h, w * 0.8], ry: r() * 3, c: [0x2a2a4a, 0x32284a, 0x1e2a48][i % 3] });
-  }
-  instanced(group, boxGeo, std(0xffffff, 0.9, 0), town);
-  const winTex = canvasTex(64, 64, (x) => { x.fillStyle = '#000'; x.fillRect(0, 0, 64, 64); for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) if (r() < 0.3) { x.fillStyle = r() < 0.5 ? '#ffd890' : '#9fdcff'; x.fillRect(i * 8 + 2, j * 8 + 2, 4, 4); } });
-  instanced(group, boxGeo, new THREE.MeshBasicMaterial({ map: winTex, color: new THREE.Color(1.6, 1.6, 1.6), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), town.map((b) => ({ p: b.p, s: [b.s[0] * 1.01, b.s[1] * 1.01, b.s[2] * 1.01], ry: b.ry })));
+  cityRing(group, { seed: 31, n: 84, r0: 170, r1: 300, zK: 1.2, hMin: 10, hMax: 95, lit: 0.55, night: 1, palette: [0x4a4a86, 0x5a4684, 0x3c4c80, 0x6a4a7c, 0x40406e, 0x7a4a78] });
   const lh = new THREE.Group(); lh.position.set(-120, -1.5, -150); group.add(lh);
   const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 3.4, 26, 14), std(0xf4f2ec, 0.6, 0)); tower.position.y = 13; lh.add(tower);
   const lamp = new THREE.Mesh(new THREE.SphereGeometry(1.6, 12, 8), glow(0xfff2c0, 4)); lamp.position.y = 27.5; lh.add(lamp);

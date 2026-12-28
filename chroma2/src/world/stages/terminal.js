@@ -4,8 +4,9 @@
 // spawn, water slips biting into the quay and a zig-zag loading deck in the
 // middle, all under the big orange cranes.
 import * as THREE from 'three';
+import { cityRing, containerTrim } from '../scenery.js';
 import { rng } from '../../util.js';
-import { decorGroup, spawnPads, setTeamColors, std, glow, instanced, nameBoard, canvasTex, allEntries, edgePoints, railings } from './common.js';
+import { decorGroup, spawnPads, setTeamColors, std, glow, instanced, nameBoard, allEntries, edgePoints, railings } from './common.js';
 import { box, ramp, deck, stairs, rail, room, solid, grid } from './kit.js';
 import { signTexture } from '../textures.js';
 
@@ -114,13 +115,6 @@ const BOLLARDS = [];
 }
 
 // ---------------------------------------------------------------------------
-function windowTexture(r) {
-  return canvasTex(128, 128, (x) => {
-    x.fillStyle = '#f4f1ec'; x.fillRect(0, 0, 128, 128);
-    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { x.fillStyle = r() < 0.25 ? '#9fc4e8' : '#6f8cb0'; x.fillRect(i * 32 + 6, j * 32 + 7, 20, 19); }
-  });
-}
-
 function buildTerminalDecor(scene, def, env) {
   const group = decorGroup(scene);
   const r = rng(42);
@@ -179,15 +173,8 @@ function buildTerminalDecor(scene, def, env) {
   }
   instanced(group, boxGeo, std(0xffffff, 0.55, 0.3), cont, { shadow: true });
   // ---- distant skyline
-  const bMats = [0xbfc9d9, 0xd9c6b8, 0xaab8c8, 0xc7d3cf, 0xe0d6e8];
-  const win = windowTexture(r);
-  const bld = bMats.map(() => []);
-  for (let i = 0; i < 70; i++) {
-    const a = (i / 70) * Math.PI * 2 + r() * 0.05, dist = 200 + r() * 90;
-    const w = 12 + r() * 22, h = 18 + Math.pow(r(), 2) * 90, d = 12 + r() * 20;
-    bld[i % bMats.length].push({ p: [Math.cos(a) * dist, -2 + h / 2, Math.sin(a) * dist], s: [w, h, d], ry: r() * Math.PI });
-  }
-  bMats.forEach((c, i) => { const t = win.clone(); t.needsUpdate = true; t.repeat.set(3 + i, 6 + i * 2); instanced(group, boxGeo, std(c, 0.7, 0.1, { map: t }), bld[i]); });
+  cityRing(group, { seed: 4, n: 78, r0: 150, r1: 290, hMax: 105, lit: 0.12, palette: [0xf3e4d2, 0xe9c0a8, 0xbcd3e8, 0xf6f1e6, 0xb4d8d0, 0xe2cdea] });
+  containerTrim(group, entries);
 
   // ---- fuel tanks (match their colliders), warehouse signage + roof vents, lamp posts on the quay
   for (const e of entries.filter((e) => e.opts.render === false && Math.abs(e.max[1] - 4.2) < 0.01)) {

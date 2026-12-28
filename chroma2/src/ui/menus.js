@@ -7,12 +7,27 @@ import { COLOR_PAIRS, hexToCss } from '../util.js';
 import { STAGE_IDS, stageInfo } from '../world/stage.js';
 import { drawStageMap } from '../world/stagemap.js';
 import { TongueSnack } from './minigame.js';
+import { icon } from './icons.js';
+import { thumbImg, pumpThumbs } from './weaponthumbs.js';
 // --- the big arsenal: shop, pickers, collection ---
 import { openWeaponShop, openCollection, weaponPickerHTML, pumpPickerThumbs, achievementsRow } from './arsenalui.js';
 import { gearStatus } from '../actors/collection.js';
 
 const SPLAT = 'M50 4c8 0 9 13 17 14s15-9 21-2-5 15 0 22 16 6 12 16-16 3-20 9 1 19-8 21-11-10-19-8-10 15-19 11 1-15-6-20-19 2-20-8 11-11 10-19-13-8-11-17 14-5 20-11-2-22 6-25 8 8 15 6 3-7 9-7z';
+const LOGO = ['#ff2e74', '#ffc91f', '#16cfa6', '#2b8cff', '#9a6bff'];
 const INK_CHOICES = [...new Set(COLOR_PAIRS.flatMap((c) => [c.a, c.b]))];
+
+const TIPS = [
+  'Swim through your own ink to refill the tank. Stand still in it to hide.',
+  'Tongue Zip: aim at a ledge or a wall you have painted and press R.',
+  'Keep swimming, zipping and splashing to fill Flow. A full meter makes you faster.',
+  'Paint the walls too. Swimming up one is the quickest way to high ground.',
+  'Enemy ink slows you down and hurts. Paint under your feet first.',
+  'Twelve Golden Drips are hidden around Prism Plaza. Look up.',
+  'Jump at the end of a swim to leap further.',
+  'Dying costs about eight seconds of painting. Backing off is often worth it.',
+  'Parasol weapons can shelter a teammate as well as you.',
+];
 
 function el(html) {
   const t = document.createElement('template');
@@ -44,6 +59,7 @@ export class Menus {
   loading(on, text = 'Loading...') {
     const L = document.getElementById('loading');
     L.querySelector('.ld-text').textContent = text;
+    if (on) L.querySelector('.ld-tip').textContent = TIPS[Math.floor(Math.random() * TIPS.length)];
     L.classList.toggle('on', on);
   }
 
@@ -52,18 +68,17 @@ export class Menus {
     const node = el(`
       <div class="overlay title-screen">
         <div class="logo">
-          <svg class="logo-splat" viewBox="0 0 100 100"><path d="${SPLAT}"/></svg>
-          <div class="logo-text">${'CHROMA'.split('').map((c, i) => `<span style="--i:${i}">${c}</span>`).join('')}<br>${'CLASH'.split('').map((c, i) => `<span style="--i:${i + 6}">${c}</span>`).join('')}</div>
-          <div class="logo-sub">INK · SWIM · PAINT THE TOWN</div>
+          <div class="logo-text">${['CHROMA', 'CLASH'].map((w, k) => `<span class="row">${[...w].map((c, i) => `<span style="--i:${i + k * 6};--c:${LOGO[(i + k * 2) % 5]}">${c}</span>`).join('')}</span>`).join('')}</div>
+          <div class="logo-two"><svg viewBox="0 0 100 100"><path d="${SPLAT}"/></svg><b>2</b></div>
         </div>
-        <div class="press">PRESS ANY BUTTON</div>
+        <div class="press">${this.app.input.usingTouch ? 'Tap to start' : 'Press any button'}</div>
         <div class="title-menu">
-          <button class="btn big" data-a="plaza">${firstTime ? '✦ CREATE YOUR CHROMELEON' : '▶ PLAY'}</button>
-          <button class="btn online-btn" data-a="online">🌐 PLAY ONLINE</button>
-          <button class="btn" data-a="quick">⚡ QUICK CPU BATTLE</button>
-          <button class="btn ghost" data-a="settings">⚙ SETTINGS</button>
+          <button class="btn big" style="--k:0" data-a="plaza">${icon(firstTime ? 'star' : 'play')}${firstTime ? 'Create your Chromeleon' : 'Play'}</button>
+          <button class="btn online-btn" style="--k:1" data-a="online">${icon('globe')}Play online</button>
+          <button class="btn" style="--k:2" data-a="quick">${icon('bolt')}Quick CPU battle</button>
+          <button class="btn ghost" style="--k:3" data-a="settings">${icon('gear')}Settings</button>
         </div>
-        <div class="title-foot">An original game · Built with Three.js · Mouse + keyboard or controller</div>
+        <div class="title-foot">An original game. Mouse and keyboard, controller or touch.</div>
       </div>`);
     const close = this.open(node);
     let armed = false;
@@ -123,7 +138,7 @@ export class Menus {
     const s = this.app.profile.settings;
     return `
       <div class="settings">
-        <label>Mouse / stick sensitivity <input type="range" min="0.3" max="2.5" step="0.05" data-s="sens" value="${s.sens}"></label>
+        <label>Look sensitivity <input type="range" min="0.3" max="2.5" step="0.05" data-s="sens" value="${s.sens}"></label>
         <label>Music volume <input type="range" min="0" max="1" step="0.05" data-s="music" value="${s.music}"></label>
         <label>Effects volume <input type="range" min="0" max="1" step="0.05" data-s="sfx" value="${s.sfx}"></label>
         <label class="row">Invert Y <input type="checkbox" data-s="invertY" ${s.invertY ? 'checked' : ''}></label>
@@ -134,6 +149,8 @@ export class Menus {
   }
 
   bindSettings(node) {
+    const paint = (r) => r.style.setProperty('--v', `${((r.value - r.min) / (r.max - r.min)) * 100}%`);
+    node.querySelectorAll('input[type=range]').forEach((r) => { paint(r); r.addEventListener('input', () => paint(r)); });
     node.querySelectorAll('[data-s]').forEach((inp) => inp.addEventListener('input', () => {
       const s = this.app.profile.settings;
       const k = inp.dataset.s;
@@ -162,8 +179,8 @@ export class Menus {
       <h2>PAUSED</h2>
       <button class="btn big" data-a="resume" data-back>RESUME</button>
       ${this.settingsHTML()}
-      <div class="keys">WASD move · Mouse aim · LMB fire · SHIFT swim · SPACE jump · RMB bomb · Q special · TAB map · E interact</div>
-      <button class="btn ghost small" data-a="coll">🏆 COLLECTION</button>
+      <div class="keys">WASD move · Mouse aim · LMB fire · SHIFT swim · SPACE jump · R zip · RMB sub · Q special · TAB map · E interact · M mute</div>
+      <button class="btn ghost small" data-a="coll">${icon('cup')}COLLECTION</button>
       <button class="btn ghost" data-a="quit">${opts.quitLabel || 'QUIT'}</button>
     </div></div>`);
     this._pauseClose = this.open(node);
@@ -188,9 +205,9 @@ export class Menus {
     const node = el(`<div class="overlay dim tower"><div class="panel wide">
       <div class="lobby-head"><h2>CLASH TOWER</h2><div class="mode-pill">TURF RUSH</div></div>
       <div class="tower-cards">
-        <button class="tcard online" data-a="online"><div class="tc-ico">🌐</div><b>ONLINE MATCH</b><span>Jump into the queue — we'll keep looking for players until a match fills. CPUs fill any empty seats.</span></button>
-        <button class="tcard private" data-a="private"><div class="tc-ico">🔒</div><b>PRIVATE MATCH</b><span>Make a room, share the 4-letter code with friends, and set the stage, time, teams and CPUs.</span></button>
-        <button class="tcard cpu" data-a="cpu"><div class="tc-ico">🤖</div><b>CPU MATCH</b><span>Play offline against bots right now. Pick your stage and difficulty.</span></button>
+        <button class="tcard online" data-a="online"><div class="tc-ico">${icon('globe')}</div><b>ONLINE MATCH</b><span>Jump into the queue — we'll keep looking for players until a match fills. CPUs fill any empty seats.</span></button>
+        <button class="tcard private" data-a="private"><div class="tc-ico">${icon('key')}</div><b>PRIVATE MATCH</b><span>Make a room, share the 4-letter code with friends, and set the stage, time, teams and CPUs.</span></button>
+        <button class="tcard cpu" data-a="cpu"><div class="tc-ico">${icon('bot')}</div><b>CPU MATCH</b><span>Play offline against bots right now. Pick your stage and difficulty.</span></button>
       </div>
       <div class="lobby-actions"><button class="btn ghost" data-back>LEAVE</button><span class="hint">Online play connects players directly — everyone needs this same game version.</span></div>
     </div></div>`);
@@ -679,13 +696,13 @@ export class Menus {
   // ------------------------------------------------------------ results
   results(s, { onPlaza, onAgain }) {
     const c = (t) => hexToCss(s.colors[t]);
-    const row = (r) => `<tr class="${r.me ? 'me' : ''}" style="--c:${c(r.team)}"><td><i></i>${r.name}</td><td>${r.weapon}</td><td>${r.turf}p</td><td>${r.kills}<small>+${r.assists}</small></td><td>${r.deaths}</td></tr>`;
+    const row = (r) => `<tr class="${r.me ? 'me' : ''}" style="--c:${c(r.team)}"><td><i></i>${r.name}</td><td>${r.wid ? thumbImg(this.app, r.wid) : ''}${r.weapon}</td><td>${r.turf}p</td><td>${r.kills}<small>+${r.assists}</small></td><td>${r.deaths}</td></tr>`;
     const team = (t) => s.rows.filter((r) => r.team === t).sort((a, b) => b.turf - a.turf).map(row).join('');
     const my = s.myTeam, op = 3 - my;
     const pg = s.prog;
     const node = el(`<div class="overlay results ${s.won ? 'won' : 'lost'}">
       <div class="panel wide">
-        <div class="rs-head"><h2>${s.won ? 'VICTORY!' : 'DEFEAT'}</h2><div class="rs-pct">${s.scoreHTML || `<b style="color:${c(1)}">${s.result.a.toFixed(1)}%</b> vs <b style="color:${c(2)}">${s.result.b.toFixed(1)}%</b>`}</div></div>
+        <div class="rs-head"><h2>${s.won ? 'VICTORY!' : 'DEFEAT'}</h2><div class="rs-pct">${s.scoreHTML || `<b style="--c:${c(1)}">${s.result.a.toFixed(1)}%</b> vs <b style="--c:${c(2)}">${s.result.b.toFixed(1)}%</b>`}</div></div>
         <table class="rs-table">
           <thead><tr><th>Your team</th><th>Weapon</th><th>Turf</th><th>Splashes</th><th>Splashed</th></tr></thead>
           <tbody>${team(my)}</tbody>
@@ -705,6 +722,7 @@ export class Menus {
       </div>
     </div>`);
     const close = this.open(node);
+    pumpThumbs(node);
     node.querySelector('[data-a="plaza"]').onclick = () => { this.sfx('ui_select'); close(); onPlaza(); };
     node.querySelector('[data-a="again"]').onclick = () => { this.sfx('ui_select'); close(); onAgain(); };
     this.padNav(node);

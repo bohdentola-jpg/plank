@@ -24,7 +24,7 @@ const CSS = `
 @keyframes mhglow { to { box-shadow: 0 0 0 3px #fff, 0 0 20px 6px var(--mc); } }
 .mh-icon.ball { transform: none; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff, var(--mc, #ffe27a) 60%); }
 .mh-lbl { font-family: var(--bfont); font-weight: 900; font-size: 11px; letter-spacing: 1px; text-shadow: 0 1px 0 var(--ink), 0 0 4px var(--ink); white-space: nowrap; }
-.mh-meter { position: relative; width: 340px; height: 14px; border-radius: 999px; background: rgba(27,21,48,.85); box-shadow: 0 0 0 3px var(--ink); overflow: hidden; }
+.mh-meter { position: relative; width: 340px; height: 14px; border-radius: 999px; background: rgba(23,19,42,.85); box-shadow: 0 0 0 3px var(--ink); overflow: hidden; }
 .mh-meter i { position: absolute; top: 0; bottom: 0; }
 .mh-meter .fa { right: 50%; background: var(--teamA); transition: width .15s; }
 .mh-meter .fb { left: 50%; background: var(--teamB); transition: width .15s; }
@@ -32,8 +32,8 @@ const CSS = `
 .mh-meter .mid { left: 50%; width: 2px; margin-left: -1px; background: rgba(255,255,255,.35); }
 .mh-meterlbl { display: flex; justify-content: space-between; width: 340px; font-family: var(--bfont); font-weight: 900; font-size: 11px; text-shadow: 0 1px 0 var(--ink), 0 0 4px var(--ink); margin-top: -2px; }
 .mh-chips { display: flex; gap: 70px; }
-.mh-chip { display: flex; align-items: center; gap: 6px; background: rgba(27,21,48,.85); border-radius: 999px; padding: 3px 10px 3px 6px; box-shadow: 0 0 0 2px var(--ink); font-family: var(--bfont); font-weight: 900; font-size: 11px; letter-spacing: .5px; }
-.mh-chip b { font-family: var(--hfont); font-weight: 400; font-size: 13px; letter-spacing: .5px; }
+.mh-chip { display: flex; align-items: center; gap: 6px; background: rgba(23,19,42,.85); border-radius: 999px; padding: 3px 10px 3px 6px; box-shadow: 0 0 0 2px var(--ink); font-family: var(--bfont); font-weight: 900; font-size: 11px; letter-spacing: .5px; }
+.mh-chip b { font-family: var(--lfont); font-weight: 900; font-size: 12px; letter-spacing: .5px; }
 .mh-chip .lk { width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; background: var(--dc); color: #fff; }
 .mh-chip.open .lk { background: var(--ac); animation: mhglow .45s ease-in-out infinite alternate; --mc: var(--ac); }
 .mh-chip .bar { position: relative; width: 64px; height: 7px; border-radius: 9px; background: rgba(255,255,255,.15); overflow: hidden; }
@@ -41,9 +41,9 @@ const CSS = `
 .mh-chip .bar s { position: absolute; top: -1px; bottom: -1px; width: 2px; background: #fff; }
 .mh-ot { font-size: 22px; color: var(--sun); -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; animation: pulse .5s ease-in-out infinite alternate; display: none; }
 .mh-ot.on { display: block; }
-.mh-status { z-index: 3; left: 50%; bottom: 74px; transform: translateX(-50%); padding: 7px 18px; border-radius: 999px; background: rgba(27,21,48,.85); font-family: var(--bfont); font-weight: 900; font-size: 15px; white-space: nowrap; opacity: 0; transition: opacity .25s; box-shadow: 0 0 0 2px var(--c, transparent); }
+.mh-status { z-index: 3; left: 50%; bottom: 74px; transform: translateX(-50%); padding: 7px 18px; border-radius: 999px; background: rgba(23,19,42,.85); font-family: var(--bfont); font-weight: 900; font-size: 15px; white-space: nowrap; opacity: 0; transition: opacity .25s; box-shadow: 0 0 0 2px var(--c, transparent); }
 .mh-status.on { opacity: 1; }
-.mh-status b { font-family: var(--hfont); font-weight: 400; color: var(--c, var(--sun)); letter-spacing: .5px; }
+.mh-status b { font-family: var(--lfont); font-weight: 900; color: var(--c, var(--sun)); letter-spacing: .5px; }
 .mh-status.alert { animation: mhshake .4s ease-in-out infinite alternate; }
 @keyframes mhshake { to { transform: translateX(-50%) scale(1.06); } }
 .mh-mark { z-index: 1; left: 0; top: 0; width: 0; height: 0; display: none; }

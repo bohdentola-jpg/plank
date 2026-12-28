@@ -4,6 +4,7 @@
 // basketball court in the middle, a greenhouse sits on the low roof, a
 // light-well cuts the plaza roof, and bridges hop the alleys.
 import * as THREE from 'three';
+import { cityRing } from '../scenery.js';
 import { rng } from '../../util.js';
 import { decorGroup, spawnPads, setTeamColors, std, glow, instanced, nameBoard, canvasTex, allEntries, railings } from './common.js';
 import { box, ramp, deck, stairs, rail, room, solid, grid } from './kit.js';
@@ -142,21 +143,15 @@ function buildSkylineDecor(scene, def, env) {
   });
   const street = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200), std(0x6d6a78, 1, 0));
   street.rotation.x = -Math.PI / 2; street.position.y = -76; group.add(street);
-  // neighbouring towers + rooftop clutter
-  const ttints = [0xffe3d1, 0xd6e4ff, 0xffd6ea, 0xe0ffd9, 0xfff1c4, 0xe6dcff];
-  const blinks = [];
-  for (let i = 0; i < 26; i++) {
-    const a = (i / 26) * Math.PI * 2 + r() * 0.12, d = 62 + r() * 60;
-    const w = 14 + r() * 14, dd = 14 + r() * 14, h = 60 + r() * 70;
-    const m = new THREE.Mesh(boxGeo, facadeMat(ttints[i % ttints.length], [w / 6, h / 6]));
-    m.scale.set(w, h, dd); m.position.set(Math.cos(a) * d, -76 + h / 2, Math.sin(a) * d * 1.25); m.receiveShadow = true; group.add(m);
-    const top = -76 + h;
-    if (r() < 0.5) {
-      const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.3, 12, 6), dark); ant.position.set(m.position.x, top + 6, m.position.z); group.add(ant);
-      const blink = new THREE.Mesh(new THREE.SphereGeometry(0.4, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff3030 })); blink.position.set(m.position.x, top + 12.2, m.position.z); group.add(blink); blinks.push(blink);
-    }
+  // neighbouring towers, a few tall ones close by and the wider city behind
+  const near = [];
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2 + (r() - 0.5) * 0.1, d = 68 + r() * 46;
+    near.push({ x: Math.cos(a) * d, z: Math.sin(a) * d * 1.25, w: 15 + r() * 11, d: 15 + r() * 11, h: 56 + r() * r() * 78, ry: 0 });
   }
-  anim.push((t) => { const on = Math.sin(t * 3) > 0.3; for (const b of blinks) b.visible = on; });
+  const pal = [0xffd9c0, 0xe2a890, 0xc2cdf0, 0xf8ecd6, 0xa9d8cc, 0xdcc0ec];
+  cityRing(group, { seed: 21, spots: near, y: -76, lit: 0.4, night: 0.25, palette: pal });
+  cityRing(group, { seed: 22, n: 90, r0: 150, r1: 330, y: -76, hMin: 50, hMax: 150, lit: 0.4, night: 0.25, palette: pal });
 
   // ---- parapets: low lips along every roof edge that faces an alley
   const lips = [];

@@ -118,12 +118,12 @@ export const TEAM_NAMES = ['', 'ALPHA', 'BRAVO'];
 
 // Team colour pairs: [teamA, teamB, label]
 export const COLOR_PAIRS = [
-  { a: '#ff2e88', b: '#3cf03c', name: 'Bubblegum vs Lime' },
-  { a: '#ff7a00', b: '#1e6bff', name: 'Tangerine vs Cobalt' },
-  { a: '#a335ff', b: '#ffd21a', name: 'Grape vs Lemon' },
-  { a: '#00d8c0', b: '#ff2ed1', name: 'Mint vs Magenta' },
-  { a: '#ff3b3b', b: '#20d0ff', name: 'Cherry vs Sky' },
-  { a: '#c8ff00', b: '#7a2cff', name: 'Acid vs Violet' },
+  { a: '#ff2e7e', b: '#10d08e', name: 'Bubblegum vs Mint' },
+  { a: '#ff7a14', b: '#2b62ff', name: 'Tangerine vs Cobalt' },
+  { a: '#8b3dff', b: '#ffc814', name: 'Grape vs Lemon' },
+  { a: '#00c4c0', b: '#ff3fb0', name: 'Lagoon vs Magenta' },
+  { a: '#ff4138', b: '#1fb4ff', name: 'Cherry vs Sky' },
+  { a: '#a6e000', b: '#6a35ff', name: 'Lime vs Violet' },
 ];
 
 // Free GPU resources of a scene graph (geometries, textures, non-shared materials).

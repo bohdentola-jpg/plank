@@ -58,7 +58,8 @@ export class Battle {
       fighters: [], listener: new THREE.Vector3(), combatOn: false, canRespawn: true,
       onHit: (a, v, dmg) => this.onHit(a, v, dmg),
       onSplat: (v, a, kind) => this.onSplat(v, a, kind),
-      onPlayerHurt: (dmg, a) => { this.hud.hurt(a ? a.color : this.colors[3 - this.player.team]); this.rig.shake(0.4, 0.25); app.audio?.sfx('hurt', { volume: 0.6 }); },
+      onPlayerHurt: (dmg, a) => { this.hud.hurt(a ? a.color : this.colors[3 - this.player.team], a?.pos); this.rig.shake(0.4, 0.25); app.audio?.sfx('hurt', { volume: 0.6 }); },
+      onFlow: () => this.hud.showKO('Flow!', '#ffc91f', ''),
       onLowInk: () => this.hud.lowInkWarn(),
       onSpecial: (f) => {
         if (f !== this.player) this.hud.feedMsg(`<b style="color:${hexToCss(f.color)}">${f.name}</b> used a special!`);
@@ -122,7 +123,8 @@ export class Battle {
 
     // HUD
     this.hudRoot = document.getElementById('hud');
-    this.hud = new BattleHUD(this.hudRoot);
+    this.hud = new BattleHUD(this.hudRoot, app);
+    app.input.zipOnE = true;
     this.hud.setup(world.fighters, this.player, this.colors);
     this.hud.show(true);
     this.hud.showPlayUI(false);
@@ -167,12 +169,18 @@ export class Battle {
     const c = (f) => hexToCss(f.color);
     if (attacker && attacker !== victim) {
       this.hud.feedMsg(`<b style="color:${c(attacker)}">${attacker.name}</b> <span class="fx">splashed</span> <b style="color:${c(victim)}">${victim.name}</b>`);
-      if (attacker === this.player) { this.app.audio?.sfx('ko_confirm', { volume: 0.8 }); this.hud.showBanner(`SPLASHED <span style="color:${c(victim)}">${victim.name}</span>!`, '', 'ko', 1.4); }
+      if (attacker === this.player) { this.app.audio?.sfx('ko_confirm', { volume: 0.8 }); 
+        this.streak = this.time - (this.streakT ?? -99) < 4.5 ? this.streak + 1 : 1; this.streakT = this.time;
+        this.hud.showKO(`Splashed ${victim.name}`, c(victim), ['', '', 'Double', 'Triple', 'Quad', 'Rainbow'][Math.min(5, this.streak)]);
+        this.rig.fovPunch?.(this.streak > 1 ? 3 : 1.8);
+        if (!this.net) this.hitStop = 0.055;
+      }
     } else {
       this.hud.feedMsg(`<b style="color:${c(victim)}">${victim.name}</b> fell off the stage`);
     }
     if (victim === this.player) {
-      this.hud.splattedBy(attacker && attacker !== victim ? attacker.name : null, attacker?.color);
+      this.streakT = -99;
+      this.hud.splattedBy(attacker && attacker !== victim ? attacker : null);
       this.killer = attacker && attacker !== victim ? attacker : null;
       this.deathT = 0;
     }
@@ -208,9 +216,9 @@ export class Battle {
       app.audio?.sfx('countdown');
       app.audio?.music(this.song);
       this.goShown = false;
-      this.hud.showHint(app.input.usingPad
-        ? '<b>L-stick</b> move · <b>R-stick</b> aim · <b>RT</b> fire · <b>LT</b> swim · <b>A</b> jump · <b>RB</b> sub · <b>Y</b> special · <b>Back</b> map'
-        : '<b>WASD</b> move · <b>Mouse</b> aim · <b>LMB</b> fire · <b>SHIFT</b> swim in ink · <b>SPACE</b> jump · <b>RMB</b> sub · <b>Q</b> special · <b>TAB</b> map', 9);
+      if (!app.input.usingTouch) this.hud.showHint(app.input.usingPad
+        ? '<b>L-stick</b> move · <b>R-stick</b> aim · <b>RT</b> fire · <b>LT</b> swim · <b>A</b> jump · <b>LB</b> zip · <b>RB</b> sub · <b>Y</b> special · <b>Back</b> map'
+        : '<b>WASD</b> move · <b>Mouse</b> aim · <b>LMB</b> fire · <b>SHIFT</b> swim in ink · <b>SPACE</b> jump · <b>R</b> tongue zip · <b>RMB</b> sub · <b>Q</b> special · <b>TAB</b> map', 9);
     } else if (state === 'play') {
       w.combatOn = true;
     } else if (state === 'end') {
@@ -251,6 +259,7 @@ export class Battle {
     if (this.state === 'results') { this.renderOnly = true; this.env.update(dt); this.fx.update(dt); return; }
     if (inp.action('pause') && (this.state === 'play' || this.state === 'countdown')) { this.setPaused(!this.paused); if (this.paused) inp.unlock(); }
     if (this.paused && !this.net) return; // online matches keep running behind the menu
+    if (this.hitStop > 0) { this.hitStop -= dt; dt *= 0.12; } // a beat of weight on your own splashes (offline only)
     this.time += dt;
     this.stateT += dt;
     const w = this.world;
@@ -290,7 +299,7 @@ export class Battle {
       }
       if (this.rules?.finished && !client && this.state === 'play') this.enter('end');
     } else if (this.state === 'end') {
-      if (this.stateT > 2.6 && !client) this.startJudge();
+      if (this.stateT > 2.6 && !client) { this.startJudge(); return; }
     } else if (this.state === 'judge') {
       this.updateJudge(dt);
       this.env.update(dt);
@@ -301,7 +310,7 @@ export class Battle {
 
     // ---- player control
     const p = this.player;
-    const canControl = this.state === 'play' && (inp.locked || inp.usingPad);
+    const canControl = this.state === 'play' && (inp.locked || inp.usingPad || inp.usingTouch);
     if (this.state === 'intro') { /* camera handled above */ }
     else {
       if (!p.alive && this.killer && this.deathT < 2.5) {
@@ -340,12 +349,19 @@ export class Battle {
     u.uVignette.value += ((0.55 + hurtK * 0.75) - u.uVignette.value) * damp(6, dt);
     u.uDesat.value += ((p.alive ? hurtK * 0.3 : 0.45) - u.uDesat.value) * damp(6, dt);
     // ---- HUD
-    if (this.state !== 'intro') this.hud.update(dt, this.camera, { aimTarget: this.control.aimTarget, pad: inp.usingPad });
+    if (this.state !== 'intro') this.hud.update(dt, this.camera, { aimTarget: this.control.aimTarget, pad: inp.usingPad, touch: inp.usingTouch, canZip: this.control.canZip, cov: this.rules ? null : this.tide(dt), time: this.timeLeft });
     this.net?.flush(dt);
     this.mapOpen = inp.action('map') && this.state !== 'intro';
     // click to lock pointer
-    if (!inp.locked && inp.mousePressed[0] && this.state !== 'intro') inp.lock();
-    this.hud.cover(!inp.locked && !inp.usingPad && this.state !== 'intro' && !this.paused && !this.autoplay && p.alive);
+    if (!inp.locked && !inp.usingTouch && inp.mousePressed[0] && this.state !== 'intro') inp.lock();
+    this.hud.cover(!inp.locked && !inp.usingPad && !inp.usingTouch && this.state !== 'intro' && !this.paused && !this.autoplay && p.alive);
+  }
+
+  // who is ahead on paint, for the bar under the clock (hidden for the last half minute)
+  tide(dt) {
+    this.tideT = (this.tideT || 0) - dt;
+    if (this.tideT <= 0) { this.tideT = 0.4; const c = this.stage.paint.coverage(); this.tideV = [c.a, c.b]; }
+    return this.tideV;
   }
 
   // ---------------------------------------------------------------- judge
@@ -393,7 +409,7 @@ export class Battle {
     const coins = Math.round((won ? 650 : 320) + turfPts * 0.6 + p.stats.kills * 40);
     const xp = Math.round((won ? 500 : 250) + turfPts * 0.5);
     const rows = this.world.fighters.map((f) => ({
-      name: f.name, team: f.team, weapon: f.weapon.name, turf: Math.round(f.stats.turf), kills: f.stats.kills, deaths: f.stats.deaths,
+      name: f.name, team: f.team, weapon: f.weapon.name, wid: f.weapon.id, turf: Math.round(f.stats.turf), kills: f.stats.kills, deaths: f.stats.deaths,
       assists: f.stats.assists, me: f === p, look: f.look,
     }));
     this.app.audio?.music(null);
@@ -412,8 +428,8 @@ export class Battle {
       summary.mode = r.mode;
       summary.coins += (p.stats.hoopPts || 0) * 60 + (won && r.ko ? 150 : 0);
       summary.scoreHTML = r.mode === 'zones'
-        ? `<b style="color:${c(1)}">${r.a}</b> vs <b style="color:${c(2)}">${r.b}</b> <small>COUNT${r.ko ? ' · KNOCKOUT!' : r.ot ? ' · OVERTIME' : ''}</small>`
-        : `<b style="color:${c(1)}">${r.a}</b> – <b style="color:${c(2)}">${r.b}</b> <small>${r.ot ? 'OVERTIME' : 'POINTS'}</small>`;
+        ? `<b style="--c:${c(1)}">${r.a}</b> vs <b style="--c:${c(2)}">${r.b}</b> <small>COUNT${r.ko ? ' · KNOCKOUT!' : r.ot ? ' · OVERTIME' : ''}</small>`
+        : `<b style="--c:${c(1)}">${r.a}</b> – <b style="--c:${c(2)}">${r.b}</b> <small>${r.ot ? 'OVERTIME' : 'POINTS'}</small>`;
     }
     const prog = this.app.grantRewards(summary);
     if (this.net) {
@@ -468,6 +484,7 @@ export class Battle {
   }
 
   dispose() {
+    this.app.input.zipOnE = false;
     this.rules?.dispose();
     this.net?.dispose();
     this.world.net = null;

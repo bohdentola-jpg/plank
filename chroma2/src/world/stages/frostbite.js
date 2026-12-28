@@ -1,5 +1,6 @@
 // Frostbite Park: a winter skate park on a frozen lake shore.
 import * as THREE from 'three';
+import { mountains } from '../scenery.js';
 import { rng } from '../../util.js';
 import { decorGroup, spawnPads, setTeamColors, std, instanced, nameBoard, canvasTex, allEntries, edgePoints } from './common.js';
 import { room, solid } from './kit.js';
@@ -255,15 +256,7 @@ function buildFrostbiteDecor(scene, def, env) {
   }
   instanced(group, boxGeo, std(0xffffff, 0.85, 0), cabins);
   instanced(group, new THREE.ConeGeometry(4.6, 2.6, 4), snowMat, cabins.map((c) => ({ p: [c.p[0], 4.6, c.p[2]], ry: c.ry + Math.PI / 4, s: [1, 1, 0.8] })));
-  const mtn = [], caps = [];
-  for (let i = 0; i < 18; i++) {
-    const a = (i / 18) * Math.PI * 2 + r() * 0.2;
-    const d = 380 + r() * 160, h = 90 + r() * 140, w = 90 + r() * 80;
-    mtn.push({ p: [Math.cos(a) * d, -2 + h / 2, Math.sin(a) * d], s: [w, h, w], ry: r() * 6 });
-    caps.push({ p: [Math.cos(a) * d, -2 + h * 0.82, Math.sin(a) * d], s: [w * 0.37, h * 0.37, w * 0.37], ry: r() * 6 });
-  }
-  instanced(group, new THREE.ConeGeometry(0.5, 1, 7), std(0x6f8299, 0.95, 0, { flatShading: true }), mtn);
-  instanced(group, new THREE.ConeGeometry(0.505, 1, 7), std(0xf4f8ff, 0.8, 0, { flatShading: true }), caps);
+  mountains(group, { seed: 5, r0: 250, r1: 620, h: 210, y: -4, snowAt: 0.2, rock: 0x8298b4, dark: 0x5c7394, base: 0xdfeaf6 });
 
   // ---- ski lift climbing a far slope
   const liftA = new THREE.Vector3(150, 2, -120), liftB = new THREE.Vector3(250, 95, -300);

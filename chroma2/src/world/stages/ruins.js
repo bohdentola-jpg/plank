@@ -4,6 +4,7 @@
 // base, an idol on top), an aqueduct bridge, a sunken courtyard and a pillared
 // hall up to the shrine plateau.
 import * as THREE from 'three';
+import { forest } from '../scenery.js';
 import { rng } from '../../util.js';
 import { decorGroup, spawnPads, setTeamColors, std, glow, instanced, canvasTex, allEntries, railings } from './common.js';
 import { box, ramp, deck, stairs, room, rail, solid, grid } from './kit.js';
@@ -122,8 +123,8 @@ export const RUINS = {
   blurb: 'Jungle temple ruins at dawn: a low river middle, a pyramid tunnel and an aqueduct',
   quip: 'Canopy Ruins! Hold the causeway, and remember the tunnel under the pyramid.',
   sky: {
-    zenith: 0x4f86c8, horizon: 0xffd2a8, ground: 0x4a5a48, sun: 0xffd9a8, sunDir: [-0.5, 0.26, -0.55],
-    cloud: 0xfff0e0, cloudShade: 0xc9a8a8, clouds: 0.5, sunI: 3.6, hemiSky: 0xd8ecd8, hemiGround: 0x5a6a48, hemiI: 0.55,
+    zenith: 0x2f86d8, horizon: 0xffe6bc, ground: 0x6a7a58, sun: 0xffe6b4, sunDir: [-0.5, 0.42, -0.55],
+    cloud: 0xfff0e0, cloudShade: 0xc9a8a8, clouds: 0.5, sunI: 4.4, hemiSky: 0xd8f0ff, hemiGround: 0x7a8a58, hemiI: 0.65,
     fog: 0xd6e2cf, fogD: 0.0042,
   },
   water: 0x2f7a68,
@@ -175,11 +176,7 @@ function buildRuinsDecor(scene, def, env) {
     else { const side = r() < 0.5 ? -1 : 1; x = (r() - 0.5) * 140; z = side * (hb.maxZ + 6 + r() * 30); }
     trees.push({ x, z, h: 10 + r() * 16, s: 3.5 + r() * 4 });
   }
-  instanced(group, new THREE.CylinderGeometry(0.35, 0.6, 1, 7), bark, trees.map((t) => ({ p: [t.x, t.h / 2, t.z], s: [1 + t.s * 0.08, t.h, 1 + t.s * 0.08] })));
-  const blob = new THREE.IcosahedronGeometry(1, 0);
-  const crowns = [];
-  for (const t of trees) for (let k = 0; k < 3; k++) crowns.push({ p: [t.x + (r() - 0.5) * t.s, t.h + (r() - 0.3) * t.s * 0.6, t.z + (r() - 0.5) * t.s], s: [t.s * (0.8 + r() * 0.5), t.s * (0.55 + r() * 0.3), t.s * (0.8 + r() * 0.5)], ry: r() * 6, c: [0xffffff, 0xd8f0c0, 0xc0e0b0, 0xe8ffd8][k] });
-  instanced(group, blob, leaves, crowns);
+  forest(group, trees.map((t) => ({ x: t.x, y: 0.4, z: t.z, h: t.h * 1.05 + 3, s: t.s * 1.5 })), { trunk: 0x6a4630 });
   // ---- vines draped over terrace and pyramid walls (thin planes just off the faces)
   const vines = [];
   for (const e of entries) {

@@ -1,6 +1,7 @@
 // Fizzwater Works: a soda bottling plant on a harbour pier at noon.
 // Silos, conveyor lines, bottle crates and fizzy water all around.
 import * as THREE from 'three';
+import { cityRing, mountains, containerTrim } from '../scenery.js';
 import { rng } from '../../util.js';
 import { decorGroup, spawnPads, setTeamColors, std, glow, instanced, nameBoard, canvasTex, allEntries, edgePoints } from './common.js';
 import { room, solid } from './kit.js';
@@ -424,23 +425,9 @@ function buildFizzwaterDecor(scene, def, env) {
   anim.push((t) => { beamPivot.rotation.y = t * 0.8; });
 
   // ---- distant harbour town + green hills
-  const town = [];
-  const townCols = [0xf4e1c1, 0xf7c8b5, 0xc9e3f0, 0xfff2d6, 0xd9efe0, 0xf2d0d0];
-  for (let i = 0; i < 80; i++) {
-    const a = Math.PI * 0.15 + (i / 80) * Math.PI * 1.7 + r() * 0.03;
-    const d = 250 + r() * 80;
-    const w = 10 + r() * 16, h = 6 + Math.pow(r(), 2.5) * 34, dd = 10 + r() * 14;
-    town.push({ p: [Math.cos(a) * d, -1 + h / 2, Math.sin(a) * d], s: [w, h, dd], ry: r() * Math.PI, c: townCols[i % townCols.length] });
-  }
-  const townMat = std(0xffffff, 0.8, 0.05, { map: canvasTex(64, 64, (x) => { x.fillStyle = '#fff'; x.fillRect(0, 0, 64, 64); x.fillStyle = '#7d9bbd'; for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) x.fillRect(i * 16 + 4, j * 16 + 5, 8, 7); }) });
-  townMat.map.repeat.set(3, 4);
-  instanced(group, boxGeo, townMat, town);
-  const hills = [];
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2;
-    hills.push({ p: [Math.cos(a) * 420, -20, Math.sin(a) * 420], s: [90 + r() * 80, 50 + r() * 40, 60 + r() * 40], c: [0x7fb071, 0x6ea566, 0x8fbf7a][i % 3] });
-  }
-  instanced(group, new THREE.SphereGeometry(1, 20, 12), std(0xffffff, 1, 0), hills);
+  cityRing(group, { seed: 13, n: 84, r0: 200, r1: 300, hMin: 9, hMax: 46, lit: 0.1, palette: [0xfbe6c4, 0xf6bda4, 0xc3e2f4, 0xfff4dc, 0xbfe6d2, 0xf0c4d0] });
+  mountains(group, { seed: 8, r0: 330, r1: 640, h: 120, y: -6, rock: 0x6fae62, dark: 0x4f9258, base: 0x8cc474, snowAt: 9 });
+  containerTrim(group, allEntries(def));
 
   // ---- buoys
   const buoys = [];

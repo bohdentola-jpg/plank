@@ -1,5 +1,6 @@
 // Mesa Bazaar: a desert market climbing terraces on a mesa top at dusk.
 import * as THREE from 'three';
+import { buttes as butteField } from '../scenery.js';
 import { rng } from '../../util.js';
 import { decorGroup, spawnPads, setTeamColors, std, instanced, nameBoard, canvasTex, allEntries, edgePoints } from './common.js';
 import { room, solid } from './kit.js';
@@ -12,9 +13,9 @@ const K = {
 export const MESA = {
   name: 'Mesa Bazaar',
   sky: {
-    zenith: 0x28337f, horizon: 0xff9e6a, ground: 0x5d4250, sun: 0xffc08f, sunDir: [-0.62, 0.22, 0.42],
-    cloud: 0xffd9b8, cloudShade: 0xa85a7a, clouds: 0.6, sunI: 3.4, hemiSky: 0xe2c4dc, hemiGround: 0x6b4a4a, hemiI: 0.5,
-    fog: 0xd8a2a0, fogD: 0.0024,
+    zenith: 0x2f6fd8, horizon: 0xffc794, ground: 0x9a6a58, sun: 0xffdcae, sunDir: [-0.62, 0.40, 0.42],
+    cloud: 0xfff4e4, cloudShade: 0xe0a0a0, clouds: 0.6, sunI: 4.6, hemiSky: 0xcfe0ff, hemiGround: 0xb07858, hemiI: 0.62,
+    fog: 0xf6c8a4, fogD: 0.0020, exposure: 1.06,
   },
   killY: -8,
   half: { minX: -30, maxX: 30, minZ: -58, maxZ: 58 },
@@ -219,18 +220,11 @@ function buildMesaDecor(scene, def, env) {
 
   // ---- distant buttes and mesas
   const buttes = [];
-  for (let i = 0; i < 26; i++) {
-    const a = (i / 26) * Math.PI * 2 + r() * 0.15;
-    const d = 150 + r() * 320;
-    const w = 20 + r() * 60, h = 50 + r() * 90;
-    buttes.push({ p: [Math.cos(a) * d, bottom + h / 2, Math.sin(a) * d], s: [w, h, w * (0.6 + r() * 0.8)], ry: r() * Math.PI });
+  for (let i = 0; i < 30; i++) {
+    const a = (i / 30) * Math.PI * 2 + r() * 0.15, d = 160 + r() * 320, w = 26 + r() * 62, h = 58 + r() * 105;
+    buttes.push({ x: Math.cos(a) * d, y: bottom - 2, z: Math.sin(a) * d, w, h, d: w * (0.65 + r() * 0.6), ry: r() * Math.PI });
   }
-  instanced(group, new THREE.CylinderGeometry(0.5, 0.62, 1, 7), rock, buttes);
-  const caps = buttes.map((b) => ({ p: [b.p[0], b.p[1] + b.s[1] / 2 + 0.6, b.p[2]], s: [b.s[0] * 1.02, 1.2, b.s[2] * 1.02], ry: b.ry }));
-  instanced(group, new THREE.CylinderGeometry(0.5, 0.5, 1, 7), std(0xd9a070, 0.95, 0), caps);
-  // eroded upper tiers on some buttes
-  const tiers = buttes.filter((_, i) => i % 3 === 0).map((b) => ({ p: [b.p[0], b.p[1] + b.s[1] / 2 + b.s[1] * 0.12, b.p[2]], s: [b.s[0] * 0.45, b.s[1] * 0.24, b.s[2] * 0.45], ry: b.ry + 0.5 }));
-  instanced(group, new THREE.CylinderGeometry(0.5, 0.62, 1, 7), rock, tiers);
+  butteField(group, buttes);
 
   // ---- market awnings over the stall counters (front faces the middle)
   const counters = entries.filter((e) => e.opts.mat === 'wood' && e.max[1] - e.min[1] <= 1.01 && e.max[2] - e.min[2] < 1.6 && e.max[0] - e.min[0] >= 3);

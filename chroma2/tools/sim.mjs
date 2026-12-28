@@ -22,7 +22,8 @@ page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resourc
 page.on('pageerror', (e) => { bad++; console.log('[pageerror]', e.message, e.stack?.split('\n').slice(0, 4).join(' | ')); });
 await page.route(/fonts\.(googleapis|gstatic)/, (r) => r.abort());
 const T0 = Date.now(); await page.goto(`http://127.0.0.1:${server.address().port}/chroma2/index.html?${query}&nonews`);
-await page.waitForFunction(() => window.__chroma?.mode && !window.__chroma.loadingNow, null, { timeout: 100000 }).catch(() => console.log('not loaded'));
+const okLoad = await Promise.race([page.waitForFunction(() => window.__chroma?.mode && !window.__chroma.loadingNow, null, { timeout: 60000 }).then(() => true, () => false), (async () => { while (!bad) await new Promise((r) => setTimeout(r, 300)); return false; })()]);
+if (!okLoad) { console.log('NOT LOADED'); await browser.close(); process.exit(1); }
 await page.evaluate(() => { window.__free = false; });
 console.log('loaded', ((Date.now() - T0) / 1000).toFixed(1) + 's');
 for (const c of script.split(';;').map((s) => s.trim()).filter(Boolean)) {

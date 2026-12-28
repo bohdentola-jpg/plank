@@ -317,7 +317,7 @@ export class Arch {
     const blobs = [[0, h * 0.2, 0, r]], n = 4 + Math.floor(R() * 2);
     for (let i = 0; i < n; i++) { const a = (i / n) * 6.283 + R() * 0.8, d = r * (0.62 + R() * 0.25), b = [Math.cos(a) * d, h * 0.02 + R() * h * 0.14, Math.sin(a) * d, r * (0.55 + R() * 0.22)]; blobs.push(b); this.bar([x + lean * 0.7, y + h * 0.48, z], [top[0] + b[0] * 0.8, top[1] + b[1], top[2] + b[2] * 0.8], 0.06, trunk, FIN.matte, 6); }
     _v.set(top[0], top[1], top[2]).applyMatrix4(this.top); this.leaves.push({ x: _v.x, y: _v.y, z: _v.z, blobs, seed, hue, n: Math.round(150 * r), size: 0.62, sway: 0.07 });
-    for (const b of blobs) this.ball(b[3] * 0.66, hue === 1 ? 0xb84a78 : hue === 2 ? 0xc4741e : 0x2c6231, top[0] + b[0], top[1] + b[1], top[2] + b[2], FIN.matte); return this;
+    for (const b of blobs) this.ball(b[3] * 0.6, hue === 1 ? 0xc25c86 : hue === 2 ? 0xcc8230 : 0x3c7c3a, top[0] + b[0], top[1] + b[1], top[2] + b[2], FIN.matte); return this;
   }
 }
 

@@ -5,6 +5,7 @@
 // stilts by the water, a coal heap and the water tower guard the other flank,
 // and the middle is the old turntable pit.
 import * as THREE from 'three';
+import { cityRing, containerTrim } from '../scenery.js';
 import { rng } from '../../util.js';
 import { decorGroup, spawnPads, setTeamColors, std, glow, instanced, nameBoard, canvasTex, allEntries, edgePoints, railings } from './common.js';
 import { box, ramp, deck, stairs, rail, room, solid, grid } from './kit.js';
@@ -134,9 +135,9 @@ export const RAILYARD = {
   blurb: 'Freight yard at sunset: weave between parked trains, cross the footbridge, hold the turntable',
   quip: 'Rivet Railyard! Swim under the wagons to sneak past, the turntable pit is the zone.',
   sky: {
-    zenith: 0x34479a, horizon: 0xffa868, ground: 0x5a4a50, sun: 0xffb27a, sunDir: [0.7, 0.2, -0.3],
-    cloud: 0xffcfa8, cloudShade: 0xa85a6a, clouds: 0.7, sunI: 3.6, hemiSky: 0xffd8c0, hemiGround: 0x6a5048, hemiI: 0.5,
-    fog: 0xe0a080, fogD: 0.0022,
+    zenith: 0x4060c8, horizon: 0xffbc8c, ground: 0x8a6a64, sun: 0xffcc98, sunDir: [0.7, 0.36, -0.3],
+    cloud: 0xffcfa8, cloudShade: 0xc8788c, clouds: 0.7, sunI: 4.5, hemiSky: 0xffe0d4, hemiGround: 0x9a7468, hemiI: 0.7,
+    fog: 0xf2b898, fogD: 0.0022, exposure: 1.1,
   },
   water: 0x3a6a7a,
   killY: -1.3,
@@ -256,15 +257,8 @@ function buildRailyardDecor(scene, def, env) {
     group.add(board);
     const bank = new THREE.Mesh(new THREE.BoxGeometry(90, 2, 14), std(0x8a8076, 0.95, 0)); bank.position.set(0, -1.6, -74 * s); group.add(bank);
   }
-  const city = [];
-  for (let i = 0; i < 56; i++) {
-    const a = (i / 56) * Math.PI * 2 + r() * 0.05, d = 160 + r() * 90;
-    const w = 12 + r() * 18, h = 14 + Math.pow(r(), 2) * 70;
-    city.push({ p: [Math.cos(a) * d, h / 2 - 2, Math.sin(a) * d * 1.2], s: [w, h, w * 0.9], ry: r() * 3, c: [0x3a3040, 0x45343e, 0x30344a, 0x4a3a3a][i % 4] });
-  }
-  instanced(group, boxGeo, std(0xffffff, 0.9, 0), city);
-  const winTex = canvasTex(64, 64, (x) => { x.fillStyle = '#000'; x.fillRect(0, 0, 64, 64); for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) if (r() < 0.25) { x.fillStyle = '#ffcf80'; x.fillRect(i * 8 + 2, j * 8 + 2, 4, 4); } });
-  instanced(group, boxGeo, new THREE.MeshBasicMaterial({ map: winTex, color: new THREE.Color(1.2, 1.2, 1.2), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), city.map((b) => ({ p: b.p, s: [b.s[0] * 1.01, b.s[1] * 1.01, b.s[2] * 1.01], ry: b.ry })));
+  cityRing(group, { seed: 9, n: 72, r0: 130, r1: 260, hMax: 84, zK: 1.2, lit: 0.42, night: 0.3, palette: [0xc98a78, 0xb0767a, 0x9a86a8, 0xd8a888, 0x8f8fb0, 0xc49a92] });
+  containerTrim(group, entries);
   // overhead catenary poles along the outer edges
   const poles = [];
   for (let z = -60; z <= 60; z += 12) for (const x of [-32.6, 32.6]) poles.push({ p: [x, 3, z] });

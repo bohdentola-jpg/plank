@@ -9,7 +9,7 @@ import { clamp } from '../util.js';
 export const SCOPE_R = 0.44; // lens radius as a fraction of the screen's smaller side
 
 const CSS = `
-#scope { position: fixed; inset: 0; z-index: 21; pointer-events: none; opacity: 0; display: none; font-family: var(--hfont); }
+#scope { position: fixed; inset: 0; z-index: 21; pointer-events: none; opacity: 0; display: none; font-family: var(--lfont);  font-weight: 900;}
 #scope.on { display: block; }
 #scope .sc-lens { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
 #scope svg { position: absolute; overflow: visible; }
