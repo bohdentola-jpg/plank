@@ -403,10 +403,9 @@ export function buildIslandSurround(parent, opts = {}) {
       [[30, 2], [48, 22], 10, 0xc9f2ea], [[-48, -26], [-30, -4], 12, 0xd6e4ff], [[-48, -4], [-30, 16], 9, 0xe8c8ff], [[-48, 22], [-28, 50], 14, 0xfff1c4], [[28, 22], [48, 50], 13, 0xffd6ea],
       [[-16, 36], [16, 46], 0.6, 0x5a6070],
     ];
-    for (const [[x0, z0], [x1, z1], h, c] of blocks) {
-      const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, h, z1 - z0), std(c, 0.8));
-      b.position.set((x0 + x1) / 2, h / 2, (z0 + z1) / 2); g.add(b);
-    }
+    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), cityMaterial({ lit: 0.5, night: 0.4 }), blocks.length), mm = new THREE.Matrix4(), col = new THREE.Color();
+    blocks.forEach(([[x0, z0], [x1, z1], h, c], i) => { im.setMatrixAt(i, mm.makeScale(x1 - x0, h, z1 - z0).setPosition((x0 + x1) / 2, 0, (z0 + z1) / 2)); im.setColorAt(i, col.set(c)); });
+    im.castShadow = im.receiveShadow = true; g.add(im);
   }
 
   // ---- harbour: quay, a long stone pier, a wooden jetty, moored boats, cranes, breakwater

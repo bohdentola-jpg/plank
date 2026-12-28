@@ -63,8 +63,8 @@ export function canvasTexture(w, h, draw) {
   return t;
 }
 
-export const HFONT = '"Lilita One", "Arial Black", Impact, sans-serif';
-export const BFONT = 'Nunito, "Segoe UI", system-ui, sans-serif';
+export const HFONT = '"Unbounded", "Arial Black", Impact, sans-serif';
+export const BFONT = 'Rubik, "Segoe UI", system-ui, sans-serif';
 
 // Billboard name tag. Returns a Sprite (dispose its material.map + material).
 export function textSprite(text, o = {}) {

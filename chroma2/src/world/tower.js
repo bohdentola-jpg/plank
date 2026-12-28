@@ -8,6 +8,7 @@ import { levelMaterials } from './materials.js';
 import { signTexture } from './textures.js';
 import { rng } from '../util.js';
 import { buildIslandSurround } from './seaside.js';
+import { fixtureColliders, furnishTower } from './towerdecor.js';
 
 export const FLOOR_H = 8;
 export const HALF = 15;        // building half-width
@@ -71,9 +72,9 @@ function kioskFace(fl) {
     x.globalAlpha = 1;
     x.strokeStyle = fl.accent; x.lineWidth = 10; x.strokeRect(5, 5, w - 10, h - 10);
     x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.font = '64px Bungee, "Arial Black", sans-serif'; x.fillStyle = '#fff';
+    x.font = '64px "Unbounded", "Arial Black", sans-serif'; x.fillStyle = '#fff';
     x.fillText(fl.term, w / 2, h * 0.4, w - 40);
-    x.font = '26px "Lilita One", "Arial Black", sans-serif'; x.fillStyle = fl.accent;
+    x.font = '26px "Unbounded", "Arial Black", sans-serif'; x.fillStyle = fl.accent;
     x.fillText('PRESS  E', w / 2, h * 0.72);
   });
 }
@@ -143,6 +144,7 @@ export function buildTower(scene, renderer, env, opts = {}) {
   for (const zz of [-11, 11]) solid(8.5, floorY(1), zz - 0.7, 12.5, floorY(1) + 0.55, zz + 0.7);
   solid(-12.5, floorY(2), -3, -11, floorY(2) + 0.55, 3);
   solid(13.4, floorY(4), -0.4, 14.2, floorY(4) + 4, 0.4);
+  fixtureColliders(solid);
   // deck: arcade cabinet, telescopes, benches
   for (const [x, z] of [[-12, -12], [12, -12], [-12, 12], [12, 12]]) solid(x - 0.4, top, z - 0.4, x + 0.4, top + 1.4, z + 0.4);
 
@@ -359,9 +361,9 @@ function buildTowerDecor(scene, kiosks, opts) {
   const ind = screenTexture((x, w, h, label = 'L', name = 'LOBBY', accent = '#ff2e88', dir = 0) => {
     x.fillStyle = '#0b0d16'; x.fillRect(0, 0, w, h);
     x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillStyle = accent; x.font = '120px Bungee, "Arial Black", sans-serif';
+    x.fillStyle = accent; x.font = '120px "Unbounded", "Arial Black", sans-serif';
     x.fillText(label, w * 0.28, h * 0.52);
-    x.fillStyle = '#fff'; x.font = '34px "Lilita One", "Arial Black", sans-serif';
+    x.fillStyle = '#fff'; x.font = '34px "Unbounded", "Arial Black", sans-serif';
     x.fillText(name, w * 0.68, h * 0.42, w * 0.6);
     x.fillStyle = accent; x.font = '40px sans-serif';
     x.fillText(dir > 0 ? '▲' : dir < 0 ? '▼' : '●', w * 0.68, h * 0.72);
@@ -374,33 +376,13 @@ function buildTowerDecor(scene, kiosks, opts) {
   // ---- per-floor dressing
   const props = new THREE.Group(); g.add(props);
   const P = (m, x, y, z, ry = 0, cs = true) => { m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = cs; m.receiveShadow = true; props.add(m); return m; };
-  const sofa = (x, y, z, ry, color) => {
-    const s = new THREE.Group();
-    const mat = std(color, 0.85, 0);
-    const seat = new THREE.Mesh(new THREE.BoxGeometry(4, 0.5, 1.3), mat); seat.position.y = 0.25; s.add(seat);
-    const back = new THREE.Mesh(new THREE.BoxGeometry(4, 0.8, 0.3), mat); back.position.set(0, 0.8, -0.5); s.add(back);
-    for (const sx of [-1, 1]) { const arm = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.7, 1.3), mat); arm.position.set(sx * 1.85, 0.5, 0); s.add(arm); }
-    s.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-    return P(s, x, y, z, ry);
-  };
-  const planter = (x, y, z, h = 2.2) => {
-    const pg = new THREE.Group();
-    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.35, 0.8, 16), white); pot.position.y = 0.4; pg.add(pot);
-    const leafM = std(0x2f9e5a, 0.8, 0);
-    for (let i = 0; i < 5; i++) {
-      const l = new THREE.Mesh(new THREE.SphereGeometry(0.45 + (i % 2) * 0.15, 10, 8), leafM);
-      l.position.set(Math.cos(i * 1.3) * 0.3, 0.9 + i * (h - 0.9) / 5, Math.sin(i * 1.3) * 0.3); l.scale.y = 1.3; pg.add(l);
-    }
-    pg.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-    return P(pg, x, y, z);
-  };
+  const sofas = [], sofa = (...a) => { sofas.push(a); };  // drawn by towerdecor.js
   // L — LOBBY
   {
     const desk = new THREE.Mesh(new THREE.BoxGeometry(10, 1.1, 1.4), white); P(desk, 0, 0.55, -11.9);
     P(new THREE.Mesh(new THREE.BoxGeometry(10.1, 0.08, 1.5), glow('#ff2e88', 2)), 0, 1.1, -11.9, 0, false);
     neon('WELCOME TO THE CLASH TOWER', 9, 0.9, 70, '#ff2e88', 0, 2.6, -HALF + 0.35);
     sofa(10.25, 0, 6.7, Math.PI, 0xff6fa8); sofa(10.25, 0, 10.7, 0, 0x7a5cff);
-    for (const [x, z] of [[-13, -13], [13, -13], [-13, 13], [13, 13], [-4, 13.4], [4, 13.4]]) planter(x, 0, z);
     // exit doors (south wall)
     const door = plane(4.4, 3.6, new THREE.MeshStandardMaterial({ color: 0xfff1d0, emissive: 0xffe6b0, emissiveIntensity: 1.4 }), 0, 1.8, HALF - 0.12, Math.PI);
     void door;
@@ -413,11 +395,11 @@ function buildTowerDecor(scene, kiosks, opts) {
     g2.addColorStop(0, '#1b1530'); g2.addColorStop(1, '#3b1f5c');
     x.fillStyle = g2; x.fillRect(0, 0, w, h);
     x.textAlign = 'left'; x.textBaseline = 'middle';
-    x.fillStyle = '#ffd21a'; x.font = '40px Bungee, "Arial Black", sans-serif';
+    x.fillStyle = '#ffd21a'; x.font = '40px "Unbounded", "Arial Black", sans-serif';
     x.fillText('NOW PLAYING', 30, 50);
-    x.fillStyle = '#fff'; x.font = '44px "Lilita One", "Arial Black", sans-serif';
+    x.fillStyle = '#fff'; x.font = '44px "Unbounded", "Arial Black", sans-serif';
     names.forEach((n, i) => { x.fillStyle = i ? '#19d3ff' : '#ff6fa8'; x.fillRect(30, 104 + i * 70, 10, 44); x.fillStyle = '#fff'; x.fillText(n, 56, 128 + i * 70, w - 80); });
-    x.fillStyle = 'rgba(255,255,255,.6)'; x.font = '24px "Lilita One", sans-serif'; x.fillText(stamp, 30, h - 30);
+    x.fillStyle = 'rgba(255,255,255,.6)'; x.font = '24px Rubik, sans-serif'; x.fillText(stamp, 30, h - 30);
   }, 768, 320);
   textures.push(board.tex);
   const boardScr = plane(5.6, 2.33, new THREE.MeshBasicMaterial({ map: board.tex, toneMapped: false }), -HALF + 0.35, 3.2, -2, Math.PI / 2);
@@ -437,15 +419,14 @@ function buildTowerDecor(scene, kiosks, opts) {
       x.fillStyle = `rgba(${i % 3 ? '25,211,255' : '255,46,136'},${a})`;
       x.beginPath(); x.arc(px, py, 4 + a * 4, 0, Math.PI * 2); x.fill();
     }
-    x.fillStyle = '#19d3ff'; x.font = '38px Bungee, "Arial Black", sans-serif'; x.textAlign = 'left'; x.textBaseline = 'middle';
+    x.fillStyle = '#19d3ff'; x.font = '38px "Unbounded", "Arial Black", sans-serif'; x.textAlign = 'left'; x.textBaseline = 'middle';
     x.fillText('OPEN BATTLE · LIVE', 24, 34);
-    x.fillStyle = '#fff'; x.font = '26px "Lilita One", sans-serif'; x.textAlign = 'right';
+    x.fillStyle = '#fff'; x.font = '26px Rubik, sans-serif'; x.textAlign = 'right';
     x.fillText(n ? `${n} in your lobby` : 'Queue up at the terminal', w - 24, 34);
   }, 1024, 384);
   textures.push(world.tex);
   plane(9, 3.4, new THREE.MeshBasicMaterial({ map: world.tex, toneMapped: false }), 0, y2 + 2.6, -HALF + 0.36);
   for (const zz of [-11, 11]) sofa(10.5, y2, zz, zz < 0 ? 0 : Math.PI, 0x19a8d8);
-  for (const [x, z] of [[-13, -13], [-13, 13], [13, 0]]) planter(x, y2, z);
 
   // 3 — PRIVATE ROOMS: a corridor of room doors with status lights
   const y3 = floorY(2);
@@ -479,7 +460,6 @@ function buildTowerDecor(scene, kiosks, opts) {
     props.add(zone);
   }
   neon('HOLD THE ZONE', 6, 0.9, 80, '#ff8a1a', -HALF + 0.36, y4 + 2.6, -1, Math.PI / 2);
-  for (const [x, z] of [[13, -13], [13, 13]]) planter(x, y4, z);
 
   // 5 — HUE HOOPS: a hoop on the east wall + court lines + a ball
   const y5 = floorY(4);
@@ -503,24 +483,29 @@ function buildTowerDecor(scene, kiosks, opts) {
     lm.rotation.x = -Math.PI / 2; lm.position.set(10, y5 + 0.02, 0); props.add(lm);
   }
   neon('SHOOT · DUNK · INK THE PAD', 7, 0.8, 64, '#3cf03c', 0, y5 + 2.6, -HALF + 0.36);
-  for (const [x, z] of [[-13, -13], [-13, 13]]) planter(x, y5, z);
 
+  const deckBenches = [];
   // R — SKY DECK: open roof, telescopes, arcade cabinet, the spire
   {
     const cab = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.1, 0.9), std(0x7a3cc8, 0.4, 0.2)); body.position.y = 1.05; cab.add(body);
+    const side = new THREE.Shape([[-0.5, 0], [0.42, 0], [0.42, 0.86], [0.66, 0.98], [0.62, 1.1], [0.3, 1.22], [0.18, 1.98], [0.5, 2.1], [0.5, 2.42], [-0.5, 2.42]].map(([x, y]) => new THREE.Vector2(x, y)));
+    const slab = (w, x, mat) => { const m = new THREE.Mesh(new THREE.ExtrudeGeometry(side, { depth: w, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 2 }), mat); m.rotation.y = -Math.PI / 2; m.position.x = x + w / 2; cab.add(m); return m; };
+    slab(1.04, 0, std(0x1b1e2b, 0.5, 0.2)); for (const sx of [-1, 1]) { const m = slab(0.07, sx * 0.58, std(0xff2e88, 0.3, 0.1)); m.scale.set(1.05, 1.02, 1); }
     const face = screenTexture((x, w, h) => {
       x.fillStyle = '#2b1f5c'; x.fillRect(0, 0, w, h);
-      x.fillStyle = '#ffd21a'; x.font = '44px Bungee, "Arial Black", sans-serif'; x.textAlign = 'center';
+      x.fillStyle = '#ffd21a'; x.font = '44px "Unbounded", "Arial Black", sans-serif'; x.textAlign = 'center';
       x.fillText('TONGUE', w / 2, 70); x.fillText('SNACK', w / 2, 120);
       x.fillStyle = '#ff6fa8'; x.beginPath(); x.ellipse(w / 2 - 40, 190, 50, 28, 0, 0, Math.PI * 2); x.fill();
       x.strokeStyle = '#ff6fa8'; x.lineWidth = 8; x.beginPath(); x.moveTo(w / 2 + 4, 186); x.lineTo(w / 2 + 90, 150); x.stroke();
       x.fillStyle = '#2b2f45'; x.beginPath(); x.arc(w / 2 + 98, 146, 12, 0, Math.PI * 2); x.fill();
     }, 256, 256);
     textures.push(face.tex);
-    const sc = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.95), new THREE.MeshBasicMaterial({ map: face.tex, toneMapped: false }));
-    sc.position.set(0, 1.55, 0.46); sc.rotation.x = -0.2; cab.add(sc);
-    const marquee = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.3, 0.95), glow('#ffd21a', 1.8)); marquee.position.y = 2.2; cab.add(marquee);
+    const sc = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.72), new THREE.MeshBasicMaterial({ map: face.tex, toneMapped: false }));
+    sc.position.set(0, 1.6, 0.285); sc.rotation.x = -0.157; cab.add(sc);
+    const marquee = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.24, 0.04), glow('#ffd21a', 1.8)); marquee.position.set(0, 2.26, 0.53); cab.add(marquee);
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.16, 8), steel); stick.position.set(-0.26, 1.22, 0.5); cab.add(stick);
+    const knob = new THREE.Mesh(new THREE.SphereGeometry(0.055, 14, 10), glow('#ff2e88', 1.2)); knob.position.set(-0.26, 1.31, 0.5); cab.add(knob);
+    ['#3cf03c', '#19d3ff', '#ffd21a', '#ff8a1a'].forEach((c, i) => { const bt = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.04, 14), glow(c, 1.5)); bt.position.set(0.08 + (i % 2) * 0.15, 1.17 + (i > 1 ? 0.035 : 0), i > 1 ? 0.44 : 0.55); cab.add(bt); });
     const k = kiosks[5];
     cab.position.set(k.x, top, k.z); cab.rotation.y = k.yaw;
     cab.traverse((o) => { if (o.isMesh) o.castShadow = true; });
@@ -533,8 +518,8 @@ function buildTowerDecor(scene, kiosks, opts) {
       P(tg, x, top, z);
     }
     for (const [x, z, ry] of [[-8, 13.6, 0], [8, 13.6, 0], [-13.6, 0, Math.PI / 2], [13.6, 0, Math.PI / 2]]) {
-      const bench = new THREE.Mesh(new THREE.BoxGeometry(3, 0.45, 0.9), std(0xb08050, 0.7, 0));
-      P(bench, x, top + 0.225, z, ry);
+      const yaw = ry ? -Math.sign(x) * Math.PI / 2 : Math.PI;
+      for (const o of [-1.05, 1.05]) deckBenches.push([x + (ry ? 0 : o), z + (ry ? o : 0), yaw]);
     }
     // parapet glass + LED
     for (const [w, x, z, ry] of [[HALF * 2, 0, -HALF + 0.15, 0], [HALF * 2, 0, HALF - 0.15, 0], [HALF * 2, -HALF + 0.15, 0, Math.PI / 2], [HALF * 2, HALF - 0.15, 0, Math.PI / 2]]) {
@@ -555,6 +540,8 @@ function buildTowerDecor(scene, kiosks, opts) {
     neon('SKY DECK', 5, 0.9, 110, '#ffd21a', 0, SHAFT_TOP - 1.4, -2.62, Math.PI);
   }
 
+  const furn = furnishTower(g, F.map((f) => f.accent), sofas, deckBenches);
+  updaters.push((t) => furn.update(t));
   const setIndicator = (i, dir) => { const f = F[i]; ind.redraw(f.label, f.name, f.accent, dir); };
   setIndicator(0, 0);
   return {

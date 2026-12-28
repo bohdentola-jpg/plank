@@ -131,7 +131,7 @@ export const PIER = {
 function neonTex(text, col, { w = 512, h = 128, size = 80 } = {}) {
   return canvasTex(w, h, (x) => {
     x.fillStyle = '#0b0820'; x.fillRect(0, 0, w, h);
-    x.font = `${size}px Bungee, "Arial Black", Impact, sans-serif`;
+    x.font = `${size}px "Unbounded", "Arial Black", Impact, sans-serif`;
     x.textAlign = 'center'; x.textBaseline = 'middle';
     x.shadowColor = col; x.shadowBlur = 24;
     x.strokeStyle = col; x.lineWidth = 6; x.strokeText(text, w / 2, h / 2 + 4);

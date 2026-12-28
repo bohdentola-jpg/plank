@@ -525,7 +525,7 @@ function plaqueTexture(text, sub, owned) {
   let fs = 30; x.font = `${fs}px "Lilita One", "Arial Black", sans-serif`;
   while (x.measureText(text).width > 232 && fs > 16) { fs -= 2; x.font = `${fs}px "Lilita One", "Arial Black", sans-serif`; }
   x.fillText(text, 128, 36);
-  x.font = '800 15px Nunito, sans-serif'; x.fillText(sub, 128, 58);
+  x.font = '700 15px Rubik, sans-serif'; x.fillText(sub, 128, 58);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
 }

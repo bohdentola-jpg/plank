@@ -192,7 +192,7 @@ export function getTex(name, opts = {}) {
 
 // ---------------------------------------------------------------------------
 // Lettered boards. Slightly slanted type on a panel with a thick rim.
-export const SIGN_FONT = '"Rubik Mono One", "Lilita One", "Arial Black", Impact, sans-serif';
+export const SIGN_FONT = '"Unbounded", "Arial Black", sans-serif';
 export function signTexture(text, { w = 512, h = 128, bg = '#1c1633', fg = '#ffffff', accent = '#ff2e88', font = SIGN_FONT, size = 72, stroke = null } = {}) {
   const c = canvas(w, h), ctx = c.getContext('2d');
   if (bg) {

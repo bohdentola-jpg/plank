@@ -135,7 +135,7 @@ function labelTex(text, bg, fg) {
   return canvasTex(512, 128, (x, w, h) => {
     x.fillStyle = bg; x.fillRect(0, 0, w, h);
     x.fillStyle = 'rgba(255,255,255,.9)'; x.fillRect(0, 10, w, 6); x.fillRect(0, h - 16, w, 6);
-    x.font = '76px Bungee, "Arial Black", Impact, sans-serif';
+    x.font = '76px "Unbounded", "Arial Black", Impact, sans-serif';
     x.textAlign = 'center'; x.textBaseline = 'middle';
     x.fillStyle = fg;
     x.fillText(text, w / 4, h / 2 + 4); x.fillText(text, w * 3 / 4, h / 2 + 4);

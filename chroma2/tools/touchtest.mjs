@@ -1,0 +1,40 @@
+// Touch controls test: a phone-sized page driven with real multi-touch events.
+//   node chroma2/tools/touchtest.mjs
+import { createServer } from 'node:http';
+import { readFile, mkdir } from 'node:fs/promises';
+import { extname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+const { chromium, devices } = createRequire(import.meta.url)('playwright');
+const root = fileURLToPath(new URL('../..', import.meta.url)), qa = fileURLToPath(new URL('../qa/', import.meta.url)); await mkdir(qa, { recursive: true });
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
+const server = createServer(async (q, r) => { try { let p = q.url.split('?')[0]; if (p.endsWith('/')) p += 'index.html'; const d = await readFile(join(root, p)); r.writeHead(200, { 'content-type': MIME[extname(p)] || 'application/octet-stream' }); r.end(d); } catch { r.writeHead(404); r.end(); } });
+await new Promise((r) => server.listen(0, r));
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const ctx = await browser.newContext({ ...devices['iPhone 13 landscape'], deviceScaleFactor: 1 }), page = await ctx.newPage(), cdp = await ctx.newCDPSession(page);
+let fail = 0; const check = (n, ok, x = '') => { if (!ok) fail++; console.log(ok ? '  ok  ' : '  FAIL', n, x); };
+page.on('pageerror', (e) => { fail++; console.log('[pageerror]', e.message); });
+const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+const mid = (sel) => page.evaluate((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, sel);
+// the game is stepped by hand so a slow software renderer cannot starve it
+const step = (n) => page.evaluate((n) => { const A = window.__chroma; for (let i = 0; i < n; i++) { A.input.poll(); A.mode.update(1 / 60); A.touchUI.update(); A.input.endFrame(); } }, n);
+await page.addInitScript(() => { const raf = requestAnimationFrame.bind(window); window.__free = true; window.requestAnimationFrame = (f) => (window.__free ? raf(f) : 1); });
+await page.goto(`http://127.0.0.1:${server.address().port}/chroma2/index.html?quick&stage=terminal&skipintro&nonews`);
+await page.waitForFunction(() => window.__chroma?.mode && !window.__chroma.loadingNow, null, { timeout: 90000 });
+await page.evaluate(() => { window.__free = false; for (const b of window.__chroma.mode.bots) b.update = () => {}; });
+await touch('touchStart', [[300, 100]]); await touch('touchEnd', []); await step(300);
+let s = await page.evaluate(() => ({ on: document.getElementById('touch').className, st: window.__chroma.mode.state, touch: window.__chroma.input.usingTouch, locked: window.__chroma.input.locked }));
+check('a finger switches to touch mode and shows the pad', s.touch && s.locked && /on/.test(s.on), JSON.stringify(s));
+const pos = () => page.evaluate(() => { const m = window.__chroma.mode, p = m.player; return { x: p.pos.x, z: p.pos.z, y: p.pos.y, yaw: m.rig.yaw, form: p.form, ink: p.ink, alive: p.alive, paint: m.world.paint.coverage?.() }; });
+const fire = await mid('#touch .b-fire'), goo = await mid('#touch .b-goo'), jump = await mid('#touch .b-jump');
+let a = await pos(); await touch('touchStart', [[120, 220]]); await touch('touchMove', [[120, 165]]); await step(60); let b = await pos();
+check('the stick walks forward', Math.hypot(b.x - a.x, b.z - a.z) > 3, Math.hypot(b.x - a.x, b.z - a.z).toFixed(2) + ' m');
+a = b; await touch('touchStart', [[120, 165], fire]); await touch('touchMove', [[120, 165], [fire[0] - 60, fire[1]]]); await step(50); b = await pos();
+check('FIRE sprays ink while walking', b.ink < a.ink - 0.05, `${a.ink.toFixed(2)} -> ${b.ink.toFixed(2)}`); check('dragging on FIRE turns the camera', Math.abs(b.yaw - a.yaw) > 0.15, (b.yaw - a.yaw).toFixed(2));
+await touch('touchEnd', []); await step(5); await touch('touchStart', [[120, 220], goo]); await touch('touchMove', [[120, 165], goo]); await step(12); b = await pos(); check('SWIM changes form', b.form === 'goo', b.form);
+await touch('touchEnd', []); await step(30); b = await pos(); check('releasing everything stands up again', b.form !== 'goo', b.form);
+a = await pos(); await touch('touchStart', [jump]); await step(12); b = await pos(); check('JUMP leaves the ground', b.y > a.y + 0.3, (b.y - a.y).toFixed(2)); await touch('touchEnd', []); await step(40);
+const pause = await mid('#touch .b-pause'); await touch('touchStart', [pause]); await touch('touchEnd', []); await step(2); await page.evaluate(() => { window.__chroma.mode.render(1 / 60); document.querySelectorAll('.overlay').forEach((o) => o.classList.add('on')); });
+s = await page.evaluate(() => ({ paused: window.__chroma.mode.paused, on: document.getElementById('touch').className, btn: !!document.querySelector('#menus .overlay') })); check('PAUSE opens the menu and hides the pad', s.paused && s.btn && !/\bon\b/.test(s.on), JSON.stringify(s));
+await page.waitForTimeout(400); await page.screenshot({ path: join(qa, 'touch_pause.png') });
+console.log(fail ? `${fail} failed` : 'all passed'); await browser.close(); server.close(); process.exit(fail ? 1 : 0);

@@ -330,7 +330,7 @@ body.touch #plaza-cover, body.touch .hud-cover { display: none; }
   .hud-hint { font-size: 12px; bottom: 8px; max-width: 46vw; }
 }
 @media (max-height: 520px) { .overlay .panel { zoom: .72; max-height: 132vh; max-height: 132dvh; } .title-screen { gap: 14px; } .title-menu { zoom: .78; } .title-foot { display: none; } .panel.shopwide { width: 82vw !important; height: 126vh !important; } .panel.tall { height: 126vh; } .judge { zoom: .7; } }
-body.touch .hud-weapon { display: none; }
+body.touch .hud-weapon, body.touch .keys, body.touch #house-hint { display: none; }
 @media (prefers-reduced-motion: reduce) { .logo-text span span, .logo-two, .press, .hud-team .ico.sp { animation: none; } .panel, .hud-banner { transition-duration: .01s; } }
 
 /* ------------------------------------------------------------------ v2: shops, news, fades */

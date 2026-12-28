@@ -2,6 +2,7 @@
 // news, walk into the shops, try weapons in the practice yard, enter the
 // Clash Tower — and maybe find what's under the back alley.
 import * as THREE from 'three';
+import { keyText } from '../engine/input.js';
 import { Environment } from '../world/env.js';
 import { buildPlaza, PLAZA_SPOTS, ROOMS, GOLDEN_DRIPS } from '../world/plaza.js';
 import { NewsStudio, HOSTS } from '../world/news.js';
@@ -379,7 +380,7 @@ export class Plaza {
   }
 
   toast(html) {
-    this.toastEl.innerHTML = html;
+    this.toastEl.innerHTML = keyText(html);
     this.toastEl.classList.add('on');
     clearTimeout(this.toastTO);
     this.toastTO = setTimeout(() => this.toastEl.classList.remove('on'), 2600);
@@ -421,7 +422,7 @@ export class Plaza {
     if (it.kind === 'npc') {
       const line = it.npc.talk();
       this.bubbleNpc = it.npc;
-      this.bubble.innerHTML = `<div class="bn">${it.npc.name}</div><div class="bt">${line}</div>`;
+      this.bubble.innerHTML = `<div class="bn">${it.npc.name}</div><div class="bt">${keyText(line)}</div>`;
       this.bubble.classList.add('on');
       clearTimeout(this.bubbleTO);
       this.bubbleTO = setTimeout(() => { this.bubble.classList.remove('on'); this.bubbleNpc = null; }, 5200);

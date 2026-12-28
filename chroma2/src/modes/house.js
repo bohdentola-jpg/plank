@@ -2,6 +2,7 @@
 // weapon from the displays by the front door, buy furniture from the NEST & NOOK
 // catalog on your laptop, arrange it in decorate mode, and head out to the plaza.
 import * as THREE from 'three';
+import { keyText } from '../engine/input.js';
 import { Environment } from '../world/env.js';
 import { Particles } from '../fx/particles.js';
 import { Fighter } from '../actors/fighter.js';
@@ -228,7 +229,7 @@ export class House {
   }
 
   toast(html) {
-    this.toastEl.innerHTML = html;
+    this.toastEl.innerHTML = keyText(html);
     this.toastEl.classList.add('on');
     clearTimeout(this.toastTO);
     this.toastTO = setTimeout(() => this.toastEl.classList.remove('on'), 2800);

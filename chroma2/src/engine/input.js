@@ -3,6 +3,18 @@
 // and the on-screen controls (ui/touch.js) feed the `touch` record.
 const PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9, LS: 10, RS: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 
+// Tips are written with keyboard names in <b>; show the button the player really has.
+const NAMES = {
+  touch: { SHIFT: 'SWIM', R: 'ZIP', Q: 'SPECIAL', E: 'USE', TAB: 'the map button', LMB: 'FIRE', RMB: 'SUB', SPACE: 'JUMP', WASD: 'Left thumb', Mouse: 'Right thumb', ESC: 'pause' },
+  pad: { SHIFT: 'LT', R: 'LB', Q: 'Y', E: 'X', TAB: 'Back', LMB: 'RT', RMB: 'RB', SPACE: 'A', WASD: 'Left stick', Mouse: 'Right stick', ESC: 'Start', F: 'Y' },
+};
+let device = null; // null = keyboard and mouse
+export const keyText = (html) => {
+  const M = NAMES[device]; if (!M || typeof html !== 'string') return html;
+  html = html.replace(/<b>(SHIFT|R|Q|E|TAB|LMB|RMB|SPACE|WASD|Mouse|ESC|F)<\/b>/g, (m, k) => (M[k] ? `<b>${M[k]}</b>` : m));
+  return device === 'touch' ? html.replace(/\bClick to look around\b/, 'Drag to look around').replace(/\bRight-click\b/, 'SUB') : html;
+};
+
 export class Input {
   constructor(el) {
     this.el = el;
@@ -93,6 +105,7 @@ export class Input {
   }
 
   endFrame() {
+    device = this.usingTouch ? 'touch' : this.usingPad ? 'pad' : null;
     this.pressedKeys.clear();
     this.mousePressed = [false, false, false];
     this.mdx = 0; this.mdy = 0; this.wheel = 0;

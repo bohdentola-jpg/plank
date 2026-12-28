@@ -1,7 +1,7 @@
 // CHROMA CLASH — app shell: renderer, loop, saves, mode switching.
 import * as THREE from 'three';
 import { Post } from './engine/post.js';
-import { Input } from './engine/input.js';
+import { Input, keyText } from './engine/input.js';
 import { Menus } from './ui/menus.js';
 import { archTime } from './world/arch.js';
 import { TouchControls } from './ui/touch.js';
@@ -115,7 +115,7 @@ class App {
 
   toast(html) {
     const t = document.getElementById('toast');
-    t.innerHTML = html; t.classList.add('on');
+    t.innerHTML = keyText(html); t.classList.add('on');
     clearTimeout(this._tt); this._tt = setTimeout(() => t.classList.remove('on'), 1800);
   }
 
@@ -461,6 +461,8 @@ class App {
   }
 }
 
+// signs, screens and boards are drawn on canvases, which do not wait for web fonts
+await Promise.race([Promise.all(['900 40px Unbounded', '700 40px Rubik', '900 40px Rubik', '40px "Rubik Mono One"', '40px "Rubik Wet Paint"', '40px "Lilita One"'].map((f) => document.fonts.load(f).catch(() => 0))), new Promise((r) => setTimeout(r, 4000))]);
 const app = new App();
 window.__chroma = app;
 if (params.has('quick')) {

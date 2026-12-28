@@ -1,5 +1,6 @@
 // Story-mode HUD: its own DOM root + injected <style>, both removed on dispose.
 import { SPEAKERS } from './dialogue.js';
+import { keyText } from '../engine/input.js';
 
 const SPLAT = 'M50 6c9 0 10 14 18 15s16-9 21-1-6 16-1 23 17 6 13 16-17 3-21 9 1 20-8 22-12-11-20-9-11 15-20 11 2-16-5-21-20 2-21-8 12-12 11-20-14-8-12-18 15-5 21-11-2-23 6-26 9 9 16 6 3-7 9-7z';
 
@@ -231,7 +232,7 @@ export class StoryHUD {
     this.shopSel = 0;
   }
 
-  set(key, el, html) { if (this.cache[key] !== html) { this.cache[key] = html; el.innerHTML = html; } }
+  set(key, el, html) { if (this.cache[key] !== html) { this.cache[key] = html; el.innerHTML = keyText(html); } }
   cls(el, c, on) { if (el.classList.contains(c) !== !!on) el.classList.toggle(c, !!on); }
 
   setInk(css) { this.root.style.setProperty('--pc', css); }
@@ -304,7 +305,7 @@ export class StoryHUD {
     while (this.el.hurt.children.length > 4) this.el.hurt.firstChild.remove();
     setTimeout(() => n.remove(), 1500);
   }
-  toast(html, t = 2.6) { this.el.toast.innerHTML = html; this.cls(this.el.toast, 'on', true); this.t.toast = t; }
+  toast(html, t = 2.6) { this.el.toast.innerHTML = keyText(html); this.cls(this.el.toast, 'on', true); this.t.toast = t; }
   banner(main, sub = '', t = 3, rainbow = false) {
     this.el.bm.innerHTML = rainbow ? [...main].map((ch, i) => `<span style="--i:${i};color:${RAINBOW[i % RAINBOW.length]}">${ch === ' ' ? '&nbsp;' : ch}</span>`).join('') : main;
     this.el.bs.innerHTML = sub;
@@ -312,7 +313,7 @@ export class StoryHUD {
     this.t.banner = t;
   }
   hideBanner() { this.t.banner = 0; this.cls(this.el.banner, 'on', false); }
-  warn(html, t = 2) { this.el.warn.innerHTML = html; this.cls(this.el.warn, 'on', true); this.t.warn = t; }
+  warn(html, t = 2) { this.el.warn.innerHTML = keyText(html); this.cls(this.el.warn, 'on', true); this.t.warn = t; }
   tip(html) {
     if (html) { this.set('tip', this.el.tip, html); this.t.tipHold = 0.6; this.cls(this.el.tip, 'on', true); }
   }
@@ -368,7 +369,7 @@ export class StoryHUD {
     const L = d.lines[d.i];
     const sp = SPEAKERS[L.who] || SPEAKERS.veil;
     d.sp = sp;
-    d.tokens = String(L.text).split(/(<[^>]+>)/);
+    d.tokens = String(keyText(L.text)).split(/(<[^>]+>)/);
     d.total = d.tokens.reduce((a, t) => a + (t.startsWith('<') ? 0 : t.length), 0);
     d.shown = 0;
     d.auto = 0;

@@ -2,6 +2,7 @@
 // the atrium, and use each floor's terminal to pick your match. The lobby's
 // south doors lead back out to Prism Plaza.
 import * as THREE from 'three';
+import { keyText } from '../engine/input.js';
 import { Environment } from '../world/env.js';
 import { buildTower, TOWER_FLOORS, floorY, FLOOR_H, CAR, WELL, SHAFT_TOP } from '../world/tower.js';
 import { currentRotation } from '../world/rotation.js';
@@ -110,7 +111,7 @@ export class Tower {
   }
 
   toast(html) {
-    this.toastEl.innerHTML = html;
+    this.toastEl.innerHTML = keyText(html);
     this.toastEl.classList.add('on');
     clearTimeout(this.toastTO);
     this.toastTO = setTimeout(() => this.toastEl.classList.remove('on'), 2600);
@@ -206,7 +207,7 @@ export class Tower {
     if (it.kind === 'npc') {
       const line = it.npc.talk();
       this.bubbleNpc = it.npc;
-      this.bubble.innerHTML = `<div class="bn">${it.npc.name}</div><div class="bt">${line}</div>`;
+      this.bubble.innerHTML = `<div class="bn">${it.npc.name}</div><div class="bt">${keyText(line)}</div>`;
       this.bubble.classList.add('on');
       clearTimeout(this.bubbleTO);
       this.bubbleTO = setTimeout(() => { this.bubble.classList.remove('on'); this.bubbleNpc = null; }, 5200);
