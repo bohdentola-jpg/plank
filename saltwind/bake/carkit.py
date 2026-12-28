@@ -3,7 +3,7 @@ its skin is meshed, then trimmed by 2-D shapes projected from the side, top, fro
 window apertures, lamp bowls and grille openings.  Loose parts (mirrors, wings, exhausts, badges, lamp internals) are added on top,
 ambient occlusion is ray-traced per vertex, and three levels of detail are written to assets/car_<id>.json.
 Axes: x forward, y up, z right; metres; ground y=0.  Everything is mirrored in z unless a part says otherwise."""
-import base64, json, math, os, re, sys, time
+import base64, gzip, json, math, os, re, sys, time
 for _k in ('NUMBA_NUM_THREADS', 'OMP_NUM_THREADS', 'OPENBLAS_NUM_THREADS'): os.environ.setdefault(_k, '1')   # many small jobs: threads only get in each other's way when several cars bake at once
 import numpy as np, fast_simplification
 from numba import njit, prange
@@ -401,11 +401,27 @@ class Car:
             for d in D: r = d[0]*u+d[1]*w+d[2]*N; t = sc.run((V+N*.0018).astype(np.float32), r.astype(np.float32), query='DISTANCE'); o += np.clip(1-t/.9, 0, 1)**1.6*(t < 1e6)
             a = np.clip(1-o/n*1.12, .02, 1); e.append(a)
 def flat(c, k): return c
+def pack(V, N, F, A):
+    """one mesh as compressible bytes: triangles ordered so neighbours sit together, vertices numbered by first use, then every stream stored as differences in byte planes (js/car.js decode() reads this)"""
+    import meshoptimizer as mo
+    idx = np.asarray(F, np.uint32).ravel(); o = np.zeros_like(idx); mo.optimize_vertex_cache(o, idx, len(idx), len(V)); u, first = np.unique(o, return_index=True); order = u[np.argsort(first)]; new = np.zeros(len(V), np.int64); new[order] = np.arange(len(order)); i = new[o]; V, N, A = V[order], N[order], np.asarray(A)[order]; n = len(order)
+    zz = lambda d: ((d << 1) ^ (d >> 31)).astype(np.uint32); planes = lambda a, k: b''.join(((a >> (8*j)) & 255).astype(np.uint8).tobytes() for j in range(k))
+    q = np.round(V/3*16383).astype(np.int32); out = b''.join(planes(zz(np.diff(q[:, c], prepend=0)), 2) for c in range(3))
+    m = N/np.maximum(np.abs(N).sum(1), 1e-9)[:, None]; s = np.where(m[:, :2] >= 0, 1, -1); e = np.where(m[:, 2:] < 0, (1-np.abs(m[:, [1, 0]]))*s, m[:, :2]); e = np.round(e*127).astype(np.int32); out += b''.join(planes((np.diff(e[:, c], prepend=0) & 255).astype(np.uint32), 1) for c in (0, 1))
+    out += planes((np.diff(np.round(A*127).astype(np.int32), prepend=0) & 255).astype(np.uint32), 1)
+    top = np.maximum.accumulate(np.concatenate([[-1], i]))[:-1]+1; return out+planes((top-i).astype(np.uint32), 3), n, len(i)//3
+def write(id, meta, lods):
+    """lods: per level a list of (material, V, N, F, ao)"""
+    H, D = [], []
+    for L in lods:
+        h, b = [], b''
+        for m, V, N, F, A in L: d, v, t = pack(V, N, F, A); h.append([m, v, t]); b += d
+        H.append(h); D.append(base64.b64encode(gzip.compress(b, 9, mtime=0)).decode())
+    p = f'{OUT}/car_{id}.json'; json.dump(dict(meta=meta, fmt=2, lods=H, data=D), open(p, 'w'), separators=(',', ':')); print(id, os.path.getsize(p)//1024, 'KB', flush=True)
 def bake(id, make, meta=None):
     """make(car) builds one level of detail; called for lod 0, 1, 2"""
-    lods = []; t0 = time.time(); only = os.environ.get('LOD'); h = hard(id)
+    lods = []; t0 = time.time(); h = hard(id)
     for l in (0, 1, 2):
-        c = Car(id, l); make(c); c.build(); e = lambda A: base64.b64encode(A.tobytes()).decode(); P = []
-        for m, (V, N, F, A) in sorted(c.out.items()): q = np.round(V/3*32767).astype('<i2'); n = np.zeros((len(V), 4), np.int8); n[:, :3] = np.round(N*127); n[:, 3] = np.round(A*127); big = len(V) > 65535; P.append(dict(m=m, v=len(V), t=len(F), p=e(q), n=e(n), i=e(F.astype('<u4' if big else '<u2')), w=4 if big else 2))
-        lods.append(P); print(id, 'lod', l, 'triangles', sum(p['t'] for p in P), {p['m']: p['t'] for p in P} if l == 0 or os.environ.get('V') else '', f'{time.time()-t0:.1f}s', flush=True)
-    M = {k: h[k] for k in ('xf', 'xr', 'tz', 'rf', 'rr', 'L', 'belt', 'H')}; M.update(dict(well=max(h['rf'], h['rr'])+.055, bot=.14, mirror=[h['cowl'][0]-.25, h['belt']+.08, .93], head=[h['L'][0]-.3, .65, .65], tail=[h['L'][1], .8, .65])); M.update(meta or {}); p = f'{OUT}/car_{id}.json'; json.dump(dict(meta=M, lods=lods), open(p, 'w'), separators=(',', ':')); print(id, os.path.getsize(p)//1024, 'KB', flush=True)
+        c = Car(id, l); make(c); c.build(); P = [(m, *e) for m, e in sorted(c.out.items())]; T = {e[0]: len(e[3]) for e in P}
+        lods.append(P); print(id, 'lod', l, 'triangles', sum(T.values()), T if l == 0 or os.environ.get('V') else '', f'{time.time()-t0:.1f}s', flush=True)
+    M = {k: h[k] for k in ('xf', 'xr', 'tz', 'rf', 'rr', 'L', 'belt', 'H')}; M.update(dict(well=max(h['rf'], h['rr'])+.055, bot=.14, mirror=[h['cowl'][0]-.25, h['belt']+.08, .93], head=[h['L'][0]-.3, .65, .65], tail=[h['L'][1], .8, .65])); M.update(meta or {}); write(id, M, lods)
