@@ -31,7 +31,7 @@ export class Menus {
     const BX = 13, BZ = -7; list = list.map((l) => ({ ...l, x: BX - l.z, z: BZ + l.x, face: Math.atan2(-Math.cos(l.face), Math.sin(l.face)) })); const uc = o.cam; o.cam = uc && ((P, L, S) => { uc(P, L, S); const f = (v) => v.set(BX - v.z, v.y, BZ + v.x); f(P); f(L); }); this.jog = o.jog; this.fr = { phase: 'live', t: 0, score: [0, 0], q: 1, clock: 0, stall: 0, flow: [0, 0], off: 0, dir: [1, -1], ps: list.map((l) => ({ team: l.team === T[0] ? 0 : 1, id: l.player.i, x: l.x, z: l.z, y: 0, vx: 0, vz: 0, face: l.face, act: null, at: 0, ad: 1, e: 1, slot: -1, jd: l.jd || 1 })), disc: { x: 0, y: 1, z: 0, az: 0, np: 0, bk: 0, spin: 1, mode: 'held' }, holder: o.hold === false ? -1 : 0, marker: -1, ctrl: [-1, -1], to: -1, pick: -1, thr: -1, scorer: -1 }; if (o.hold === false) this.fr.disc.mode = 'ground'; this.cam = o.cam; S.cut = true;
   }
   resetScene() { this.pk = this.vk = null; S_clear(this.st); }
-  heroCam(k = 1) { return (P, L, S) => { const w = S.cam.aspect; const t = this.t; const sh = w > 1.2 ? .95 : 0; const a = Math.sin(t * .16) * .16; P.set(Math.sin(a) * 4.6 * k, 1.62 + Math.sin(t * .23) * .07, 4.6 * k * Math.cos(a)); L.set(-sh * k, w > 1.2 ? 1.18 : .72, 0); S.cfov = w > 1.2 ? 33 : 44; }; }
+  heroCam(k = 1) { return (P, L, S) => { const w = S.cam.aspect; const t = this.t; const sh = w > 1.2 ? (innerWidth < 900 ? 1.75 : .95) : 0; const a = Math.sin(t * .16) * .16; P.set(Math.sin(a) * 4.6 * k, 1.62 + Math.sin(t * .23) * .07, 4.6 * k * Math.cos(a)); L.set(-sh * k, w > 1.2 ? 1.18 : -.12, 0); S.cfov = w > 1.2 ? 33 : 44; }; }
   brooks() { const T = this.app.lg?.teams.find((t) => t.id === 'flyers'); const p = T.players.find((x) => x.l === 'Brooks') || T.players[0]; return [T, p]; }
 
   // ------------------------------------------------------------ home
@@ -55,7 +55,7 @@ export class Menus {
 
   // ------------------------------------------------------------ practice
   prac() {
-    const L = this.app.lg.teams, q = this.qp, T = L.find((t) => t.id === q.h) || L[0], A = L.find((t) => t.id === q.a) || L[1]; const best = store.get('drills') || {}; const run = (k) => this.match({ teams: [T, A], me: 0, quarter: 9999, diff: settings.diff, time: 'dusk', weather: 'clear', title: DRILLS[k].n, practice: practice(k, (v) => { const b = store.get('drills') || {}; if (v > (b[k] || 0)) { b[k] = v; store.set('drills', b); } }), quitT: 'Leave practice', onQuit: () => this.prac(), onEnd: () => this.prac() });
+    const L = this.app.lg.teams, q = this.qp, T = L.find((t) => t.id === q.h) || L[0], A = L.find((t) => t.id === q.a) || L[1]; const best = store.get('drills') || {}; const run = (k) => this.match({ teams: [T, A], me: 0, quarter: 9500, diff: settings.diff, time: 'dusk', weather: 'clear', title: DRILLS[k].n, practice: practice(k, (v) => { const b = store.get('drills') || {}; if (v > (b[k] || 0)) { b[k] = v; store.set('drills', b); } }), quitT: 'Leave practice', onQuit: () => this.prac(), onEnd: () => this.prac() });
     this.scene([{ team: T, player: this.star(T), x: 0, z: 0, face: .2 }], { time: 'dusk', cam: this.heroCam(1.15) });
     this.ui.show(`${head('Practice', `With the ${esc(full(T))}`)}<div class="side"><div class="list">${Object.entries(DRILLS).map(([k, d]) => `<button data-a="run:${k}"><b>${d.n}</b><span>${d.d}</span>${best[k] ? `<em>Best ${best[k]}</em>` : ''}</button>`).join('')}</div></div>`, { cls: 'sd', back: () => this.home(), acts: { run } });
   }

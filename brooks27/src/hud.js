@@ -33,7 +33,7 @@ export class HUD {
   /** x: {labels: slot->icon, charge, ham, pullM, info, hint, wind} */
   update(f, x) {
     const $ = this.$, st = this.stage, me = this.me; for (let t = 0; t < 2; t++) { this.txt('s' + t, $.em[t], String(f.score[t])); const w = Math.round(f.flow[t]); if (this.memo['f' + t] !== w) { this.memo['f' + t] = w; $.fl[t].style.width = w + '%'; $.bug[t].classList.toggle('hot', w > 85); } $.bug[t].classList.toggle('has', f.off === t && f.phase !== 'goal'); }
-    this.txt('ck', $.ck, clockStr(f)); this.txt('pd', $.pd, f.q > 5 ? 'Sudden death' : f.q === 5 ? 'Overtime' : ['1st', '2nd', '3rd', '4th'][f.q - 1]); $.ck.classList.toggle('low', f.running && f.clock < 10);
+    this.txt('ck', $.ck, clockStr(f)); this.txt('pd', $.pd, f.clock === 9500 ? 'No clock' : f.q > 5 ? 'Sudden death' : f.q === 5 ? 'Overtime' : ['1st', '2nd', '3rd', '4th'][f.q - 1]); $.ck.classList.toggle('low', f.running && f.clock < 10);
     const mine = me != null && f.off === me, h = f.holder >= 0 ? f.ps[f.holder] : null, holding = mine && h && f.phase === 'live' && f.ctrl[me] === f.holder; const P = this.pt || (this.pt = {});
     // receiver buttons
     const dev = input.device === 'pad' ? 'pad' : input.device === 'touch' ? 'touch' : 'kb'; const showR = x.labels && !x.quiet && ((holding) || (mine && ['dead', 'pulled'].includes(f.phase) && !x.lock)); const used = new Set(); this.rpos.length = 0;

@@ -114,4 +114,4 @@ export class Stadium {
   cheer(k) { this.hype = Math.min(1.2, Math.max(this.hype, k)); }
   dispose() { this.g.removeFromParent(); for (const d of this.dis) d.dispose(); this.sun.shadow.map?.dispose(); }
 }
-export const clockStr = (f) => { const c = Math.max(0, f.clock); if (c > 6000) return 'SUDDEN DEATH'; return c < 10 ? c.toFixed(1) : `${(Math.ceil(c) / 60) | 0}:${String(Math.ceil(c) % 60).padStart(2, '0')}`; };
+export const clockStr = (f) => { const c = Math.max(0, f.clock); if (c === 9500) return 'PRACTICE'; if (c > 6000) return 'SUDDEN DEATH'; return c < 10 ? c.toFixed(1) : `${(Math.ceil(c) / 60) | 0}:${String(Math.ceil(c) % 60).padStart(2, '0')}`; };

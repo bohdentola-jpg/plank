@@ -16,7 +16,7 @@ export function unpack(o, roster) {
 }
 
 // ------------------------------------------------------------------ transports
-let roomP = null; export const claudeRoom = () => (roomP ||= (async () => { try { if (typeof window.claude?.use !== 'function') return null; return await Promise.race([window.claude.use('room'), new Promise((r) => setTimeout(() => r(null), 12000))]); } catch { return null; } })());
+let roomP = null; export const claudeRoom = () => (roomP ||= (async () => { try { if (typeof window.claude?.use !== 'function') return null; const r = await Promise.race([window.claude.use('room'), new Promise((q) => setTimeout(() => q(null), 25000))]); if (!r) roomP = null; return r; } catch { roomP = null; return null; } })());
 /** join(name, onPeers) -> {id, set(state), leave()} ; onPeers([{id, s}]) excludes yourself */
 export async function join(name, onPeers) {
   const room = await claudeRoom(); if (room) { const r = await room.join(name.toLowerCase()); let id = null; const off = r.onPeers(({ peers }) => { const me = peers.find((p) => p.sameTab); if (me) id = me.peer; onPeers(peers.filter((p) => !p.sameTab && p.kind === 'viewer').map((p) => ({ id: p.peer, s: p.presence?.s }))); }, () => onPeers(null)); const L = { get id() { return id; }, set: (s) => { r.presence({ s }).catch(() => {}); }, leave: () => { off(); r.leave().catch(() => {}); } }; for (let k = 0; k < 40 && !id; k++) await new Promise((q) => setTimeout(q, 100)); if (!id) { L.leave(); throw new Error('no answer'); } return L; }
