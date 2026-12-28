@@ -1,4 +1,6 @@
-// Keyboard + mouse (pointer lock) + gamepad, merged into game "actions".
+// Keyboard + mouse (pointer lock), gamepad and touch, merged into game "actions".
+// On touch screens there is no pointer to lock: `locked` simply means "in play",
+// and the on-screen controls (ui/touch.js) feed the `touch` record.
 const PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, START: 9, LS: 10, RS: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 
 export class Input {
@@ -19,7 +21,15 @@ export class Input {
     this.usingPad = false;
     this.onLockChange = null;
     this.enabled = true;
+    this.usingTouch = false; // the last thing the player used was a finger
+    this.touch = { x: 0, y: 0, dx: 0, dy: 0, held: new Set(), pressed: new Set() };
+    this.onTouchMode = null;
+    this.zipOnE = false; // in battles nothing needs an interact key, so E zips too
 
+    addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch') { if (!this.usingTouch) { this.usingTouch = true; this.usingPad = false; this.onTouchMode?.(true); } }
+      else if (e.pointerType === 'mouse' && this.usingTouch) { this.usingTouch = false; this.locked = false; this.onTouchMode?.(false); }
+    }, true);
     addEventListener('keydown', (e) => {
       if (e.repeat) { if (this.capture(e)) e.preventDefault(); return; }
       this.keys.add(e.code);
@@ -30,9 +40,11 @@ export class Input {
     addEventListener('keyup', (e) => { this.keys.delete(e.code); });
     addEventListener('blur', () => { this.keys.clear(); this.mouse = [false, false, false]; });
     el.addEventListener('mousedown', (e) => {
+      if (this.usingTouch) return; // phones replay taps as clicks
       if (e.button < 3) { this.mouse[e.button] = true; this.mousePressed[e.button] = true; }
       this.usingPad = false;
     });
+    el.addEventListener('auxclick', (e) => e.preventDefault());
     addEventListener('mouseup', (e) => { if (e.button < 3) this.mouse[e.button] = false; });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('mousemove', (e) => {
@@ -59,9 +71,14 @@ export class Input {
 
   lock() {
     if (this.locked) return;
+    if (this.usingTouch) { this.locked = true; this.lockedAt = performance.now(); this.onLockChange?.(true, false); return; }
     try { const p = this.el.requestPointerLock?.(); if (p && p.catch) p.catch(() => {}); } catch { /* ignore */ }
   }
-  unlock() { if (document.pointerLockElement) { this.selfUnlock = true; document.exitPointerLock(); } }
+  unlock() {
+    if (this.usingTouch) { if (this.locked) { this.locked = false; this.clearTouch(); this.onLockChange?.(false, true); } return; }
+    if (document.pointerLockElement) { this.selfUnlock = true; document.exitPointerLock(); }
+  }
+  clearTouch() { const t = this.touch; t.x = t.y = t.dx = t.dy = 0; t.held.clear(); t.pressed.clear(); }
 
   poll() {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
@@ -79,7 +96,10 @@ export class Input {
     this.pressedKeys.clear();
     this.mousePressed = [false, false, false];
     this.mdx = 0; this.mdy = 0; this.wheel = 0;
+    this.touch.dx = this.touch.dy = 0; this.touch.pressed.clear();
   }
+  tHeld(n) { return this.enabled && this.touch.held.has(n); }
+  tPressed(n) { return this.enabled && this.touch.pressed.has(n); }
 
   down(code) { return this.enabled && this.keys.has(code); }
   pressed(code) { return this.enabled && this.pressedKeys.has(code); }
@@ -92,6 +112,11 @@ export class Input {
     return Math.abs(v) < dz ? 0 : Math.sign(v) * (Math.abs(v) - dz) / (1 - dz);
   }
 
+  rumble(strong = 0.3, weak = 0.3, ms = 90) {
+    if (this.usingPad) { try { this.pad?.vibrationActuator?.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak })?.catch?.(() => {}); } catch { /* unsupported */ } }
+    else if (this.usingTouch && strong > 0.35) { try { navigator.vibrate?.(Math.min(ms, 40)); } catch { /* unsupported */ } }
+  }
+
   // Movement vector in local space: x = strafe right, y = forward
   move() {
     let x = 0, y = 0;
@@ -101,6 +126,7 @@ export class Input {
     if (this.down('KeyA') || this.down('ArrowLeft')) x -= 1;
     const px = this.axis(0), py = -this.axis(1);
     if (Math.abs(px) + Math.abs(py) > Math.abs(x) + Math.abs(y)) { x = px; y = py; }
+    if (this.enabled && Math.abs(this.touch.x) + Math.abs(this.touch.y) > Math.abs(x) + Math.abs(y)) { x = this.touch.x; y = this.touch.y; }
     const l = Math.hypot(x, y);
     if (l > 1) { x /= l; y /= l; }
     return { x, y };
@@ -116,21 +142,23 @@ export class Input {
       dx += curve(rx) * 3.4 * dt * this.sensitivity;
       dy += curve(ry) * 2.4 * dt * this.sensitivity;
     }
+    if (this.enabled) { dx += this.touch.dx * 0.0052 * this.sensitivity; dy += this.touch.dy * 0.0046 * this.sensitivity; }
     if (this.invertY) dy = -dy;
     return { dx, dy };
   }
 
   action(name) {
     switch (name) {
-      case 'fire': return this.mouse[0] && this.locked || this.padDown(PAD.RT) || (this.locked && this.down('KeyF')); // F: keyboard fire / charge
-      case 'sub': return (this.mousePressed[2] && this.locked) || this.padPressed(PAD.RB);
-      case 'goo': return this.down('ShiftLeft') || this.down('ShiftRight') || this.padDown(PAD.LT);
-      case 'jump': return this.pressed('Space') || this.padPressed(PAD.A);
-      case 'jumpHeld': return this.down('Space') || this.padDown(PAD.A);
-      case 'special': return this.pressed('KeyQ') || this.pressed('KeyE') || this.padPressed(PAD.Y) || this.padPressed(PAD.RS);
-      case 'interact': return this.pressed('KeyE') || this.pressed('Enter') || this.padPressed(PAD.X);
-      case 'map': return this.down('Tab') || this.padDown(PAD.BACK);
-      case 'pause': return this.pressed('Escape') || this.padPressed(PAD.START);
+      case 'fire': return this.mouse[0] && this.locked || this.padDown(PAD.RT) || this.tHeld('fire') || (this.locked && this.down('KeyF')); // F: keyboard fire / charge
+      case 'sub': return (this.mousePressed[2] && this.locked) || this.padPressed(PAD.RB) || this.tPressed('sub');
+      case 'goo': return this.down('ShiftLeft') || this.down('ShiftRight') || this.padDown(PAD.LT) || this.tHeld('goo');
+      case 'jump': return this.pressed('Space') || this.padPressed(PAD.A) || this.tPressed('jump');
+      case 'jumpHeld': return this.down('Space') || this.padDown(PAD.A) || this.tHeld('jump');
+      case 'special': return this.pressed('KeyQ') || this.padPressed(PAD.Y) || this.padPressed(PAD.RS) || this.tPressed('special');
+      case 'zip': return this.pressed('KeyR') || (this.zipOnE && this.pressed('KeyE')) || (this.mousePressed[1] && this.locked) || this.padPressed(PAD.LB) || this.tPressed('zip');
+      case 'interact': return this.pressed('KeyE') || this.pressed('Enter') || this.padPressed(PAD.X) || this.tPressed('use');
+      case 'map': return this.down('Tab') || this.padDown(PAD.BACK) || this.tHeld('map');
+      case 'pause': return this.pressed('Escape') || this.padPressed(PAD.START) || this.tPressed('pause');
       case 'confirm': return this.pressed('Enter') || this.pressed('Space') || this.padPressed(PAD.A);
       case 'back': return this.pressed('Escape') || this.pressed('Backspace') || this.padPressed(PAD.B);
       case 'up': return this.pressed('ArrowUp') || this.pressed('KeyW') || this.padPressed(PAD.UP);

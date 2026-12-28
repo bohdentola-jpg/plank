@@ -8,9 +8,15 @@ import { NONE } from '../world/paint.js';
 import { clamp, damp, dampAngle, angleDiff, rand } from '../util.js';
 
 const GRAV = 24;
+// how the kid moves
+const COYOTE = 0.11, JUMP_BUFFER = 0.13, JUMP_CUT = 0.45; // forgiving jumps; let go early for a hop
+export const ZIP = { range: 15, speed: 25, cooldown: 7, ink: 0.1, reach: 0.11 }; // tongue zip
+const FLOW = { swim: 0.2, zip: 0.22, kill: 0.3, land: 0.06, fade: 0.22, grace: 1.3, boost: 0.2 }; // momentum meter
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _muz = new THREE.Vector3(), _aim = new THREE.Vector3(), _raw = new THREE.Vector3();
 const _zAxis = new THREE.Vector3(0, 0, 1);
 const CHARGE_TYPES = new Set(['charger', 'stringer', 'splatling']);
+
+const hsNow = (f) => Math.hypot(f.vel.x, f.vel.z) + Math.abs(f.climbing ? f.vel.y : 0);
 
 export class Fighter {
   constructor(world, { name, team, look, weapon = 'spritzer', isPlayer = false, color }) {
@@ -27,7 +33,7 @@ export class Fighter {
     this.pos = new THREE.Vector3();
     this.vel = new THREE.Vector3();
     this.yaw = 0; this.aimYaw = 0; this.aimPitch = 0;
-    this.intent = { mx: 0, mz: 0, aimYaw: 0, aimPitch: 0, aimPoint: null, fire: false, firePressed: false, sub: false, special: false, jump: false, goo: false };
+    this.intent = { mx: 0, mz: 0, aimYaw: 0, aimPitch: 0, aimPoint: null, fire: false, firePressed: false, sub: false, special: false, jump: false, jumpHeld: true, zip: false, goo: false };
     this.form = 'kid';
     this.submerged = false; this.climbing = false; this.onGround = false;
     this.groundSolid = null; this.surface = NONE; this.wall = null;
@@ -53,6 +59,9 @@ export class Fighter {
     this.lowInkT = 0;
     this.loops = {};
     this.canFight = true;
+    this.coyote = 0; this.jumpBuf = 0; this.jumped = false;
+    this.zip = null; this.zipCd = 0; this.zipReady = true;
+    this.flow = 0; this.flowT = 0; // 0..1: keep swimming, zipping and splashing to build it
     this.laser = null;
     this.shieldHP = this.weapon.shieldHP || 0;
     this.puppet = null; // 'host' (remote human seen by the host) | 'client' (anyone else seen by a client)
@@ -80,8 +89,11 @@ export class Fighter {
     if (this.spray.n > 0) f |= 4096;
     if (this.dodge > 0) f |= 8192;
     if (this.turretT > 0) f |= 16384;
-    return [r2(this.pos.x), r2(this.pos.y), r2(this.pos.z), r2(this.vel.x), r2(this.vel.y), r2(this.vel.z),
+    if (this.zip) f |= 32768;
+    const st = [r2(this.pos.x), r2(this.pos.y), r2(this.pos.z), r2(this.vel.x), r2(this.vel.y), r2(this.vel.z),
       r3(this.yaw), r3(this.aimYaw), r3(this.aimPitch), f, r2(this.charge), Math.round(this.hp), Math.round(this.special)];
+    if (this.zip) st.push(r2(this.zip.p.x), r2(this.zip.p.y), r2(this.zip.p.z));
+    return st;
   }
 
   netApply(a) {
@@ -117,6 +129,7 @@ export class Fighter {
     this.dodge = f & 8192 ? 0.2 : 0;
     this.turretT = f & 16384 ? 0.2 : 0;
     const firing = !!(f & 1024);
+    this.zip = f & 32768 && a.length > 15 ? { p: (this.zipP ||= new THREE.Vector3()).set(a[13], a[14], a[15]), t: 1 } : null;
     // remote swings / throws: replay the motion the owner's screen showed
     const wt = this.weapon.type;
     if ((wt === 'mallet' || wt === 'splatana') && this.charge > 0.2 && a[10] === 0) { this.model.flick = 1; this.model.flickKind = 'v'; }
@@ -199,6 +212,7 @@ export class Fighter {
     }
     this.invuln = Math.max(0, this.invuln - dt);
     this.shieldCd = Math.max(0, this.shieldCd - dt);
+    this.zipCd = Math.max(0, this.zipCd - dt);
     if (this.shieldCd <= 0 && this.shieldHP <= 0) this.shieldHP = this.weapon.shieldHP || 0;
     const I = this.intent;
     this.aimYaw = I.aimYaw; this.aimPitch = I.aimPitch;
@@ -219,6 +233,8 @@ export class Fighter {
     const jet = this.jetT > 0;
 
     // ---- form
+    if (I.zip && !this.zip && !jet && !this.nova && this.canFight) this.startZip();
+    if (I.jump) this.jumpBuf = JUMP_BUFFER; else this.jumpBuf -= dt;
     const wantGoo = I.goo && !this.nova && !jet && this.dodge <= 0;
     if (wantGoo && this.form === 'kid') {
       this.form = 'goo';
@@ -239,7 +255,7 @@ export class Fighter {
         this.dodge = 0.32; this.dodges++;
         this.dodgeDir.set(I.mx, 0, I.mz).normalize();
         this.turretT = 0.9;
-        I.jump = false;
+        I.jump = false; this.jumpBuf = 0;
         w.audio?.sfx('dodge_roll', { ...posOf(this.pos), volume: 0.6 });
         w.fx.splash(_v.copy(this.pos).setY(this.pos.y + 0.1), _w.set(0, 1, 0), this.color, 8, 3, 0.07);
         this.paintUnder(d.dodgePaint || 0.7);
@@ -249,7 +265,7 @@ export class Fighter {
     // ---- weapons
     let firing = false;
     if (jet) firing = this.jetUpdate(dt);
-    else if (!goo && this.canFight && this.dodge <= 0) firing = this.weaponUpdate(dt);
+    else if (!goo && this.canFight && this.dodge <= 0 && !this.zip) firing = this.weaponUpdate(dt);
     else this.cancelWeapon();
     this.prevFire = I.fire;
     if (I.sub && this.canFight && !this.nova && !jet) this.throwSub();
@@ -267,7 +283,7 @@ export class Fighter {
     const rec = this.time - this.lastFire < 0.35;
     const slowEnemy = (base, slow) => base - (base - slow) * M.inkResist;
     if (jet) maxSp = 6.5;
-    else if (goo) maxSp = own ? 10.6 * M.swim : enemy ? 1.5 : (this.onGround ? 2.7 : 5);
+    else if (goo) maxSp = own ? 10.6 * M.swim * (1 + this.flow * FLOW.boost) : enemy ? 1.5 : (this.onGround ? 2.7 : 5);
     else {
       maxSp = (enemy ? slowEnemy(5.7, 2.4) : 5.7) * M.run;
       if (this.charging) maxSp *= d.chargeMoveMul || 0.5;
@@ -280,14 +296,15 @@ export class Fighter {
     if (this.camoT > 0) maxSp *= 1.15;
     if (this.nova) maxSp = 3;
     let mx = I.mx, mz = I.mz;
-    if (this.dodge > 0) {
+    if (this.zip) this.zipMove(dt);
+    else if (this.dodge > 0) {
       this.dodge -= dt;
       this.vel.x = this.dodgeDir.x * (d.dodgeSpeed || 17); this.vel.z = this.dodgeDir.z * (d.dodgeSpeed || 17);
       if (this.dodge <= 0) { this.vel.x *= 0.2; this.vel.z *= 0.2; }
     } else {
       if (this.turretT > 0) { this.turretT -= dt; if (this.turretT <= 0) this.dodges = 0; if (I.fire) this.turretT = Math.max(this.turretT, 0.25); }
       const tx = mx * maxSp, tz = mz * maxSp;
-      const accel = this.onGround ? (goo && own ? 70 : 46) : jet ? 30 : 16;
+      const accel = this.onGround ? (goo && own ? 78 : 58) : jet ? 30 : 20;
       const dvx = tx - this.vel.x, dvz = tz - this.vel.z;
       const dl = Math.hypot(dvx, dvz);
       const maxDv = accel * dt;
@@ -298,7 +315,7 @@ export class Fighter {
     // ---- climbing (dive form + own ink on the wall)
     const wall = this.wall;
     this.climbing = false;
-    if (goo && wall && wall.face && !this.nova) {
+    if (goo && wall && wall.face && !this.nova && !this.zip) {
       const press = -(mx * wall.nx + mz * wall.nz);
       if (press > 0.25) {
         let ownWall = false;
@@ -308,7 +325,7 @@ export class Fighter {
         }
         if (ownWall) {
           this.climbing = true;
-          this.vel.y = 6.8 * M.swim * Math.min(1, press + 0.2);
+          this.vel.y = 6.8 * M.swim * (1 + this.flow * FLOW.boost) * Math.min(1, press + 0.2);
           const side = mx * -wall.nz + mz * wall.nx;
           this.vel.x = -wall.nz * side * 4 - wall.nx * 1.5;
           this.vel.z = wall.nx * side * 4 - wall.nz * 1.5;
@@ -321,22 +338,27 @@ export class Fighter {
       }
     }
 
-    // ---- jump
-    if (I.jump && (this.onGround || this.climbing) && !jet) {
+    // ---- jump: forgiving at ledges and just before landing, shorter if you let go early
+    this.coyote = this.onGround || this.climbing ? COYOTE : this.coyote - dt;
+    if (this.jumpBuf > 0 && this.coyote > 0 && !jet && !this.zip) {
       if (this.climbing && wall) {
         this.vel.y = 7.4; this.vel.x += wall.nx * 4.5; this.vel.z += wall.nz * 4.5;
         this.climbing = false;
       } else {
-        this.vel.y = goo && own ? 9.2 : enemy ? 5.4 + 2.5 * (1 - M.inkResist) : 7.9;
+        this.vel.y = goo && own ? 9.2 + this.flow * 0.7 : enemy ? 5.4 + 2.5 * (1 - M.inkResist) : 7.9;
       }
-      this.onGround = false;
+      this.onGround = false; this.coyote = 0; this.jumpBuf = 0; this.jumped = true;
       if (this.isPlayer || this.near()) w.audio?.sfx('jump', { ...posOf(this.pos), volume: 0.5 });
-      if (goo) w.fx.splash(_v.copy(this.pos).setY(this.pos.y + 0.1), _w.set(0, 1, 0), this.color, 7, 3.5, 0.07);
+      if (goo) w.fx.splash(_v.copy(this.pos).setY(this.pos.y + 0.1), _w.set(0, 1, 0), this.color, 9, 3.8, 0.07);
+    }
+    if (this.jumped) {
+      if (this.vel.y <= 0 || this.onGround) this.jumped = false;
+      else if (I.jumpHeld === false && this.vel.y > 3) { this.vel.y *= JUMP_CUT; this.jumped = false; }
     }
 
     // ---- gravity + integrate
     if (jet) this.vel.y = clamp((this.jetY - this.pos.y) * 4, -6, 8);
-    else if (!this.climbing) this.vel.y = Math.max(this.vel.y - GRAV * dt, -32);
+    else if (!this.climbing && !this.zip) this.vel.y = Math.max(this.vel.y - GRAV * dt * (this.vel.y < 0 ? 1.12 : 1), -32); // a touch heavier coming down
     const wasGround = this.onGround;
     const r = goo ? 0.3 : 0.36;
     const h = goo ? 0.55 : 1.45;
@@ -375,9 +397,17 @@ export class Fighter {
 
     this.submerged = goo && ((this.onGround && this.surface === this.team) || this.climbing);
 
+    // ---- flow
+    if (w.flowOn !== false) {
+      if (this.submerged && hsNow(this) > 7.5) { this.flow += FLOW.swim * dt; this.flowT = FLOW.grace; } else if ((this.flowT -= dt) <= 0) this.flow -= FLOW.fade * dt;
+      if (enemy && this.onGround) this.flow -= 0.7 * dt;
+      this.flow = clamp(this.flow, 0, 1);
+      if (this.flow >= 1 && !this.inFlow) { this.inFlow = true; if (this.isPlayer) { w.audio?.sfx('special_ready', { volume: 0.35, pitch: 1.5 }); w.onFlow?.(true); } } else if (this.flow < 0.8 && this.inFlow) this.inFlow = false;
+    }
+
     // ---- ink + health
     const sinceFire = this.time - this.lastFire;
-    if (this.submerged) this.ink += 0.36 * M.inkRecover * dt;
+    if (this.submerged) this.ink += 0.36 * M.inkRecover * (this.inFlow ? 1.3 : 1) * dt;
     else if (!this.charging && !this.rolling && !this.shieldOpen && this.spray.n === 0 && sinceFire > 0.6) this.ink += (goo ? 0.06 : 0.075) * M.inkRecover * dt;
     if (this.ink > 1) {
       if (this.isPlayer && this.ink - 0.36 * dt < 1 && this.submerged) w.audio?.sfx('ink_full', { volume: 0.4 });
@@ -395,6 +425,7 @@ export class Fighter {
     const aimLock = !goo && (firing || this.charging || this.rolling || this.shieldOpen || this.spray.n > 0 || jet || this.turretT > 0 || this.time - this.lastFire < 0.5 || (this.isPlayer && I.aimHold));
     const hs = Math.hypot(this.vel.x, this.vel.z);
     if (aimLock) this.yaw = this.rolling ? dampAngle(this.yaw, this.aimYaw, d.type === 'brush' ? 9 : 6, dt) : dampAngle(this.yaw, this.aimYaw, 30, dt);
+    else if (this.zip) this.yaw = dampAngle(this.yaw, Math.atan2(this.zip.p.x - this.pos.x, this.zip.p.z - this.pos.z), 30, dt);
     else if (hs > 0.5) this.yaw = dampAngle(this.yaw, Math.atan2(this.vel.x, this.vel.z), goo ? 16 : 12, dt);
     else if (this.isPlayer && !goo) this.yaw = dampAngle(this.yaw, this.aimYaw, 3, dt);
 
@@ -421,10 +452,44 @@ export class Fighter {
     this.syncModel(dt, firing, hs);
   }
 
+  // ---------------------------------------------------------------- tongue zip
+  // Fire the tongue at whatever solid thing you are aiming at and reel yourself in.
+  zipTarget() {
+    if (this.world.zipOn === false) return null;
+    const I = this.intent, o = _raw.set(this.pos.x, this.pos.y + 0.95, this.pos.z), cp = Math.cos(this.aimPitch);
+    if (I.aimPoint) _aim.subVectors(I.aimPoint, o).normalize(); else _aim.set(Math.sin(this.aimYaw) * cp, Math.sin(this.aimPitch), Math.cos(this.aimYaw) * cp);
+    const hit = this.world.level.raycast(o, _aim, ZIP.range);
+    return hit && hit.t > 2.2 ? hit : null;
+  }
+  startZip() {
+    const w = this.world;
+    if (w.zipOn === false) return false;
+    const hit = this.zipCd <= 0 && this.ink >= ZIP.ink ? this.zipTarget() : null;
+    if (!hit) { if (this.isPlayer && this.time - (this.zipNo || -1) > 0.3) { this.zipNo = this.time; w.audio?.sfx('ui_error', { volume: 0.35 }); } return false; }
+    this.ink -= ZIP.ink; this.zipCd = ZIP.cooldown;
+    this.cancelWeapon();
+    this.zip = { p: hit.point.clone(), n: hit.normal.clone(), t: 0, hit: false, slow: 0, len: hit.t };
+    w.audio?.sfx('tongue', { ...posOf(this.pos), volume: 0.8, pitch: 1.2 });
+    return true;
+  }
+  zipMove(dt) {
+    const z = this.zip, w = this.world; z.t += dt;
+    if (z.t < ZIP.reach) { this.vel.x *= 1 - 6 * dt; this.vel.z *= 1 - 6 * dt; this.vel.y = Math.max(this.vel.y - 6 * dt, -2); return; }
+    if (!z.hit) { z.hit = true; w.combat?.paint(this, z.p, 1.35, { drips: Math.abs(z.n.y) < 0.5 ? 3 : 0 }); w.fx.splash(z.p, z.n, this.color, 14, 4, 0.09); w.audio?.sfx('goo_in', { ...posOf(z.p), volume: 0.8, pitch: 1.3 }); this.flow = clamp(this.flow + FLOW.zip, 0, 1); this.flowT = FLOW.grace; }
+    // aim for a spot just off the surface, a little above it on walls so you can swim straight up
+    _v.copy(z.p).addScaledVector(z.n, 0.5); _v.y -= z.n.y < -0.5 ? 1.5 : z.n.y > 0.5 ? 0 : 0.5;
+    _v.sub(this.pos); const d = _v.length(), moved = Math.hypot(this.pos.x - (z.lx ?? -99), this.pos.y - (z.ly ?? -99), this.pos.z - (z.lz ?? -99));
+    z.slow = moved < ZIP.speed * dt * 0.3 ? z.slow + dt : 0; z.lx = this.pos.x; z.ly = this.pos.y; z.lz = this.pos.z;
+    if (d < 0.75 || z.t > 1.0 || z.slow > 0.09) { this.zip = null; const f = d < 0.75 || z.slow > 0 ? 0.32 : 0.6; this.vel.multiplyScalar(f); this.vel.y = Math.max(this.vel.y, z.n.y > 0.5 ? 2 : 5.6); return; }
+    this.vel.copy(_v).multiplyScalar(Math.min(ZIP.speed, d / dt) / d);
+    this.onGround = false; this.coyote = 0;
+  }
+
   near() { return this.world.listener ? this.pos.distanceToSquared(this.world.listener) < 900 : false; }
 
   onLand(speed) {
     const w = this.world;
+    if (this.form === 'goo' && speed > 5) this.flow = clamp(this.flow + FLOW.land, 0, 1);
     if (this.isPlayer || this.near()) w.audio?.sfx(speed > 12 ? 'land_heavy' : 'land', { ...posOf(this.pos), volume: 0.5 });
     if (this.form === 'goo' || speed > 9) w.fx.splash(_v.copy(this.pos).setY(this.pos.y + 0.05), _w.set(0, 1, 0), this.color, 6, 2.5, 0.06);
   }
@@ -452,12 +517,15 @@ export class Fighter {
     m.root.visible = this.alive && !this.scopeHide;
     const back = hs > 0.5 && Math.cos(angleDiff(this.yaw, Math.atan2(this.vel.x, this.vel.z))) < -0.3;
     m.setInk(this.ink);
+    m.tongueTo = this.zip ? this.zipPoint(m) : null;
+    // local direction of travel, so legs run sideways while the body keeps aiming
+    const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), lx = hs > 0.3 ? (this.vel.x * cy - this.vel.z * sy) / hs : 0, lz = hs > 0.3 ? (this.vel.x * sy + this.vel.z * cy) / hs : 1;
     if (this.form === 'goo' && this.climbing && this.wall) m.root.rotation.y = Math.atan2(-this.wall.nx, -this.wall.nz);
     // chameleon camo: nearly invisible (a little more visible to its own player)
     const camoA = this.camoT > 0 ? (this.isPlayer || this.team === this.world.viewTeam ? 0.28 : 0.04 + Math.max(0, Math.sin(this.time * 9)) * 0.03) : 1;
     m.setCamo(camoA);
     m.update(dt, {
-      speed: hs, back, grounded: this.onGround || this.climbing, vy: this.vel.y, pitch: this.aimPitch,
+      speed: hs, back, mx: lx, mz: lz, grounded: this.onGround || this.climbing, vy: this.vel.y, pitch: this.aimPitch,
       aiming: (this.time - this.lastFire < 0.5) || this.charging || this.shieldOpen || this.spray.n > 0 || this.turretT > 0 || (this.isPlayer && this.intent.aimHold),
       firing, weapon: this.weapon.id, wtype: this.weapon.type,
       goo: this.form === 'goo', submerged: this.submerged, climbing: this.climbing, rolling: this.rolling,
@@ -468,6 +536,12 @@ export class Fighter {
       const show = hs > 6 ? 1 : 0.35;
       m.goo.position.y = -0.1 * (1 - show);
     } else m.goo.position.y = 0;
+  }
+
+  // the tongue flicks out over the first tenth of a second
+  zipPoint() {
+    const z = this.zip, k = clamp(z.t / ZIP.reach, 0.05, 1); _w.set(this.pos.x, this.pos.y + 0.9, this.pos.z);
+    return (this.tongueP ||= new THREE.Vector3()).copy(_w).lerp(z.p, k);
   }
 
   // ---------------------------------------------------------------- weapons
@@ -996,7 +1070,7 @@ export class Fighter {
     this.hp = 0;
     this.stats.deaths++;
     this.respawnT = 6 - this.mods.respawn;
-    this.nova = null; this.jetT = 0; this.camoT = 0; this.dodge = 0; this.turretT = 0;
+    this.nova = null; this.jetT = 0; this.camoT = 0; this.dodge = 0; this.turretT = 0; this.zip = null; this.zipCd = Math.min(this.zipCd, 1); this.flow = 0; this.inFlow = false; this.jumped = false; this.jumpBuf = 0;
     this.slamT = -1; this.slamQ = null;
     this.cancelWeapon();
     this.updateLaser();
@@ -1015,6 +1089,7 @@ export class Fighter {
     this.specialReady = false;
     if (attacker && attacker !== this && attacker.stats) {
       attacker.stats.kills++;
+      if (attacker.flow != null) { attacker.flow = clamp(attacker.flow + FLOW.kill, 0, 1); attacker.flowT = FLOW.grace; }
       for (const [f, t] of this.damagers) if (f !== attacker && f.team !== this.team && this.time - t < 5 && f.stats) f.stats.assists++;
     }
     this.damagers.clear();

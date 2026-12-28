@@ -332,7 +332,7 @@ export class Bot {
 
   update(dt) {
     const f = this.f, w = this.world, I = f.intent;
-    I.jump = false; I.sub = false; I.special = false; I.firePressed = false;
+    I.jump = false; I.sub = false; I.special = false; I.firePressed = false; I.zip = false;
     if (!f.alive) { this.path = null; this.target = null; I.fire = false; return; }
     if (!w.combatOn) { I.mx = I.mz = 0; I.fire = false; I.goo = false; return; }
     this.thinkT -= dt;
@@ -477,6 +477,18 @@ export class Bot {
     const hd = Math.hypot(_e.x, _e.z);
     I.aimYaw = Math.atan2(_e.x, _e.z);
     I.aimPitch = Math.atan2(_e.y, hd);
+    // tongue zip along the route now and then: a long clear stretch, or a way out of trouble
+    if (!I.zip && f.zipCd <= 0 && !f.zip && w.zipOn !== false && f.ink > 0.3 && this.path && this.mode !== 'fight' && (this.zipT = (this.zipT ?? rand(1, 5)) - dt) <= 0) {
+      this.zipT = rand(0.6, 1.4);
+      for (let i = Math.min(this.path.length - 1, this.pi + 8); i > this.pi; i--) {
+        const p = this.path[i], d = p.distanceTo(f.pos);
+        if (d < 6.5 || d > 13) continue;
+        _e.copy(p).setY(p.y + 0.25);
+        if (!w.level.visible(_v, _e) || this.nav.edge[p.k]) continue;
+        I.zip = true; I.goo = false; I.aimPoint = (I.aimPoint || new THREE.Vector3()).copy(p); this.pi = i; this.zipT = rand(2, 9);
+        return;
+      }
+    }
     I.aimPoint = this.mode === 'fight' ? (I.aimPoint || new THREE.Vector3()).copy(this.aim) : null;
   }
 
