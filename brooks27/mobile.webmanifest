@@ -1,0 +1,1 @@
+{ "name": "Brooks Mobile 27", "short_name": "Brooks 27", "start_url": "mobile.html", "display": "fullscreen", "orientation": "portrait", "background_color": "#ee3f28", "theme_color": "#ee3f28", "icons": [{ "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" }, { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }] }

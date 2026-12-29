@@ -1,5 +1,5 @@
 // Settings and saves in localStorage, with an in-memory fallback when storage is blocked.
-const mem = {}; const P = 'brooks27.';
+const mem = {}; const P = globalThis.document?.documentElement.dataset.save || 'brooks27.'; // each game page keeps its own saves
 export const store = {
   get(k) { try { const v = localStorage.getItem(P + k); return v ? JSON.parse(v) : mem[k] ?? null; } catch { return mem[k] ?? null; } },
   set(k, v) { mem[k] = v; try { localStorage.setItem(P + k, JSON.stringify(v)); return true; } catch { return false; } },

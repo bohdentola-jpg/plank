@@ -51,7 +51,7 @@ export class Menus {
       tm: (k, d) => { let n = cyc(ids, q[k], d); if (n === q[k === 'h' ? 'a' : 'h']) n = cyc(ids, n, d); q[k] = n; this.quick('scene'); }, side: (d) => { q.side = (q.side + +d + 3) % 3; this.quick(1); }, diff: (d) => { settings.diff = (settings.diff + +d + 4) % 4; settings.save(); this.quick(1); }, qt: (d) => { settings.quarter = cyc(QTR, settings.quarter, d); settings.save(); this.quick(1); }, time: (d) => { q.time = cyc(Object.keys(TIMES), q.time, d); this.quick('scene'); }, wx: (d) => { q.wx = cyc(Object.keys(WX), q.wx, d); this.quick('scene'); }, go: () => this.match({ teams: [H, A], me: q.side === 2 ? null : q.side, time: q.time, weather: q.wx, title: 'Exhibition', onEnd: () => this.quick(), onQuit: () => this.quick() }) } });
   }
   star2(t) { return [...t.players].sort((a, b) => ovr(b) - ovr(a))[1]; }
-  match(o) { S_clear(this.st); this.pk = this.vk = null; this.fr = null; const wrap = (f) => (r) => { this.pk = this.vk = null; (f || (() => this.home()))(r); }; const G = new Game(this.st, this.ui, { quarter: settings.quarter, diff: settings.diff, ...o, onEnd: wrap(o.onEnd), onQuit: wrap(o.onQuit) }); this.app.play(G); return G; }
+  match(o) { S_clear(this.st); this.pk = this.vk = null; this.fr = null; const wrap = (f) => (r) => { this.pk = this.vk = null; (f || (() => this.home()))(r); }; const G = new (this.Game || Game)(this.st, this.ui, { quarter: settings.quarter, diff: settings.diff, ...o, onEnd: wrap(o.onEnd), onQuit: wrap(o.onQuit) }); this.app.play(G); return G; }
 
   // ------------------------------------------------------------ practice
   prac() {
