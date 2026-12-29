@@ -14,7 +14,7 @@ import * as Q from './squad.js';
 const { S } = Q; const cyc = (a, v, d) => a[(a.indexOf(v) + +d + a.length) % a.length];
 const ICON = { play: 'M8 5l11 7-11 7z', squad: 'M8 4l4 2 4-2 5 4-3 3-1-1v10H7V10l-1 1-3-3z', packs: 'M5 3h9l5 18H8zM3 7l3 13', versus: 'M3 7h13M12 3l4 4-4 4M21 17H8M12 13l-4 4 4 4', more: 'M4 7h16M4 12h16M4 17h16' };
 const TABS = [['play', 'Play'], ['squad', 'Squad'], ['packs', 'Packs'], ['versus', 'Versus'], ['more', 'More']];
-const LEN = { first3: ['First to 3', { target: 3, quarter: 9500 }], first5: ['First to 5', { target: 5, quarter: 9500 }], timed: ['Four 1-minute quarters', { quarter: 60 }] };
+const LEN = { first2: ['First to 2', { target: 2, quarter: 9499 }], first3: ['First to 3', { target: 3, quarter: 9499 }], first5: ['First to 5', { target: 5, quarter: 9499 }], timed: ['Four 1-minute quarters', { quarter: 60 }] };
 const stars = (n) => `<span class="sts" aria-label="${n} of 3 stars">${[1, 2, 3].map((k) => `<svg viewBox="0 0 24 24" class="${k <= n ? 'on' : ''}"><path d="M12 2l3 7 7 .6-5.400 4.700 1.700 7.200L12 17.600 5.700 21.500l1.700-7.200L2 9.600 9 9z"/></svg>`).join('')}</span>`;
 const coin = (n) => `<span class="coin"><i></i>${(+n).toLocaleString()}</span>`;
 
@@ -28,7 +28,7 @@ export class MobileMenus extends Menus {
   get opp() { return [...this.app.lg.teams].sort((a, b) => teamOvr(a).all - teamOvr(b).all); }
 
   match(o) {
-    const x = o.net ? { target: 3, quarter: 9500, reward: (r) => this.pay(r, { win: 150, lose: 60 }) } : o.lock || o.practice ? {} : { target: 3, quarter: 9500 };
+    const x = o.net ? { target: 3, quarter: 9499, reward: (r) => this.pay(r, { win: 150, lose: 60 }) } : o.lock || o.practice ? {} : { target: 3, quarter: 9499 };
     return super.match({ hints: settings.hints, ...x, ...o, ...(o.net ? x : {}) });
   }
   /** Coins for a finished match, itemised. */
@@ -72,17 +72,17 @@ export class MobileMenus extends Menus {
     if (T.k > 5) this.ui.el.querySelector('.now')?.scrollIntoView({ block: 'center' });
   }
   stop(id) {
-    const T = this.tour(), i = T.L.findIndex((t) => t.id === id), o = T.L[i], had = T.st[id] || 0, me = Q.team(), diff = Math.min(3, (i < 6 ? 0 : i < 16 ? 1 : 2) + T.n);
+    const T = this.tour(), i = T.L.findIndex((t) => t.id === id), o = T.L[i], had = T.st[id] || 0, me = Q.team(), diff = Math.min(3, (i < 6 ? 0 : i < 16 ? 1 : 2) + T.n), to = i < 8 ? 2 : 3;
     this.scene([{ team: me, player: me.players[0], x: -.62, z: 0, face: .3 }, { team: o, player: this.star(o), x: .62, z: 0, face: -.3 }], { home: o, time: ['day', 'dusk', 'night'][i % 3], hold: false, cam: this.hero(.5, 1.15) });
-    this.ui.show(`${head(`Stop ${i + 1}`, esc(full(o)))}<div class="bs"><div class="vs2">${badge(me, 1)}<b>${teamOvr(me).all}</b><span>vs</span><b>${teamOvr(o).all}</b>${badge(o, 1)}</div><ul class="goals"><li class="${had > 0 ? 'on' : ''}">Win, first to 3</li><li class="${had > 1 ? 'on' : ''}">Allow one goal or fewer</li><li class="${had > 2 ? 'on' : ''}">Throw 5 perfect releases</li></ul><p class="nt">${DIFF[diff].name} difficulty. Each goal you meet in a win is a star. Your best result counts.</p><button class="go" data-a="go" data-focus>Play</button></div>`, { cls: 'mm pre', back: () => this.home(), acts: { go: () => this.match({ teams: [me, o], me: 0, home: o, diff, recv: true, time: ['day', 'dusk', 'night'][i % 3], weather: i % 7 === 4 ? 'windy' : i % 7 === 6 ? 'rain' : 'clear', title: `Tour stop ${i + 1}`, onEnd: () => (S.free.length && i % 5 === 4 ? this.packs() : this.home()), onQuit: () => this.home(), reward: (r, g) => {
-      const st = r.won ? 1 + (r.score[1] <= 1) + (g.track.perfect >= 5) : 0, up = Math.max(0, st - had), ex = []; if (r.won && !had) ex.push(['First win here', 100]); if (up) ex.push([`${up} new star${up > 1 ? 's' : ''}`, up * 50]); if (st > had) { S.tour = { n: T.n, st: { ...T.st, [id]: st } }; } S[r.won ? 'w' : 'l']++; if (r.won && !had && i % 5 === 4) S.free.push('pro'); const R = this.pay(r, { extra: ex }, g); if (r.won && !had && i % 5 === 4) R.lines.splice(-1, 0, ['Free Pro pack', 'In Packs']); return { ...R, sub: r.won ? `${st} of 3 stars` : 'Try again any time' };
+    this.ui.show(`${head(`Stop ${i + 1}`, esc(full(o)))}<div class="bs"><div class="vs2">${badge(me, 1)}<b>${teamOvr(me).all}</b><span>vs</span><b>${teamOvr(o).all}</b>${badge(o, 1)}</div><ul class="goals"><li class="${had > 0 ? 'on' : ''}">Win, first to ${to}</li><li class="${had > 1 ? 'on' : ''}">Win by two or more</li><li class="${had > 2 ? 'on' : ''}">Throw 5 perfect releases</li></ul><p class="nt">${DIFF[diff].name} difficulty. Each goal you meet in a win is a star. Your best result counts.</p><button class="go" data-a="go" data-focus>Play</button></div>`, { cls: 'mm pre', back: () => this.home(), acts: { go: () => this.match({ teams: [me, o], me: 0, home: o, diff, target: to, recv: true, time: ['day', 'dusk', 'night'][i % 3], weather: i % 7 === 4 ? 'windy' : i % 7 === 6 ? 'rain' : 'clear', title: `Tour stop ${i + 1}`, onEnd: () => (S.free.length && i % 5 === 4 ? this.packs() : this.home()), onQuit: () => this.home(), reward: (r, g) => {
+      const st = r.won ? 1 + (r.score[0] - r.score[1] >= 2) + (g.track.perfect >= 5) : 0, up = Math.max(0, st - had), ex = []; if (r.won && !had) ex.push(['First win here', 100]); if (up) ex.push([`${up} new star${up > 1 ? 's' : ''}`, up * 50]); if (st > had) { S.tour = { n: T.n, st: { ...T.st, [id]: st } }; } S[r.won ? 'w' : 'l']++; if (r.won && !had && i % 5 === 4) S.free.push('pro'); const R = this.pay(r, { extra: ex }, g); if (r.won && !had && i % 5 === 4) R.lines.splice(-1, 0, ['Free Pro pack', 'In Packs']); return { ...R, sub: r.won ? `${st} of 3 stars` : 'Try again any time' };
     } }) } });
   }
   dailies() { const d = today(); if (S.dday !== d) { S.dday = d; S.done = []; Q.save(); } return daily(this.app.lg.teams, d); }
   challenge(i) {
     const c = this.dailies()[i], f = (id) => this.app.lg.teams.find((t) => t.id === id), us = f(c.us), th = f(c.them), done = S.done.includes(i);
     this.scene([{ team: us, player: this.star(us), x: 0, z: 0, face: .15 }], { time: c.time, wx: c.wx, cam: this.hero(.5) });
-    this.ui.show(`${head(c.n, 'Daily challenge')}<div class="bs"><p class="lead">${c.d}</p><p class="nt">You play as the ${esc(full(us))} against the ${esc(full(th))}. Retry as often as you like.</p><button class="go" data-a="go" data-focus>${done ? 'Play again' : 'Play for 150 coins'}</button></div>`, { cls: 'mm pre', back: () => this.home(), acts: { go: () => this.match({ teams: [us, th], me: 0, diff: 1, target: 0, quarter: 60, time: c.time, weather: c.wx, title: c.n, introT: 4.2, chal: c.clock ? c : { ...c, clock: 9500 }, onEnd: (r) => (r.won ? this.home() : this.challenge(i)), onQuit: () => this.home(), reward: (r) => {
+    this.ui.show(`${head(c.n, 'Daily challenge')}<div class="bs"><p class="lead">${c.d}</p><p class="nt">You play as the ${esc(full(us))} against the ${esc(full(th))}. Retry as often as you like.</p><button class="go" data-a="go" data-focus>${done ? 'Play again' : 'Play for 150 coins'}</button></div>`, { cls: 'mm pre', back: () => this.home(), acts: { go: () => this.match({ teams: [us, th], me: 0, diff: 1, target: 0, quarter: 60, time: c.time, weather: c.wx, title: c.n, introT: 4.2, chal: c.clock ? c : { ...c, clock: 9499 }, onEnd: (r) => (r.won ? this.home() : this.challenge(i)), onQuit: () => this.home(), reward: (r) => {
       const first = r.won && !S.done.includes(i); if (first) S.done.push(i); const all = first && S.done.length === 3; if (all) S.free.push('pro'); const R = this.pay(r, { win: 0, lose: 10, extra: first ? [['Challenge done', 150]] : [] }); if (all) R.lines.splice(-1, 0, ['Free Pro pack', 'In Packs']); return { ...R, title: r.won ? 'Challenge complete' : 'Not this time' };
     } }) } });
   }

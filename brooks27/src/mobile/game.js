@@ -9,6 +9,7 @@ import { settings } from '../store.js';
 const { hypot, abs, min, max, atan2, sign } = Math; const clamp = (v, a, b) => min(b, max(a, v));
 const FLICK = .24;            // seconds: anything shorter is a quick throw
 const HAND = { on: false };   // left-handed layout
+const loftOf = (d, curve) => (d > 30 || (d > 15 && abs(curve) > .4) ? .55 : .3);
 export const lefty = (v) => { HAND.on = v; };
 
 export class MobileGame extends Game {
@@ -103,12 +104,12 @@ export class MobileGame extends Game {
     if (c.to !== to && to >= 0) { audio.play('tick'); buzz(6); } c.to = to; c.free = free; c.d = d; c.curve = curve; if (c.center == null || c.t < .3) c.center = .36 + min(.22, d * .0048); c.t = min(c.t + dt, 1.09); const ing = abs(c.t - c.center) < c.w; if (ing && !c.was) buzz(16); c.was = ing;
     this.preview(p, q, free, c); if (!ended) return;
     const quick = g.age < FLICK, off = c.t - c.center, perfect = !quick && ing; const e = quick ? (this.rq = -(this.rq || .22)) : clamp(off / .34, -.95, .62);
-    const cm = { t: 'throw', to, lx: 0, lz: 0, loft: d > 30 ? .55 : .3, curve, q: e, perfect }; if (free) { cm.x = free.x; cm.z = free.z; } if (this.ham) { cm.k = 'ham'; cm.loft = .4; this.ham = false; }
+    const cm = { t: 'throw', to, lx: 0, lz: 0, loft: loftOf(d, curve), curve, q: e, perfect }; if (free) { cm.x = free.x; cm.z = free.z; } if (this.ham) { cm.k = 'ham'; cm.loft = .4; this.ham = false; }
     this.cmd(cm); this.charge = null; H.aimLine(null); if (!perfect && !quick) H.call(e < 0 ? (e < -.5 ? 'Way early' : 'Early') : e > .45 ? 'Way late' : 'Late', '', 'sm');
   }
   /** Draw the flight the disc would really take. */
   preview(p, q, free, c) {
-    const S = this.stage, tt = c.d / 17, tx = q ? q.x + q.vx * tt : free.x, tz = q ? q.z + q.vz * tt : free.z, from = { x: p.x, y: 1.1, z: p.z }; const s = solve(from, tx, tz, { loft: c.d > 30 ? .55 : .3, bank: c.curve * .55, spin: 1 }); const D = launch(from, s.az, s.sp, s.elev, s.bank, s.spin, s.ham), P = [];
+    const S = this.stage, tt = c.d / 17, tx = q ? q.x + q.vx * tt : free.x, tz = q ? q.z + q.vz * tt : free.z, from = { x: p.x, y: 1.1, z: p.z }; const s = solve(from, tx, tz, { loft: loftOf(c.d, c.curve), bank: c.curve * .55, spin: 1 }); const D = launch(from, s.az, s.sp, s.elev, s.bank, s.spin, s.ham), P = [];
     for (let i = 0; i < 260; i++) { if (i % 5 === 0) { const o = S.project(D.x, D.y, D.z, {}); if (o.on) P.push([o.x, o.y]); } stepDisc(D, 1 / 60, 0, 0); if (D.y < .7 && D.vy < 0) break; }
     let nd = 99; const x = q ? q.x : tx, z = q ? q.z : tz; for (const o of this.fr.ps) if (o.team !== p.team) nd = min(nd, hypot(o.x - x, o.z - z)); const rd = q ? this.hud.reads?.[this.fr.ps.indexOf(q)] : null; this.hud.aimLine(P.length > 1 ? P : null, (rd != null ? rd > .8 : nd > 3.6) ? 'open' : (rd != null ? rd > .55 : nd > 1.9) ? 'tight' : 'covered', c.was);
   }
@@ -122,7 +123,7 @@ export class MobileGame extends Game {
 
   hint(f) {
     const me = this.me; if (me == null || this.mode !== 'play' || this.o.hints === false) return ''; const c = f.ctrl[me], hold = c >= 0 && c === f.holder;
-    if (this.o.practice?.say) return this.o.practice.say(); if (f.phase === 'pull') return hold ? 'Swipe up to pull' : ''; if (f.phase === 'live' && f.off === me) return hold ? 'Drag toward a teammate. Let go in the green.' : this.o.lock ? 'Drag to cut. Tap to call for the disc.' : ''; if (f.phase === 'air') return f.off === me ? 'Tap to go up or lay out' : 'Drag to chase it. Tap to go up or lay out.'; if (f.phase === 'live') return c === f.marker ? 'Tap as they throw to block it' : 'Drag to cover. Tap to switch.'; return '';
+    if (this.o.practice?.say) return this.o.practice.say(); if (f.phase === 'pull') return hold ? 'Swipe up to pull' : ''; if (f.phase === 'live' && f.off === me) return hold ? 'Drag toward a teammate. Let go in the green.' : this.o.lock ? 'Drag to cut. Tap to call for the disc.' : ''; if (f.phase === 'air') return f.off === me ? (this.hud.memo.act ? 'Tap now to make the play' : '') : 'Drag to chase it. Tap to go up or lay out.'; if (f.phase === 'live') return c === f.marker ? 'Tap as they throw to block it' : 'Drag to cover. Tap to switch.'; return '';
   }
 
   // ------------------------------------------------------------ between points: a quick sheet, not a menu
@@ -143,4 +144,4 @@ export class MobileGame extends Game {
 ${top.length ? `<table class="tops"><tr><th>Top players</th><th>G</th><th>A</th><th>B</th></tr>${top.map((s) => `<tr><td>${esc(by(s)?.f)} ${esc(by(s)?.l)} <small>${esc(T[s.t].ab)}</small></td><td>${s.G}</td><td>${s.A}</td><td>${s.B}</td></tr>`).join('')}</table>` : ''}<button class="go" data-a="g:done" data-focus>Continue</button></div>`;
   }
 }
-export const howTo = () => `<dl class="how"><div><dt>Throw</dt><dd>Drag toward a teammate, let go in the green. A quick flick gets it out faster but is less accurate.</dd></div><div><dt>Curve</dt><dd>Bend your swipe.</dd></div><div><dt>Fake</dt><dd>Tap while you hold the disc.</dd></div><div><dt>Run</dt><dd>Drag anywhere.</dd></div><div><dt>Make a play</dt><dd>Tap to jump, lay out, block or switch. The button shows which.</dd></div><div><dt>Pull</dt><dd>Swipe up.</dd></div></dl>`;
+export const howTo = () => `<dl class="how"><div><dt>Throw</dt><dd>Drag toward a teammate, let go in the green. A quick flick gets it out faster but is less accurate.</dd></div><div><dt>Curve</dt><dd>Bend your swipe. Long throws swing the most.</dd></div><div><dt>Fake</dt><dd>Tap while you hold the disc.</dd></div><div><dt>Run</dt><dd>Drag anywhere.</dd></div><div><dt>Make a play</dt><dd>Tap to jump, lay out, block or switch. The button shows which.</dd></div><div><dt>Pull</dt><dd>Swipe up.</dd></div></dl>`;

@@ -2,6 +2,18 @@
 
 A 3D ultimate frisbee game with the 2026 UFA rosters, named after Tobias Brooks of the Carolina Flyers. It runs in a browser with no build step and no dependencies to install.
 
+## Brooks Mobile 27
+
+A separate phone game on the same match engine: portrait, one thumb, short matches. Run the server and open `/m` on your phone (`http://<your computer>:8027/m`). Add it to the home screen to play full screen.
+
+- **Throw:** drag toward a teammate and let go when the ring is green. A quick flick is faster but less accurate. Bend the swipe to curve it. Time slows while you aim in solo matches.
+- **Receiver bubbles** show how likely the pass is right now: green is on, yellow is risky, red is covered.
+- **Move:** drag anywhere. **Tap** to fake, jump, lay out, block or switch; the button shows which. **Pull:** swipe up.
+- **Modes:** a 22-stop tour with stars, three daily challenges, quick match, Road to Glory, online with codes or matchmaking (first to 3).
+- **Squad:** collect the real 2026 rosters as cards. Packs cost coins, coins come only from playing, and the odds are shown.
+
+Code: `mobile.html`, `mobile.css`, `src/mobile/`. Saves are kept apart from Brooks 27. On your own server, phone and desktop players share the same online lobby.
+
 ## Play
 
 ```bash

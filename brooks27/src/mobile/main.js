@@ -12,6 +12,7 @@ import { buzz } from './hud.js';
 
 const $ = (s) => document.querySelector(s), bar = $('#boot .bar i');
 if (!store.get('settings')) Object.assign(settings, { gfx: 1, diff: 1, quarter: 60, haptic: true, left: false, aimslow: true, autosprint: true });
+input.setDev('touch');
 const app = { input, settings, game: null, ui: null, stage: null }; window.B27 = app;
 /** Wider than a phone? The game sits in a phone-shaped frame, so the shared phone styles must apply there too. */
 function phoneStyles() { if (innerWidth <= 620) return; for (const sh of document.styleSheets) try { for (const r of sh.cssRules) if (r.media && /max-width/.test(r.media.mediaText)) r.media.mediaText = 'all'; } catch { /* font sheet from another origin */ } }
@@ -19,7 +20,7 @@ app.prefs = () => { Object.assign(audio.set, { sfx: settings.sfx, crowd: setting
 
 async function boot() {
   try {
-    if (location.protocol === 'http:' || (location.protocol === 'https:' && !window.claude)) document.head.insertAdjacentHTML('beforeend', '<link rel="manifest" href="mobile.webmanifest"><link rel="apple-touch-icon" href="assets/icon-192.png">');
+    if (self === top && /^http/.test(location.protocol)) document.head.insertAdjacentHTML('beforeend', '<link rel="manifest" href="mobile.webmanifest"><link rel="apple-touch-icon" href="assets/icon-192.png">');
     phoneStyles(); const set = (v) => { bar.style.width = Math.round(v * 100) + '%'; };
     const fonts = Promise.race([Promise.all(['800 40px "Barlow Condensed"', '700 40px "Barlow Condensed"', '600 16px "Barlow"'].map((f) => document.fonts.load(f).catch(() => 0))), new Promise((r) => setTimeout(r, 3500))]);
     const [L] = await Promise.all([loadLeague(), loadAthletes((v) => set(v * .92)), fonts]); app.L = L; app.prefs();
