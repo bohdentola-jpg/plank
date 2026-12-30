@@ -8,7 +8,7 @@ import { ITEMS } from './items.js';
 import { NPCS, PETNAMES } from './people.js';
 import { Sheet, SHEET_REP, FW, FH } from './sprites.js';
 import { bendMat, Batch, shared } from './gfx.js';
-import { spr, registerArt, forget } from './atlas.js';
+import { spr, registerArt, forget, drawProduce, drawSeed, drawCrop } from './atlas.js';
 import { PLOTS, TOWN, W, H, riverD, roadD, B_BUILT, B_SMALL } from './world.js';
 import * as BL from './buildings.js';
 import { drawMade } from './goods.js';
@@ -54,7 +54,7 @@ export class Actor {
     } else if (this.drive) { this.moving = true; this.gait = this.drive; this.drive = 0; }
     this.anim += dt * (this.moving ? this.gait * 1.75 : 1); this.blinkT -= real; if (this.blinkT < -0.13) this.blinkT = R.range(1.6, 5.5);
     if (this.moving) { const st_ = Math.floor(this.anim) % 2; if (st_ !== this.lastStep) { this.lastStep = st_; if (this.id === S?.active) G.sfx('step', this.x, this.z); } }
-    const gy = G.world.groundY(this.x, this.z); this.y = lerp(this.y, gy, Math.min(1, real * 14));
+    const gy = G.world.groundY(this.x, this.z) + (this.lift || 0); this.y = lerp(this.y, gy, Math.min(1, real * 14));
   }
   draw() {
     const yaw = G.rig.v.yaw, rel = angDiff(yaw, this.h), a = Math.abs(rel); const dir = a < 0.86 ? 'down' : a > 2.28 ? 'up' : 'side', flip = dir === 'side' && rel < 0;
@@ -84,9 +84,10 @@ export function float(text, a, icon = null) { G.floats.push({ text, icon, x: a.x
 export function initBatches() {
   G.dyn = new Batch(1100, { shadow: true }); G.field = new Batch(1600, { shadow: true }); G.stage.scene.add(G.dyn.mesh, G.field.mesh);
   const hl = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), bendMat(new THREE.MeshBasicMaterial({ color: '#fff3c4', transparent: true, opacity: 0.32, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), null, 'hl')); hl.visible = false; hl.renderOrder = 2; G.hl = hl; G.stage.scene.add(hl);
-  bus.on('madeReset', () => { forget('made:'); }); bus.on('made', (m) => registerArt('made:' + m.id, () => drawMade(m)));
+  bus.on('madeReset', () => { forget('made:'); }); bus.on('made', (m) => registerArt('made:' + m.id, () => drawMade(m))); bus.on('hybrid', hybridArt);
 }
-export function registerGoods() { for (const m of Object.values(S.made)) registerArt('made:' + m.id, () => drawMade(m)); }
+const hybridArt = (h) => { registerArt('item:' + h.id, () => drawProduce(h)); registerArt('seed:' + h.id, () => drawSeed(h)); for (let i = 0; i < 5; i++) registerArt(`crop:${h.id}:${i}`, () => drawCrop(h, i)); };
+export function registerGoods() { Object.values(S.hybrids).forEach(hybridArt); for (const m of Object.values(S.made)) registerArt('made:' + m.id, () => drawMade(m)); }
 
 // ---------- things lying about ----------
 let thingN = 1;
@@ -121,7 +122,7 @@ export function rebuildField() {
   F.commit();
 }
 const wide = (x, z, h) => { if (!S.town.built.smithy) return [[x, z]]; const sx = Math.abs(Math.sin(h)) > 0.7 ? 0 : 1; return [[x, z], [x + sx, z + 1 - sx], [x - sx, z - 1 + sx]]; };
-export function canTill(x, z) { return inPlot(x + 0.5, z + 0.5, plot(), 0.5) && !S.tiles[tkey(x, z)] && G.world.free(x + 0.05, z + 0.05, x + 0.95, z + 0.95) && !S.things.some((k) => Math.floor(k.x) === x && Math.floor(k.z) === z) && Math.abs(G.world.groundY(x + 0.5, z + 0.5)) < 0.7; }
+export function canTill(x, z) { return inPlot(x + 0.5, z + 0.5, plot() || G.practice, plot() ? 0.5 : 0) && !S.tiles[tkey(x, z)] && G.world.free(x + 0.05, z + 0.05, x + 0.95, z + 0.95) && !S.things.some((k) => Math.floor(k.x) === x && Math.floor(k.z) === z) && Math.abs(G.world.groundY(x + 0.5, z + 0.5)) < 0.7; }
 export function till(x, z) { S.tiles[tkey(x, z)] = { x, z, w: wet() ? 1 : 0, c: null, g: 0 }; G.world.setTile(x, z, wet() ? 2 : 1); burst('fx:dust', x + 0.5, G.world.groundY(x, z) + 0.2, z + 0.5, 4, 1); }
 export const wet = () => ['rain', 'storm'].includes(S.weather);
 export function plant(t, c, m) { if (!take('seed_' + c)) return false; t.c = c; t.g = 0; t.by = m?.id; G.dirty = true; bus.emit('planted', c); return true; }
@@ -155,6 +156,8 @@ export function pickThing(a, k) {
   k.hp ??= k.t === 'rock' ? 3 : 4; // rock or stump
   a.doing('swing', 0.6, () => { k.hp -= 1 + (S.town.built.smithy ? 1 : 0); tire(m, 1); if (k.hp > 0) { if (!a.stopWork) pickThing(a, k); a.stopWork = 0; return; } if (!S.things.includes(k)) return; dropThing(k); if (k.t === 'rock') { got('stone', R.int(3, 4)); if (R.chance(0.14)) { const f = R.pick(Object.values(ITEMS).filter((i) => i.museum === 'mineral').flatMap((i) => Array([6, 3, 1, 0][i.rare]).fill(i))); got(f.id, 1); bus.emit('found', f); } } else got('wood', 3); bus.emit('cleared', k); }, { tool: k.t === 'rock' ? 'pick' : 'axe', hits: 1, sfx: k.t === 'rock' ? 'stone' : 'chop', onHit: () => burst(k.t === 'rock' ? 'fx:chip:1' : 'fx:chip:0', k.x, 0.5, k.z, 4, 1.4) });
 }
+
+export function clearTrees(x0, z0, x1, z1) { G.world.trees.forEach((t, i) => { if (!t.down && t.x > x0 - 0.6 && t.x < x1 + 0.6 && t.z > z0 - 0.6 && t.z < z1 + 0.6) { t.down = 1; t.back = 1e9; S.cutTrees[i] = 1e9; G.world.markTree(t, false); G.world.placeTree(t); } }); for (const k of S.things.filter((k) => k.x > x0 && k.x < x1 && k.z > z0 && k.z < z1)) dropThing(k); }
 
 // ---------- fishing ----------
 export function rollFish(m) { const pool = Object.values(ITEMS).filter((i) => i.museum === 'fish'), luck = (S.weather === 'rain' ? 1 : 0) + (S.plot === 'willow' ? 1 : 0) + (S.min < 510 || S.min > 1050 ? 1 : 0) + (m ? skill(m, 'forage') * 0.4 : 0); return R.pick(pool.flatMap((i) => Array(Math.max(0, Math.round([12, 5 + luck * 1.5, 2 + luck, 0.4 + luck * 0.4][i.rare]))).fill(i))); }
@@ -286,10 +289,10 @@ const doFish = (a) => { const p = plot(); a.bank ||= bankNear(p); if (!a.bank) r
 export function bankNear(p) { let b = null, bd = 1e9; for (let x = p.rect[0] - 4; x < p.rect[2] + 4; x += 1) for (let z = p.rect[1] - 24; z < p.rect[3] + 24; z += 1) { const r = riverD(x, z); if (r < 5 || r > 6 || G.world.blockedAt(x, z)) continue; const d = dist(x, z, ...p.house); if (d < bd) { bd = d; b = [x, z]; } } return b; }
 const doRest = (a, m) => { const p = plot(), bench = S.props.find((q) => q.t === 'bench'); if (bench && R.chance(0.4)) return a.go(bench.x, bench.z + 0.8, () => { a.h = 0; a.doing('sit', R.range(5, 10), () => { m.mood = clamp(m.mood + 2, 0, 100); }); }, 0.5); const x = p.house[0] + R.range(-9, 9), z = p.house[1] + R.range(5, 13); return a.go(x, z, () => { if (R.chance(0.3)) a.doing(R.pick(['sit', 'wave', 'dance']), R.range(2, 5), () => {}); else a.wait = R.range(2, 6); if (R.chance(0.25)) emote(a, R.pick(['note:0', 'note:1', 'heart'])); m.energy = clamp(m.energy + 4, 0, 100); }); };
 function think(a, dt) {
-  const m = a.m; if (!a.idle() || a.fish) { if (a.fish && m.chore !== 'fish' && a.fish.auto && m.chore !== 'auto') endFish(a); return; } a.wait = (a.wait || 0) - dt; if (a.wait > 0) return; a.wait = R.range(0.2, 0.9); const p = plot(); if (!p) return;
+  const m = a.m; if (!m) return; if (!a.idle() || a.fish) { if (a.fish && m.chore !== 'fish' && a.fish.auto && m.chore !== 'auto') endFish(a); return; } a.wait = (a.wait || 0) - dt; if (a.wait > 0) return; a.wait = R.range(0.2, 0.9); const p = plot(); if (!p) return;
   if (a.stay) return; if (S.min > 1290 || S.min < 345) { const i = S.family.indexOf(m), x = p.house[0] - 2.8 + (i % 3) * 1.6, z = p.house[1] - 0.2 + (i > 2 ? 1.2 : 0); if (dist(a.x, a.z, x, z) > 1.2) a.go(x, z, () => { a.h = 0; a.doing('sit', 60, () => {}); }, 0.7); else if (R.chance(0.2)) emote(a, 'zzz', 2); return; }
   if (m.chore === 'follow') { const q = active(); a.run = dist(a.x, a.z, q.x, q.z) > 6; if (dist(a.x, a.z, q.x, q.z) > 2.6) a.go(q.x, q.z, null, 1.8); return; } a.run = 0; if (!inPlot(a.x, a.z, p, -26)) { a.go(p.house[0], p.house[1] + 6, null, 2); return; }
-  if (S.tut < 99) { doRest(a, m); a.wait = R.range(2, 5); return; } if (m.energy < 18 && m.trait !== 'stubborn') { a.tired = 1; } if (a.tired) { if (m.energy > 45) a.tired = 0; m.energy += 1.2; doRest(a, m); return; }
+  if (S.tut < 24) { doRest(a, m); a.wait = R.range(2, 5); return; } if (m.energy < 18 && m.trait !== 'stubborn') { a.tired = 1; } if (a.tired) { if (m.energy > 45) a.tired = 0; m.energy += 1.2; doRest(a, m); return; }
   const J = { farm: doFarm, gather: doGather, build: doBuild, cook: doCook, animals: doAnimals, fish: doFish, rest: doRest }, busy = (k) => S.family.some((q) => q !== m && q.chore === k); let order; const c = m.chore;
   if (c !== 'auto') order = [c, ...(c === 'build' ? ['gather'] : c === 'cook' ? ['farm', 'gather'] : c === 'farm' ? ['gather'] : c === 'animals' ? ['farm'] : []), 'rest']; else { const h = S.min / 60, sk = Object.fromEntries(Object.keys(m.skills).map((k) => [k, skill(m, k)])); order = [['animals', 2.2], ['farm', 2 + sk.farm * 0.5], ['build', S.job ? 1.8 + sk.build * 0.6 : 0], ['cook', (h > 10 && h < 13) || (h > 15.5 && h < 19) ? 1.6 + sk.cook * 0.7 : 0.2], ['gather', 1.5 + sk.forage * 0.4], ['fish', m.years < 16 ? 1.2 : 0.4], ['rest', 0.5 + (100 - m.energy) / 60]].map(([k, v]) => [k, v + R.range(0, 1.6) - (busy(k) ? 0.5 : 0)]).sort((x, y) => y[1] - x[1]).map(([k]) => k); if (a.lastFish === S.day) order = order.filter((k) => k !== 'fish'); }
   for (const k of order) { if (J[k](a, m)) { a.task = k; if (k === 'fish') a.lastFish = S.day; return; } }
@@ -322,10 +325,10 @@ export function options() {
   }
   const T = TOWN; add('counter', T.store[0], T.store[1] - 0.9, 2.1, 'Trade with Mrs. Pruitt', 'ui:coin', () => G.ui.store(), -0.5); add('board', T.board[0], T.board[1], 2.1, 'Read the subscription board', 'ui:book', () => G.ui.board(), 0);
   for (const k in S.town.built) { const b = S.town.built[k], t = BL.TOWNB[k]; if (k === 'museum') add('museum', b.x, b.z - 1.6, 2.6, 'Browse the cabinets', 'item:ammonite', () => G.ui.museum(), 0.3); else if (k === 'school') add('school', b.x, b.z - 2.6, 2.4, 'Look at the slate', 'ui:book', () => G.ui.school(), 0.3); else if (k === 'bandstand') add('band', b.x, b.z + 3, 2.4, 'Sit and listen', 'fx:note:0', () => G.ui.toast('Even empty, it hums a little.', 'fx:note:0'), 1); else add(k, b.x, b.z + t.d / 2 + (k === 'depot' ? 1.6 : 0.6), 2.4, { smithy: 'Ask at the smithy', tearoom: 'Take tea', livery: 'Hire a horse', post: 'Ask for the post', hall: 'Look in at the hall', depot: 'Read the timetable' }[k], { smithy: 'ui:hammer', tearoom: 'ui:pot', livery: 'pet:horse:0', post: 'ui:book', hall: 'ui:house', depot: 'ui:coin' }[k], () => G.ui.townDoor(k), 0.2); }
-  for (const b of G.beasts || []) add('beast', b.x, b.z, 1.6, produce(b.ref) ? `${BEAST[b.ref.t].verb} ${b.ref.name}` : b.ref.t === 'horse' ? `Ride ${b.ref.name}` : `Pet ${b.ref.name}`, `pet:${b.ref.t}:0`, () => (b.ref.t === 'horse' && !produce(b.ref) && b.ref.pet === S.day ? G.ui.travel() : tend(a, b)), b.ref.t === 'dog' ? 1.1 : 0.4, 1.4);
+  for (const b of G.beasts || []) if (b.ref.t !== 'dog' || (b.ref.pet !== S.day && !a.moving && S.tut >= 60)) add('beast', b.x, b.z, 1.6, produce(b.ref) ? `${BEAST[b.ref.t].verb} ${b.ref.name}` : b.ref.t === 'horse' ? `Ride ${b.ref.name}` : `Pet ${b.ref.name}`, `pet:${b.ref.t}:0`, () => (b.ref.t === 'horse' && !produce(b.ref) && b.ref.pet === S.day ? G.ui.travel() : tend(a, b)), b.ref.t === 'dog' ? 1.1 : 0.4, 1.4);
   for (const b of G.flies || []) add('fly', b.x, b.z, 1.7, `Catch the ${ITEMS[b.id].name}`, 'item:' + b.id, () => catchFly(a, b), -0.1, 1.4);
   for (const k of S.things) { if (Math.abs(k.x - a.x) > 2 || Math.abs(k.z - a.z) > 2) continue; const n = k.item ? ITEMS[k.item].name : ''; add('thing', k.x, k.z, SOLID[k.t] ? 1.55 : 1.25, { weed: 'Pull the thistle', board: 'Clear old boards', branch: 'Gather deadfall', bush: 'Cut the brush', pick: 'Pick ' + n, berrybush: 'Pick ' + n, crack: 'Dig here', rock: 'Break the stone', stump: 'Split the stump' }[k.t], { weed: 'ui:hoe', crack: 'ui:hoe', rock: 'item:stone', stump: 'ui:axe', bush: 'ui:axe', pick: 'item:' + k.item, berrybush: 'item:' + k.item }[k.t] || 'item:wood', () => pickThing(a, k), -0.15, 1); }
-  if (p) { const [tx, tz] = target(a), t = S.tiles[tkey(tx, tz)], X = tx + 0.5, Z = tz + 0.5, sel = S.sel, m = a.m; const act = (k, l, i, run, b = 0) => out.push({ k, x: X, z: Z, y: 0.9, label: l, icon: i, run, tile: 1, sc: 0.55 + b });
+  if (p || G.practice) { const [tx, tz] = target(a), t = S.tiles[tkey(tx, tz)], X = tx + 0.5, Z = tz + 0.5, sel = S.sel, m = a.m; const act = (k, l, i, run, b = 0) => out.push({ k, x: X, z: Z, y: 0.9, label: l, icon: i, run, tile: 1, sc: 0.55 + b });
     if (t && ripe(t)) act('harvest', 'Harvest ' + crop(t.c).name, st.iconName(t.c), () => a.doing('reach', 0.38, () => { for (const [x, z] of wide(tx, tz, a.h)) { const q = S.tiles[tkey(x, z)]; if (q && ripe(q)) harvest(q, m, a); } tire(m, 0.6); }, { hits: 1, sfx: 'pluck' }), -0.4); else if (t && t.c && !t.w) act('water', 'Water ' + crop(t.c).name, 'ui:can', () => a.doing('pour', 0.45, () => { for (const [x, z] of wide(tx, tz, a.h)) { const q = S.tiles[tkey(x, z)]; if (q) water(q); } tire(m, 0.5); learn(m, 'farm', 0.3); }, { tool: 'can', hits: 1, sfx: 'water' }), -0.2);
     else if (t && !t.c && sel.startsWith('seed_') && count(sel)) { const c = sel.slice(5), good = crop(c).seasons.includes(seasonOf(S.day)); act('plant', good ? 'Plant ' + crop(c).name : `${crop(c).name} won’t take this season`, 'seed:' + c, () => { if (!good) return G.ui.toast(`${crop(c).name} wants ${crop(c).seasons.map((q) => ['spring', 'summer', 'autumn', 'winter'][q]).join(' or ')}.`, 'seed:' + c); a.doing('reach', 0.38, () => { if (!t.c) plant(t, c, m); tire(m, 0.4); }, { hits: 1, sfx: 'plant' }); }, -0.2); } else if (t && !t.c && !t.w && sel === 'hoe') act('untill', 'Let it go to grass', 'ui:hoe', () => a.doing('swing', 0.5, () => { delete S.tiles[tkey(tx, tz)]; G.world.setTile(tx, tz, 0); }, { tool: 'hoe', hits: 1, sfx: 'dig' }), 0.4); else if (!t && (sel === 'hoe' || sel.startsWith('seed_')) && canTill(tx, tz)) act('till', 'Till the soil', 'ui:hoe', () => a.doing('swing', 0.5, () => { for (const [x, z] of wide(tx, tz, a.h)) if (canTill(x, z)) till(x, z); tire(m, 1); learn(m, 'farm', 0.4); bus.emit('tilled'); }, { tool: 'hoe', hits: 1, sfx: 'dig' }), 0.5); }
   for (const t of G.world.trees) { if (t.down || !t.wild || Math.abs(t.x - a.x) > 1.8 || Math.abs(t.z - a.z) > 1.8 || (t.grow ?? 1) < 1) continue; add('tree', t.x, t.z, 1.65, `Fell the ${{ oak: 'cottonwood', aspen: 'aspen', pine: 'pine' }[t.type]}`, 'ui:axe', () => chop(a, t), 0.25, 1.8); }
@@ -341,7 +344,7 @@ export function step(real) {
   const dt = Math.min(real, 0.05), sim = G.frozen ? 0 : dt * (G.cine ? 1 : S.speed); shared.uTime.value += dt; shared.uWind.value = lerp(shared.uWind.value, S.weather === 'storm' ? 2 : S.weather === 'wind' ? 1.6 : 0.6, dt);
   if (!G.frozen) {
     if (!G.cine && !G.holdClock) { S.min += sim * 3.2; if (S.min >= 1410) { S.min = 1410; bus.emit('midnight'); } }
-    for (let left = sim; left > 0; left -= 0.05) { const q = Math.min(0.05, left); for (const a of G.actors.values()) { if (a.bubble && (a.bubble.t -= q) <= 0) a.bubble = null; if (a.kind === 'family') { if (a.id !== S.active && !G.cine) think(a, q); a.update(q, q); a.m.x = a.x; a.m.z = a.z; } else { if (!G.cine) npcThink(a, q); a.update(q, q); } } updateBeasts(q); updateLines(q); }
+    for (let left = sim; left > 0; left -= 0.05) { const q = Math.min(0.05, left); for (const a of G.actors.values()) { if (a.bubble && (a.bubble.t -= q) <= 0) a.bubble = null; if (a.kind === 'family') { if ((a.id !== S.active || G.attract) && (!G.cine || G.attract)) think(a, q); a.update(q, q); a.m.x = a.x; a.m.z = a.z; } else { if (!G.cine || G.attract) npcThink(a, q); a.update(q, q); } } updateBeasts(q); updateLines(q); }
     updateWildlife(dt); for (const t of G.world.trees) if (t.shake > 0) { t.shake = Math.max(0, t.shake - dt); G.world.placeTree(t, Math.sin(t.shake * 50) * t.shake * 0.3); }
   } updateAir(dt); updateLids(dt); updateLamps(dt); if (G.dirty) rebuildField();
 }

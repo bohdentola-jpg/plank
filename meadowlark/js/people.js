@@ -18,6 +18,7 @@ export const FAMILIES = [
     members: [
       P('Maeve', 38, 'Mother', L('adult', 0, 'copper', 'bun', 'apron', 'indigo', 'indigo', { pattern: 'calico' }), SK(1, 3, 0, 1, 2), 'dreamer'),
       P('Declan', 40, 'Father', L('adult', 1, 'umber', 'short', 'suspenders', 'cream', 'walnut', { pattern: 'stripe', accent: 'indigo', hat: 'cap', hatColor: 'slate', beard: 'moustache' }), SK(1, 0, 3, 1, 1), 'singer'),
+      P('Cormac', 27, 'Uncle', L('adult', 0, 'copper', 'curly', 'vest', 'cream', 'slate', { accent: 'moss', hat: 'cap', hatColor: 'walnut', beard: 'stubble' }), SK(2, 0, 2, 2, 2), 'quick', { single: true }),
       P('Nora', 16, 'Daughter', L('youth', 0, 'auburn', 'long', 'dress', 'sage', 'sage', { pattern: 'plaid', hat: 'ribbon', accent: 'mustard' }), SK(1, 1, 0, 2, 2), 'curious'),
       P('Finn', 9, 'Son', L('child', 0, 'copper', 'curly', 'overalls', 'madder', 'indigo', { pattern: 'stripe', accent: 'cream' }), SK(0, 0, 1, 2, 1), 'quick'),
       P('Gran Brigid', 69, 'Grandmother', L('elder', 0, 'white', 'bun', 'skirt', 'plum', 'charcoal', { shawl: 'moss', glasses: true }), SK(2, 3, 0, 1, 3), 'stubborn'),
