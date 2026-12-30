@@ -349,27 +349,27 @@ export class World {
   setFlowers(season) { this.flowers.mesh.visible = Math.floor(season) % 4 !== 3; }
 
   // ---- finding a way ----
-  path(x0, z0, x1, z1, reach = 0) {
+  path(x0, z0, x1, z1, reach = 0, road = 0) { // road: keep to it, as wagons must
     const bl = this.block; let s = this.cell(x0, z0), e = this.cell(x1, z1); if (s < 0 || e < 0) return null;
     if (bl[s]) s = this.near(s); if (bl[e] && !reach) e = this.near(e); if (s < 0 || e < 0) return null;
     const ex = e % GW, ez = (e / GW) | 0, g = (this._g ||= new Float32Array(GW * GH)), from = (this._f ||= new Int32Array(GW * GH)), mark = (this._m ||= new Uint32Array(GW * GH)), id = (this._id = (this._id || 0) + 1);
     const hp = [], hf = []; const push = (n, f) => { let i = hp.length; hp.push(n); hf.push(f); while (i) { const p = (i - 1) >> 1; if (hf[p] <= f) break; hp[i] = hp[p]; hf[i] = hf[p]; i = p; } hp[i] = n; hf[i] = f; };
     const pop = () => { const r = hp[0], n = hp.pop(), f = hf.pop(), L = hp.length; if (L) { let i = 0; for (;;) { let c = i * 2 + 1; if (c >= L) break; if (c + 1 < L && hf[c + 1] < hf[c]) c++; if (hf[c] >= f) break; hp[i] = hp[c]; hf[i] = hf[c]; i = c; } hp[i] = n; hf[i] = f; } return r; };
-    const h = (n) => { const dx = Math.abs((n % GW) - ex), dz = Math.abs(((n / GW) | 0) - ez); return (dx + dz - 0.586 * Math.min(dx, dz)) * 1.35; };
+    const h = (n) => { const dx = Math.abs((n % GW) - ex), dz = Math.abs(((n / GW) | 0) - ez); return (dx + dz - 0.586 * Math.min(dx, dz)) * (road ? 1 : 1.35); };
     g[s] = 0; from[s] = -1; mark[s] = id; push(s, h(s)); let it = 0, best = s, bh = h(s); const rr = reach / CELL, done = (n) => { const dx = (n % GW) - ex, dz = ((n / GW) | 0) - ez; return n === e || (reach && dx * dx + dz * dz <= rr * rr); };
-    while (hp.length && it++ < 60000) {
+    while (hp.length && it++ < (road ? 300000 : 60000)) {
       const n = pop(); if (done(n)) { best = n; bh = 0; break; } const hn = h(n); if (hn < bh) { bh = hn; best = n; }
       const nx = n % GW, nz = (n / GW) | 0;
       for (let k = 0; k < 8; k++) {
         const dx = DX[k], dz = DZ[k], x = nx + dx, z = nz + dz; if (x < 0 || z < 0 || x >= GW || z >= GH) continue; const m = z * GW + x; if (bl[m]) continue;
         if (dx && dz && (bl[nz * GW + x] || bl[z * GW + nx])) continue;
-        const wx = (x + 0.5) * CELL, wz = (z + 0.5) * CELL, c = g[n] + (dx && dz ? 1.414 : 1) * (this.tiles[(wz | 0) * W + (wx | 0)] ? 1.5 : 1) * (it > 400 && roadD(wx, wz) > 3 ? 1.25 : 1);
+        const wx = (x + 0.5) * CELL, wz = (z + 0.5) * CELL, c = g[n] + (dx && dz ? 1.414 : 1) * (this.tiles[(wz | 0) * W + (wx | 0)] ? 1.5 : 1) * (road ? 1 + Math.min(6, Math.max(0, roadD(wx, wz) - 0.9) * 3) : it > 400 && roadD(wx, wz) > 3 ? 1.25 : 1);
         if (mark[m] === id && g[m] <= c) continue; mark[m] = id; g[m] = c; from[m] = n; push(m, c + h(m));
       }
     }
     if (best === s) return done(s) ? [] : null; const out = []; for (let n = best; n !== s && n >= 0; n = from[n]) out.push([((n % GW) + 0.5) * CELL, (((n / GW) | 0) + 0.5) * CELL]); out.reverse();
     const slim = []; let ax = x0, az = z0, i = 0; // pull the string tight
-    while (i < out.length) { let j = Math.min(out.length - 1, i + 14); while (j > i && !this.clear(ax, az, out[j][0], out[j][1])) j--; slim.push(out[j]); [ax, az] = out[j]; i = j + 1; }
+    if (road) { const r = out.filter((_, k) => k % 3 === 0 || k === out.length - 1); r.ok = bh === 0; return r; } while (i < out.length) { let j = Math.min(out.length - 1, i + 14); while (j > i && !this.clear(ax, az, out[j][0], out[j][1])) j--; slim.push(out[j]); [ax, az] = out[j]; i = j + 1; }
     slim.ok = bh === 0 || done(best); return slim;
   }
   near(c) { const x = c % GW, z = (c / GW) | 0; for (let r = 1; r < 14; r++) for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) { if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue; const a = x + dx, b = z + dz; if (a >= 0 && b >= 0 && a < GW && b < GH && !this.block[b * GW + a]) return b * GW + a; } return -1; }

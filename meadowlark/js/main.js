@@ -20,7 +20,7 @@ const { G } = sim;
 let land = null;
 export function freshWorld() {
   sim.clearActors(); for (const k of Object.keys(G.houses)) sim.unplace(k); G.beasts = []; G.flies = []; G.larks = []; G.lines = []; G.extras = []; G.nbCrops = []; G.inside = null; G.marker = null; G.special = null; G.only = false; G.practice = null; G.event = null; G.spots = null;
-  if (land) { G.stage.scene.remove(land); land.traverse((m) => { m.geometry?.dispose(); if (m.material) for (const q of [m.material].flat()) { q.map?.dispose?.(); q.dispose(); } m.customDepthMaterial?.dispose(); }); } land = new THREE.Group(); G.stage.scene.add(land); G.world = new World(land); lastTree = [-99, -99, 0]; sim.buildBridges();
+  if (land) { G.stage.scene.remove(land); land.traverse((m) => { m.geometry?.dispose(); if (m.material) for (const q of [m.material].flat()) { q.map?.dispose?.(); q.dispose(); } m.customDepthMaterial?.dispose(); }); } land = new THREE.Group(); G.stage.scene.add(land); G.world = new World(land); sim.buildBridges();
 }
 export function settle() { // put the saved homestead on the land
   if (S.plot) { const p = PLOTS.find((q) => q.id === S.plot); sim.buildFences(p, 'homefence', S.house.fences); sim.buildHome(); sim.buildBarn(); sim.place('homewell', makeWell(), p.well[0], p.well[1], { blocks: [[-1, -1, 1, 1]], type: 'well', clear: [-1.4, -1.4, 1.4, 1.4] }); sim.buildProps(); }
@@ -29,12 +29,12 @@ export function settle() { // put the saved homestead on the land
 import { prop } from './buildings.js'; const makeWell = () => prop('well'); G.fresh = freshWorld; G.settle = settle;
 
 // ---------- frame ----------
-let lastTree = [-99, -99, 0], snow = 0, lastT = 0, slow = 0, frames = 0;
+let snow = 0, lastT = 0, slow = 0, frames = 0;
 export function tick(real) {
   input.update(real); if (S) { sim.step(real); story.update(real); events.update(real); } const hour = (G.hour ?? (S ? S.min / 60 : 9)) % 24, sf = G.seasonF ?? (S ? st.seasonF() : 0.4); G.season = sf; G.rig.update(real); const v = G.rig.v;
   const winter = Math.floor(sf) % 4 === 3 ? 1 : 0, wantSnow = winter ? clamp(((sf % 1) * 12 + 0.6) / 1.6) : 0; snow = Math.abs(wantSnow - snow) > 0.4 ? wantSnow : lerp(snow, wantSnow, real); shared.uSnow.value = snow; const w = S?.weather; G.light.gloom = lerp(G.light.gloom, w === 'storm' ? 1 : w === 'rain' ? 0.8 : w === 'fog' ? 0.7 : w === 'snow' ? 0.55 : w === 'cloud' ? 0.4 : 0, real * 0.8); G.light.cloud = w === 'sun' ? 0.3 : 0.6; G.light.update(hour, sf, snow, v); if (w === 'fog') { G.stage.scene.fog.near = 12; G.stage.scene.fog.far = 58; } if (G.flash > 0) G.stage.grade.expo *= 1 + G.flash * 3;
   G.sky.mesh.position.copy(G.stage.cam.position); G.world.setSeason(sf); G.world.setFlowers(sf);
-  const tr = v.pitch < 0.42 ? 118 : 76; if (Math.abs(v.x - lastTree[0]) + Math.abs(v.z - lastTree[1]) > 7 || tr !== lastTree[2]) { lastTree = [v.x, v.z, tr]; G.world.refreshTrees(v.x, v.z, tr); }
+  const tr = v.pitch < 0.42 ? 118 : 76; G.world.refreshTrees(v.x, v.z, tr);
   for (const a of G.actors.values()) a.draw(); if (S) sim.drawDyn(); let o = null; if (S && !G.cine && !U.blocking() && !G.noHud) { const a = sim.active(); o = a && (!a.work || a.fish) ? sim.options() : null; const h = G.hl; if (o?.tile) { h.visible = true; h.position.set(o.x, G.world.groundY(o.x, o.z) + 0.05, o.z); } else h.visible = false; if (S.min % 1 < 0.2) U.hot(); } else G.hl.visible = false; U.frame(o, G.rig, G.stage); U.floatTick(real, G.rig, G.stage); G.stage.render(); audio.update(real);
 }
 function loop(t) {

@@ -26,6 +26,8 @@ export function icon(name) { let u = urls.get(name); if (!u) { u = gridOf(name).
 export function forget(prefix) { for (const k of [...slots.keys()]) if (k.startsWith(prefix)) { slots.delete(k); grids.delete(k); urls.delete(k); } }
 const extra = new Map(); // procedurally made goods register a drawing here
 export const registerArt = (name, fn) => extra.set(name, fn);
+registerArt('fx:cord', () => { const G = new Grid(6, 2); G.row(0, 0, 5, '#4a3a30'); G.row(1, 0, 5, '#2e231d'); return G; });
+['#e8b24a', '#d9694a', '#8fb0a0', '#efe0b6'].forEach((c, i) => registerArt('fx:lantern:' + i, () => { const G = new Grid(9, 12), t = tone(c); G.rect(4, 0, 1, 1, '#2e231d'); G.rect(3, 1, 3, 1, '#4a3a30'); for (let y = 2; y < 10; y++) { const w = y === 2 || y === 9 ? 3 : 4; G.row(y, 4 - w, 4 + w, (x) => (Math.abs(x - 4) < 2 && y > 3 && y < 8 ? '#fff3c4' : (y % 2 ? t.l : t.m))); } G.rect(3, 10, 3, 1, '#4a3a30'); G.set(4, 11, t.d); return G; }));
 
 function make(name) {
   if (extra.has(name)) return extra.get(name)();

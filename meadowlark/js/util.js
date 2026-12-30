@@ -63,3 +63,5 @@ export const bus = {
   on(e, f) { (listeners[e] ||= []).push(f); return () => { listeners[e] = listeners[e].filter((g) => g !== f); }; },
   emit(e, d) { for (const f of listeners[e] || []) f(d); },
 };
+
+export const fams = (n) => n + (/(s|x|z|ch|sh)$/i.test(n) ? 'es' : 's'); // the Reyeses, the Hallorans

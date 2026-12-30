@@ -1,5 +1,5 @@
 // The ledger: everything that is saved, and the rules for changing it.
-import { RNG, R, clamp, cap, bus, strHash, money } from './util.js';
+import { RNG, R, clamp, cap, bus, strHash, money, fams } from './util.js';
 import { ITEMS, CROPS, FLAVOURS, SEASONS, SEASON_DAYS, isFood } from './items.js';
 import { FAMILIES, NPCS, RUMOURS } from './people.js';
 
@@ -28,7 +28,7 @@ export function newGame(fam, plot = null) {
     weather: 'sun', tomorrow: 'sun', events: {}, diary: [], tut: 0, flags: {}, sel: 'hand', stats: { harvested: 0, cooked: 0, sold: 0, earned: 0, chopped: 0, fish: 0 }, seen: Date.now(), pet: true, tintypes: [],
   };
   for (const id in NPCS) s.npc[id] = { f: 0, met: false, chat: 0, gift: 0 };
-  for (const n of near) n.members.forEach((m) => (s.npc[m.id] = { f: 4, met: false, chat: 0, gift: 0 }));
+  for (const n of s.neighbours) n.members.forEach((m) => (s.npc[m.id] = { f: 4, met: false, chat: 0, gift: 0 }));
   setState(s); rollCraving(); return s;
 }
 
@@ -44,6 +44,7 @@ export function pay(cost) { if (!has(cost)) return false; for (const [k, n] of O
 export function earn(c) { S.money += c; if (c > 0) S.stats.earned += c; bus.emit('money', c); }
 export const iconName = (id) => (id.startsWith('seed_') ? 'seed:' + id.slice(5) : S?.made[id] ? 'made:' + id : 'item:' + id);
 export const foodList = () => Object.keys(S.stores).filter((k) => isFood(item(k)) || item(k)?.kind === 'dish').map((k) => [k, S.stores[k]]);
+export const suppers = () => Math.floor(larder() / Math.max(1, Math.ceil(S.family.length / 2)));
 export const larder = () => foodList().reduce((a, [k, n]) => a + n * (item(k).kind === 'dish' ? 3 : item(k).kind === 'staple' ? 0.5 : 1), 0);
 
 // ---------- people ----------
@@ -198,7 +199,7 @@ export function newDay() {
   const eaters = S.family.length; let meals = 0, joy = 0; const best = foodList().sort((a, b) => (item(b[0]).kind === 'dish') - (item(a[0]).kind === 'dish') || (item(b[0]).stars || 0) - (item(a[0]).stars || 0)); const need = Math.ceil(eaters / 2), ate = [];
   for (const [k] of best) { while (meals < need && count(k)) { const it = item(k); if (it.kind === 'dish' && it.keep) break; if (it.kind === 'staple' && k !== 'salt') break; take(k); meals += it.kind === 'dish' ? 2 : 0.7; joy += it.kind === 'dish' ? it.joy || 4 : 1; ate.push(it.name); } if (meals >= need) break; }
   const winter = seasonOf(S.day) === 3; let warm = true; if (winter) { const w = Math.min(count('wood'), S.house.roof > 1 ? 2 : 3); warm = w >= 2; take('wood', w); }
-  const fed = meals >= need * 0.6; if (!fed && S.day > 4) { if (S.day - (S.flags.basket || 0) > 4) { S.flags.basket = S.day; give('potato', 3, true); give('flour', 2, true); notes.push({ k: 'basket', t: `The larder was bare, so ${S.neighbours[0]?.surname ? 'the ' + S.neighbours[0].surname + 's' : 'a neighbour'} left a basket on the step. Potatoes, flour, and no note.` }); } else notes.push({ k: 'thin', t: 'A thin supper. Everyone’s moving slower this morning.' }); }
+  const fed = meals >= need * 0.6; if (!fed && S.day > 4) { if (S.day - (S.flags.basket || 0) > 4) { S.flags.basket = S.day; give('potato', 3, true); give('flour', 2, true); notes.push({ k: 'basket', t: `The larder was bare, so ${S.neighbours[0]?.surname ? 'the ' + fams(S.neighbours[0].surname) : 'a neighbour'} left a basket on the step. Potatoes, flour, and no note.` }); } else notes.push({ k: 'thin', t: 'A thin supper. Everyone’s moving slower this morning.' }); }
   if (winter && !warm) notes.push({ k: 'cold', t: 'No wood for the stove last night. The water froze in the jug.' });
   for (const m of S.family) { m.energy = clamp(m.energy + (S.house.beds ? 85 : 62) + (fed ? 10 : -22) + (warm ? 0 : -22), 25, 100); m.mood = clamp(m.mood + (fed ? joy / 3 : -8) + (warm ? 0 : -6) + (S.family.some((q) => q.trait === 'singer') ? 2 : 0) + (S.house.garden ? 1 : 0) + (S.house.porch ? 1 : 0) - 3, 10, 100); }
   if (ate.length) notes.push({ k: 'supper', t: `Supper was ${[...new Set(ate)].slice(0, 2).join(' and ')}.` });
