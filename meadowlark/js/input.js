@@ -34,7 +34,7 @@ const groundAt = (e) => G.rig.pick(e.clientX, e.clientY, G.stage, (x, z) => Math
 cv.addEventListener('contextmenu', (e) => e.preventDefault());
 cv.addEventListener('pointerdown', (e) => {
   if (e.pointerType !== 'mouse') U.setDevice('touch'); else U.setDevice('key'); G.wake?.(); try { cv.setPointerCapture(e.pointerId); } catch { /* fine */ } const p = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t: performance.now(), b: e.button, touch: e.pointerType !== 'mouse' }; pts.set(e.pointerId, p); if (I.ptr) { I.ptr('down', e, groundAt(e)); return; } if (G.cine) { G.skip?.(); return; } if (!playing()) return;
-  if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = dist(a.x, a.y, b.x, b.y); if (!stick) dest = null; return; } if (p.touch && e.clientX < innerWidth * 0.46 && !stick) { p.zone = 1; return; } if (!p.touch && e.button === 0) { pointerHeld = p; tap(e); }
+  if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = dist(a.x, a.y, b.x, b.y); if (!stick) { dest = null; a.zone = b.zone = 0; } return; } if (p.touch && e.clientX < innerWidth * 0.46 && !stick) { p.zone = 1; return; } if (!p.touch && e.button === 0) { pointerHeld = p; tap(e); }
 });
 cv.addEventListener('pointermove', (e) => {
   const p = pts.get(e.pointerId); if (I.ptr) { if (p || e.pointerType === 'mouse') I.ptr('move', e, groundAt(e)); return; } if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; if (!playing()) return; const far = dist(p.x, p.y, p.x0, p.y0);

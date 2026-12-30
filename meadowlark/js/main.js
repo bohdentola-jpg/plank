@@ -50,9 +50,16 @@ addEventListener('visibilitychange', () => { if (document.visibilityState === 'h
 bus.on('job', () => { sim.buildHome; }); bus.on('built', (w) => { if (w.id.startsWith('barn')) sim.buildBarn(); else if (w.id === 'fences') sim.buildFences(sim.plot(), 'homefence', true); else sim.buildHome(); });
 G.wake = () => audio.start();
 
+// Where the page can be swapped for a newer one mid-game, carry the homestead across.
+async function handover() {
+  const hot = globalThis.claude?.hot; if (!hot?.snapshot) return; const take = (d) => { if (d?.s) st.restore(d.slot | 0, d.s); };
+  if (hot.ready) await Promise.race([new Promise((r) => hot.ready((d) => { take(d); r(); })), wait(1500)]); else take(hot.data);
+  hot.snapshot(() => (S?.flags?.begun && !S.demo ? { slot: st.slot, s: { ...JSON.parse(JSON.stringify(S)), seen: Date.now() } } : {}));
+}
+
 async function boot() {
   await Promise.all(['12px Gothic', '12px Holtwood', '12px Script', '12px Standard', 'bold 12px Standard', 'italic 12px Standard', '12px Shadow'].map((f) => document.fonts.load(f).catch(() => {}))); makeTextures(); makeMaterials(); G.stage = new Stage(U.$('#view')); G.rig = new Rig(G.stage.cam); G.sky = makeSky(); G.stage.scene.add(G.sky.mesh); G.light = new Light(G.stage, G.sky); G.rig.floor = (x, z) => G.world.groundY(x, z) - 0.3; const det = st.pref('detail'); if (det) { G.stage.detail = det; G.stage.resize(); } sim.initBatches(); U.setDevice(U.UI.device); audio.init(G);
-  globalThis.__G = G; globalThis.__M = { st, sim, U, input, story, events, audio, tick, THREE, freshWorld, settle, wait }; requestAnimationFrame(loop); await story.title(); if ('serviceWorker' in navigator && location.protocol === 'https:' && !globalThis.claude) navigator.serviceWorker.register('./sw.js').catch(() => {});
+  globalThis.__G = G; globalThis.__M = { st, sim, U, input, story, events, audio, tick, THREE, freshWorld, settle, wait }; requestAnimationFrame(loop); await handover(); await story.title(); if ('serviceWorker' in navigator && location.protocol === 'https:' && !globalThis.claude) navigator.serviceWorker.register('./sw.js').catch(() => {});
 }
 boot().catch((e) => { console.error(e); U.veil.querySelector('span').textContent = 'The axle broke: ' + (/webgl/i.test(e.message) ? 'this browser would not open a 3D (WebGL) view.' : e.message); });
 void seasonOf;

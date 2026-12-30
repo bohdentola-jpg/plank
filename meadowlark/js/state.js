@@ -1,5 +1,5 @@
 // The ledger: everything that is saved, and the rules for changing it.
-import { RNG, R, clamp, cap, bus, strHash, money, fams } from './util.js';
+import { RNG, R, clamp, lerp, cap, bus, strHash, money, fams } from './util.js';
 import { ITEMS, CROPS, FLAVOURS, SEASONS, SEASON_DAYS, isFood } from './items.js';
 import { FAMILIES, NPCS, RUMOURS } from './people.js';
 
@@ -75,7 +75,7 @@ export const RANKS = [['Camp', 0], ['Settlement', 35], ['Hamlet', 90], ['Village
 export const townRank = () => RANKS.reduce((a, [, n], i) => (S.town.prosper >= n ? i : a), 0);
 export function shopStock() {
   const s = seasonOf(S.day), out = []; for (const c of Object.values(CROPS)) if (c.seasons.includes(s) || c.seasons.includes((s + 1) % 4) && dayOf(S.day) > 8) out.push({ id: 'seed_' + c.id, buy: c.seed * 2, cat: 'Seeds' });
-  for (const k of ['flour', 'sugar', 'salt', 'vinegar', 'cinnamon', 'coffee']) out.push({ id: k, buy: ITEMS[k].buy, cat: 'Provisions' }); for (const k of ['nails', 'glass', 'hay', 'cloth', 'ribbon', 'tallow', 'ring']) if (k !== 'ring' || S.flags.courting) out.push({ id: k, buy: ITEMS[k].buy, cat: 'Dry Goods' });
+  for (const k of ['flour', 'sugar', 'salt', 'vinegar', 'cinnamon', 'coffee']) out.push({ id: k, buy: ITEMS[k].buy, cat: 'Provisions' }); for (const k of ['wood', 'stone', 'nails', 'glass', 'hay', 'cloth', 'ribbon', 'tallow', 'ring']) if (k !== 'ring' || S.flags.courting) out.push({ id: k, buy: ITEMS[k].buy || { wood: 14, stone: 18 }[k], cat: 'Dry Goods' });
   const barn = S.barn.fixed, coop = S.props.some((p) => p.t === 'coop'); out.push({ animal: 'hen', name: 'Laying Hen', buy: 120, cat: 'Livestock', need: coop ? null : 'Build a hen house first' }, { animal: 'sheep', name: 'Sheep', buy: 480, cat: 'Livestock', need: barn ? null : 'Mend your barn first' }, { animal: 'cow', name: 'Milk Cow', buy: 850, cat: 'Livestock', need: barn ? null : 'Mend your barn first' }, { animal: 'horse', name: 'Horse & Buckboard', buy: 1800, cat: 'Livestock', need: barn ? (S.animals.some((a) => a.t === 'horse') ? 'One is plenty' : null) : 'Mend your barn first' });
   return out;
 }
@@ -174,12 +174,12 @@ export const YARD = [
 
 // ---------- the town ----------
 export const PROJECTS = {
-  school: { cost: 3200, wood: 0, req: 0, blurb: 'Eleven children in the valley and not one slate between them.', gain: 'Your young ones learn faster, and Miss Whitlock comes to teach.' }, smithy: { cost: 4800, req: 25, blurb: 'The nearest anvil is two days off.', gain: 'Better tools: water, till and chop more at a stroke. Brings Silas Boone.' }, museum: { cost: 6000, req: 45, blurb: 'A room for all the odd things folks keep turning up.', gain: 'Donate fossils, minerals, fish and flowers. Brings Professor Finch.' }, tearoom: { cost: 6500, req: 80, blurb: 'Mateo is baking in a tent. It’s undignified for everyone.', gain: 'Dishes sell for more, and a warm place to court.' }, post: { cost: 7000, req: 110, blurb: 'Hattie keeps the letters in her hat.', gain: 'Mail orders from back East that pay handsomely.' }, bandstand: { cost: 5500, req: 140, blurb: 'Eight posts, a roof, and somewhere to be on a Saturday.', gain: 'A dance every sixth evening. Friendships bloom.' }, livery: { cost: 9000, req: 180, blurb: 'Rose’s horses deserve better than a windbreak.', gain: 'Ride anywhere on the map in a moment.' }, hall: { cost: 15000, req: 250, blurb: 'For meetings, weddings, and disagreeing indoors.', gain: 'Weddings, and a seat at the head of the table.' }, depot: { cost: 28000, req: 360, blurb: 'The railway will stop where there’s something to stop for.', gain: 'Goods ship East; everything sells for more.' },
+  school: { cost: 3200, wood: 0, req: 0, blurb: 'Eleven children in the valley and not one slate between them.', gain: 'Your young ones learn faster, and Miss Whitlock comes to teach.' }, smithy: { cost: 4400, req: 25, blurb: 'The nearest anvil is two days off.', gain: 'Better tools: water, till and chop more at a stroke. Brings Silas Boone.' }, museum: { cost: 7500, req: 55, blurb: 'A room for all the odd things folks keep turning up.', gain: 'Donate fossils, minerals, fish and flowers. Brings Professor Finch.' }, tearoom: { cost: 10500, req: 100, blurb: 'Mateo is baking in a tent. It’s undignified for everyone.', gain: 'Dishes sell for more, and a warm place to court.' }, post: { cost: 13000, req: 150, blurb: 'Hattie keeps the letters in her hat.', gain: 'Mail orders from back East that pay handsomely.' }, bandstand: { cost: 14500, req: 200, blurb: 'Eight posts, a roof, and somewhere to be on a Saturday.', gain: 'A dance every sixth evening. Friendships bloom.' }, livery: { cost: 19000, req: 260, blurb: 'Rose’s horses deserve better than a windbreak.', gain: 'Ride anywhere on the map in a moment.' }, hall: { cost: 30000, req: 340, blurb: 'For meetings, weddings, and disagreeing indoors.', gain: 'Weddings, and a seat at the head of the table.' }, depot: { cost: 52000, req: 450, blurb: 'The railway will stop where there’s something to stop for.', gain: 'Goods ship East; everything sells for more.' },
 };
 export const ORDER = Object.keys(PROJECTS);
 export const openProjects = () => ORDER.filter((k) => !S.town.built[k] && !S.town.ready && S.town.prosper >= PROJECTS[k].req);
 export function donate(k, c) { c = Math.min(c, S.money, PROJECTS[k].cost - (S.town.fund[k] || 0)); if (c <= 0) return 0; earn(-c); S.town.fund[k] = (S.town.fund[k] || 0) + c; S.town.given = (S.town.given || 0) + c; checkFund(k); bus.emit('fund', k); return c; }
-export function checkFund(k) { if (!S.town.ready && !S.town.built[k] && (S.town.fund[k] || 0) >= PROJECTS[k].cost) { let d = Math.max(S.day + 1, 3); while (calendarEvent(d) || calendarEvent(d + 1)) d++; S.town.ready = k; S.town.readyDay = d; bus.emit('funded', k); } }
+export function checkFund(k) { if (!S.town.ready && !S.town.built[k] && (S.town.fund[k] || 0) >= PROJECTS[k].cost) { let d = Math.max(S.day + 1, 3, ...Object.values(S.town.built).map((b) => (b.day || 0) + 7)); while (calendarEvent(d) || calendarEvent(d + 1)) d++; S.town.ready = k; S.town.readyDay = d; bus.emit('funded', k); } }
 
 // ---------- the year’s gatherings ----------
 export const FESTIVALS = { '0:10': 'auction', '1:7': 'picnic', '2:4': 'auction', '2:10': 'fair', '3:8': 'christmas' };
@@ -196,13 +196,15 @@ export function newDay() {
   const open = openProjects()[0]; if (open) { const n = Math.round(110 + S.town.prosper * 1.2 + S.neighbours.reduce((a, b) => a + b.f, 0) * 2 + Object.keys(S.town.built).length * 60); S.town.fund[open] = Math.min(PROJECTS[open].cost, (S.town.fund[open] || 0) + n); checkFund(open); } S.town.prosper += 1.2 + Object.keys(S.town.built).length * 0.8;
   for (const n of S.neighbours) { n.stage += 0.09 + n.f * 0.0006; n.f = S.npc[n.members[0].id] ? Math.max(...n.members.map((m) => S.npc[m.id].f)) : n.f; }
   // supper happened last night: feed the table
-  const eaters = S.family.length; let meals = 0, joy = 0; const best = foodList().sort((a, b) => (item(b[0]).kind === 'dish') - (item(a[0]).kind === 'dish') || (item(b[0]).stars || 0) - (item(a[0]).stars || 0)); const need = Math.ceil(eaters / 2), ate = [];
+  const eaters = S.family.length, had = S.supper || []; let meals = 0, joy = 0; const best = foodList().sort((a, b) => (item(b[0]).kind === 'dish') - (item(a[0]).kind === 'dish') || (item(b[0]).stars || 0) - (item(a[0]).stars || 0)); const need = Math.ceil(eaters / 2), ate = [];
   for (const [k] of best) { while (meals < need && count(k)) { const it = item(k); if (it.kind === 'dish' && it.keep) break; if (it.kind === 'staple' && k !== 'salt') break; take(k); meals += it.kind === 'dish' ? 2 : 0.7; joy += it.kind === 'dish' ? it.joy || 4 : 1; ate.push(it.name); } if (meals >= need) break; }
   const winter = seasonOf(S.day) === 3; let warm = true; if (winter) { const w = Math.min(count('wood'), S.house.roof > 1 ? 2 : 3); warm = w >= 2; take('wood', w); }
   const fed = meals >= need * 0.6; if (!fed && S.day > 4) { if (S.day - (S.flags.basket || 0) > 4) { S.flags.basket = S.day; give('potato', 3, true); give('flour', 2, true); notes.push({ k: 'basket', t: `The larder was bare, so ${S.neighbours[0]?.surname ? 'the ' + fams(S.neighbours[0].surname) : 'a neighbour'} left a basket on the step. Potatoes, flour, and no note.` }); } else notes.push({ k: 'thin', t: 'A thin supper. Everyone’s moving slower this morning.' }); }
   if (winter && !warm) notes.push({ k: 'cold', t: 'No wood for the stove last night. The water froze in the jug.' });
-  for (const m of S.family) { m.energy = clamp(m.energy + (S.house.beds ? 85 : 62) + (fed ? 10 : -22) + (warm ? 0 : -22), 25, 100); m.mood = clamp(m.mood + (fed ? joy / 3 : -8) + (warm ? 0 : -6) + (S.family.some((q) => q.trait === 'singer') ? 2 : 0) + (S.house.garden ? 1 : 0) + (S.house.porch ? 1 : 0) - 3, 10, 100); }
-  if (ate.length) notes.push({ k: 'supper', t: `Supper was ${[...new Set(ate)].slice(0, 2).join(' and ')}.` });
+  S.supper = [...new Set(ate)]; const same = ate.length && had.length && S.supper.every((q) => had.includes(q)); // a glad house: a good table, a varied one, and a few comforts
+  const comfort = clamp(38 + (fed ? Math.min(34, (joy / need) * 7) : -14) - (same ? 9 : 0) + (warm ? 0 : -12) + (S.house.stove ? 4 : 0) + (S.house.beds ? 6 : 0) + (S.house.porch ? 5 : 0) + (S.house.garden ? 5 : 0) + (S.house.wing ? 4 : 0) + (S.family.some((q) => q.trait === 'singer') ? 5 : 0) + Math.min(5, S.town.prosper / 60), 10, 100);
+  for (const m of S.family) { m.energy = clamp(m.energy + (S.house.beds ? 85 : 62) + (fed ? 10 : -22) + (warm ? 0 : -22), 25, 100); m.mood = clamp(lerp(m.mood, comfort, 0.4), 10, 100); }
+  if (ate.length) notes.push({ k: 'supper', t: `Supper was ${S.supper.slice(0, 2).join(' and ')}${same ? ', again. A change would be welcome' : ''}.` });
   if (S.town.built.post && !S.orders.length && S.day % 4 === 0) addOrder(); S.orders = S.orders.filter((o) => { if (o.due >= S.day) return true; notes.push({ k: 'order', t: 'A mail order went unfilled. They’ll write again.' }); return false; });
   if (S.diary.length > 60) S.diary.length = 60; bus.emit('newday', notes); return notes;
 }
@@ -216,6 +218,7 @@ const mem = {}; const ls = { get(k) { try { return localStorage.getItem(k); } ca
 export function save() { if (!S || !S.flags.begun) return; S.seen = Date.now(); ls.set(KEY + slot, JSON.stringify(S)); }
 export function peek(n) { try { const s = JSON.parse(ls.get(KEY + n)); return s && s.v === 1 ? s : null; } catch { return null; } }
 export function load(n) { const s = peek(n); if (!s) return null; slot = n; setState(s); return s; }
+export function restore(n, s) { const p = peek(n); if (s?.v === 1 && (!p || (p.seen || 0) <= s.seen)) ls.set(KEY + n, JSON.stringify(s)); } // handed over from the page this one replaces
 export const erase = (n) => ls.del(KEY + n);
 export const pref = (k, v) => (v === undefined ? JSON.parse(ls.get('meadowlark.pref.' + k) || 'null') : ls.set('meadowlark.pref.' + k, JSON.stringify(v)));
 
