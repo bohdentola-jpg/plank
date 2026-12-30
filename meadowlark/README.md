@@ -60,4 +60,4 @@ The game saves by itself in the browser you play in, in three volumes. Clearing 
 | `js/sim.js` | Who does what, the field, the animals |
 | `js/tunes.js`, `js/audio.js` | The music and the band that plays it |
 
-Three.js is included under its MIT licence (`vendor/three.LICENSE`).
+Three.js is included under its MIT licence (`vendor/three.LICENSE`). The typefaces are Holtwood One SC, League Gothic, Old Standard TT and Vast Shadow (SIL Open Font License) and Homemade Apple (Apache License 2.0). The tunes are arranged in code from traditional, public-domain melodies alongside original ones.
