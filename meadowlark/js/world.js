@@ -325,14 +325,14 @@ export class World {
     const tex = texture(c, false); tex.colorSpace = THREE.NoColorSpace;
     const low = matchMedia('(pointer: coarse)').matches, max = low ? 13000 : 20000;
     this.grass = new Batch(max, { tex, ramp: 'uGrass' }); this.flowers = new Batch(4200);
-    this.grassCells = new Map(); this.flowerCells = new Map();
+    this.grassCells = new Map(); this.flowerCells = new Map(); this.bare = new Set();
     const put = (map, x, z, i) => { const k = (z | 0) * W + (x | 0); let a = map.get(k); if (!a) map.set(k, (a = [])); a.push(i); };
     const blooms = [['#f4efe0', '#e6b93c'], ['#e6b93c', '#8a5a24'], ['#9a86c8', '#f0d060'], ['#d8707c', '#f4e0a0'], ['#7f9fdc', '#f4efe0']];
     this.bloomArt = blooms.map(([a, b], i) => { const G = new Grid(7, 10), l = tone('#6a9a45'); G.line(3, 9, 3, 4, l.d); G.set(2, 7, l.m); G.set(4, 6, l.l); G.rect(2, 1, 3, 3, a); G.set(3, 0, a); G.set(3, 4, a); G.set(1, 2, a); G.set(5, 2, a); G.set(3, 2, b); return [`bloom${i}`, G]; });
     import('./atlas.js').then((at) => {
       for (const [n, G] of this.bloomArt) at.registerArt(n, () => G);
       const r2 = new RNG(91);
-      for (let i = 0; i < 9000 && this.flowers.n < 3000; i++) { const x = r2.range(4, W - 4), z = r2.range(3, H - 3), pd = roadD(x, z), rd = riverD(x, z); const patch = noise2(x / 7, z / 7, 61), lark = rectOut(x, z, PLOTS[1].rect) < 3 ? 0.14 : 0; if (patch < 0.62 - lark || pd < 2.4 || rd < 7 || this.blockedAt(x, z)) continue; const b = Math.floor(noise2(x / 14, z / 14, 33) * 5 + r2.next() * 1.6) % 5; put(this.flowerCells, x, z, this.flowers.add(`bloom${b}`, x, this.groundY(x, z) - 0.04, z, { s: 1 / 17, sway: 0.12 })); }
+      for (let i = 0; i < 9000 && this.flowers.n < 3000; i++) { const x = r2.range(4, W - 4), z = r2.range(3, H - 3), pd = roadD(x, z), rd = riverD(x, z); const patch = noise2(x / 7, z / 7, 61), lark = rectOut(x, z, PLOTS[1].rect) < 3 ? 0.14 : 0; if (patch < 0.62 - lark || pd < 2.4 || rd < 7 || this.blockedAt(x, z) || this.bare.has((z | 0) * W + (x | 0))) continue; const b = Math.floor(noise2(x / 14, z / 14, 33) * 5 + r2.next() * 1.6) % 5; put(this.flowerCells, x, z, this.flowers.add(`bloom${b}`, x, this.groundY(x, z) - 0.04, z, { s: 1 / 17, sway: 0.12 })); }
       for (let i = 0; i < riverLine.length; i++) { const [x, z] = riverLine[i]; if (x < 2 || x > W - 2) continue; for (let k = 0; k < 2; k++) { const a = r2.range(0, 6.28), px = x + Math.cos(a) * 5.7, pz = z + Math.sin(a) * 5.7, rd = riverD(px, pz); if (rd < 4.6 || rd > 6.2 || roadD(px, pz) < 3 || r2.next() < 0.35) continue; this.flowers.add(`flora:reeds:${r2.int(0, 2)}`, px, this.groundY(px, pz) - 0.1, pz, { s: 1 / 15, sway: 0.16 }); } }
       this.flowers.commit();
     });
@@ -345,7 +345,7 @@ export class World {
     }
     this.grass.commit(); this.scene.add(this.grass.mesh, this.flowers.mesh);
   }
-  clearGrass(x0, z0, x1, z1) { for (let z = Math.floor(z0); z < z1; z++) for (let x = Math.floor(x0); x < x1; x++) { const k = z * W + x; for (const [m, b] of [[this.grassCells, this.grass], [this.flowerCells, this.flowers]]) { const a = m.get(k); if (a) { a.forEach((i) => b.hide(i)); m.delete(k); } } } }
+  clearGrass(x0, z0, x1, z1) { for (let z = Math.floor(z0); z < z1; z++) for (let x = Math.floor(x0); x < x1; x++) { const k = z * W + x; this.bare.add(k); for (const [m, b] of [[this.grassCells, this.grass], [this.flowerCells, this.flowers]]) { const a = m.get(k); if (a) { a.forEach((i) => b.hide(i)); m.delete(k); } } } }
   setFlowers(season) { this.flowers.mesh.visible = Math.floor(season) % 4 !== 3; }
 
   // ---- finding a way ----

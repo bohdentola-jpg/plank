@@ -59,7 +59,7 @@ export const loveOf = (a, b) => (S.love[loveKey(a, b)] ||= { v: 0, stage: 0 });
 export const sweetheart = (mid) => Object.entries(S.love).find(([k, l]) => k.startsWith(mid + '>') && l.stage >= 2)?.[0].split('>')[1];
 
 // ---------- the general store ----------
-export function rollCraving() { const o = [...FLAVOURS.map((f) => ({ k: 'flavour', v: f, t: f })), { k: 'tag', v: 'pie', t: 'pie of any sort' }, { k: 'tag', v: 'craft', t: 'handmade things' }, { k: 'tag', v: 'fish', t: 'river fish' }, { k: 'tag', v: 'preserve', t: 'preserves' }, { k: 'tag', v: 'bread', t: 'good bread' }]; S.craving = { ...R.pick(o), until: S.day + 3 }; }
+export function rollCraving() { const o = [...FLAVOURS.map((f) => ({ k: 'flavour', v: f, t: 'anything ' + f })), { k: 'tag', v: 'pie', t: 'pie of any sort' }, { k: 'tag', v: 'craft', t: 'handmade things' }, { k: 'tag', v: 'fish', t: 'river fish' }, { k: 'tag', v: 'preserve', t: 'preserves' }, { k: 'tag', v: 'bread', t: 'good bread' }]; S.craving = { ...R.pick(o), until: S.day + 3 }; }
 export function craved(it) { const c = S.craving; if (!c || !it) return false; if (c.k === 'tag') return it.kind === c.v || it.tag === c.v || (it.tags || []).includes(c.v); const f = it.flavour; if (!f) return false; const i = FLAVOURS.indexOf(c.v), m = Math.max(...f); return f[i] >= 2 && f[i] >= m; }
 export function priceOf(id, extra = 0) {
   const it = item(id); if (!it) return 0; const sat = (S.market[id] || 0) + extra; let p = it.sell;
