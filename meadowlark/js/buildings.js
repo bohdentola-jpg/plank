@@ -56,15 +56,15 @@ export class Builder {
   done() { return this.into(new THREE.Group()); }
 }
 export function dispose(o) { o.traverse((m) => { if (m.geometry) m.geometry.dispose(); if (m.userData.own) { m.material.map?.dispose(); m.material.dispose(); } }); o.parent?.remove(o); }
-function sign(text, x, y, z, w, h, o = {}) {
+export function sign(text, x, y, z, w, h, o = {}) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), bendMat(new THREE.MeshLambertMaterial({ map: signTexture(text, { w: Math.round(w * 26), h: Math.round(h * 26), ...o }) }), null, 'sign'));
   m.position.set(x, y, z); m.userData.own = true; m.receiveShadow = true; if (o.ry) m.rotation.y = o.ry; return m;
 }
-const TRIM = '#efe6d2';
+export const TRIM = '#efe6d2';
 
 // ---- parts ----
 // a run of wall with openings [centre, width, bottom, top]
-function wall(b, { along = 'x', a0, a1, at, h, th = 0.28, tex = 'log', row = 0.5, color, gaps = [], miss = 0, y0 = 0, from = 0, to = 99, jitter = 0.07 }) {
+export function wall(b, { along = 'x', a0, a1, at, h, th = 0.28, tex = 'log', row = 0.5, color, gaps = [], miss = 0, y0 = 0, from = 0, to = 99, jitter = 0.07 }) {
   const n = Math.round(h / row);
   for (let r = from; r < Math.min(n, to); r++) {
     const y = y0 + r * row; let segs = [[a0, a1]];
@@ -76,7 +76,7 @@ function wall(b, { along = 'x', a0, a1, at, h, th = 0.28, tex = 'log', row = 0.5
   }
   function put(p, q, y, r) { const c = b.jit(color, jitter), ext = tex === 'log' && r % 2 ? 0.12 : 0; const l = q - p + (p === a0 ? ext : 0) + (q === a1 ? ext : 0), m = (p + q) / 2 + ((q === a1 ? ext : 0) - (p === a0 ? ext : 0)) / 2; if (along === 'x') b.box(tex, m, y, at, l, row * 0.985, th, c, { grain: 0 }); else b.box(tex, at, y, m, th, row * 0.985, l, c, { grain: 2 }); }
 }
-function windowIn(b, x, y, z, w, h, { side = 's', state = 'good', trim = TRIM, box = null } = {}) {
+export function windowIn(b, x, y, z, w, h, { side = 's', state = 'good', trim = TRIM, box = null } = {}) {
   const ew = side === 'e' || side === 'w', o = side === 's' || side === 'e' ? 1 : -1; const P = (t, a, yy, off, ww, hh, dd, c, k) => (ew ? b.box(t, x + off * o, yy, z + a, dd, hh, ww, c, k) : b.box(t, x + a, yy, z + off * o, ww, hh, dd, c, k));
   P(state === 'dead' || state === 'boarded' ? 'dead' : 'glass', 0, y, 0.02, w, h, 0.1);
   if (state === 'boarded') { P('wood', 0, y + h * 0.15, 0.17, w + 0.4, 0.2, 0.06, '#8d7d6a'); P('wood', 0.05, y + h * 0.55, 0.19, w + 0.35, 0.2, 0.06, '#7c6c5b'); return; }
@@ -84,14 +84,14 @@ function windowIn(b, x, y, z, w, h, { side = 's', state = 'good', trim = TRIM, b
   if (state === 'good') { P('wood', 0, y, 0.1, 0.07, h, 0.06, trim); P('wood', 0, y + h / 2 - 0.03, 0.1, w, 0.07, 0.06, trim); }
   if (box) { P('wood', 0, y - 0.42, 0.34, w + 0.1, 0.28, 0.32, '#8a5a38'); for (let i = 0; i < 6; i++) P('plain', -w / 2 + 0.1 + (i * w) / 6, y - 0.16 + (i % 2) * 0.05, 0.34, 0.15, 0.15, 0.18, i % 3 === 0 ? '#6f9a4a' : box[i % box.length]); }
 }
-function gableRoof(b, { w, d, y, rise, over = 0.6, axis = 'x', mode = 'shingle', color = '#8b6a55', cx = 0, cz = 0, th = 0.12 }) {
+export function gableRoof(b, { w, d, y, rise, over = 0.6, axis = 'x', mode = 'shingle', color = '#8b6a55', cx = 0, cz = 0, th = 0.12 }) {
   const run = (axis === 'x' ? d : w) / 2 + over, len = (axis === 'x' ? w : d) + over * 2, ang = Math.atan2(rise, run - over + 0.001), L = run / Math.cos(ang), ridge = y + rise + 0.06;
   const cols = Math.round(len / 0.62), rows = 4, cw = len / cols, rl = L / rows; const ruined = mode === 'ruin', patched = mode === 'patched';
   for (const s of [-1, 1]) {
     if (mode === 'shingle') { for (let j = 0; j < rows; j++) { const q = (j + 0.5) * rl, yy = ridge - q * Math.sin(ang) + (rows - j) * 0.012, off = s * q * Math.cos(ang), c = b.jit(color, 0.05); if (axis === 'x') b.box('shingle', cx, yy, cz + off, len, th, rl + 0.12, c, { mid: 1, rx: s * ang }); else b.box('shingle', cx + off, yy, cz, rl + 0.12, th, len, c, { mid: 1, rz: -s * ang }); } }
     else for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
       const hole = ruined && (b.rng.chance(0.3) || Math.hypot(i - cols * 0.62, (j - 1.4) * 1.4) < 2 && s > 0 || Math.hypot(i - cols * 0.25, (j - 1.2) * 1.4) < 1.4 && s < 0); if (hole) continue;
-      const q = (j + 0.5) * rl, yy = ridge - q * Math.sin(ang) + (rows - j) * 0.02, off = s * q * Math.cos(ang), a = -len / 2 + (i + 0.5) * cw, fresh = patched && b.rng.chance(0.42), c = b.jit(fresh ? '#c79a62' : ruined || patched ? '#8a7c6e' : color, 0.09), sk = ruined ? b.rng.range(-0.08, 0.08) : 0;
+      const q = (j + 0.5) * rl, yy = ridge - q * Math.sin(ang) + (rows - j) * 0.02, off = s * q * Math.cos(ang), a = -len / 2 + (i + 0.5) * cw, c = b.jit(ruined ? '#8a7c6e' : patched ? '#b48a5a' : color, 0.09), sk = ruined ? b.rng.range(-0.08, 0.08) : 0;
       if (axis === 'x') b.box('wood', cx + a, yy, cz + off, cw * 0.96, 0.08, rl + 0.14, c, { mid: 1, rx: s * ang, ry: sk, grain: 2 }); else b.box('wood', cx + off, yy, cz + a, rl + 0.14, 0.08, cw * 0.96, c, { mid: 1, rz: -s * ang, ry: sk, grain: 0 });
     }
     const nr = Math.round(len / 1.5); for (let i = 0; i <= nr; i++) { const a = -len / 2 + 0.3 + (i * (len - 0.6)) / nr, q = L / 2, yy = ridge - 0.14 - q * Math.sin(ang), off = s * q * Math.cos(ang); if (axis === 'x') b.box('wood', cx + a, yy, cz + off, 0.12, 0.14, L, '#7a6248', { mid: 1, rx: s * ang }); else b.box('wood', cx + off, yy, cz + a, L, 0.14, 0.12, '#7a6248', { mid: 1, rz: -s * ang }); }
@@ -99,11 +99,11 @@ function gableRoof(b, { w, d, y, rise, over = 0.6, axis = 'x', mode = 'shingle',
   if (axis === 'x') b.box('wood', cx, ridge - 0.02, cz, len, 0.16, 0.24, ruined ? '#7c6e60' : dark(color, 0.12)); else b.box('wood', cx, ridge - 0.02, cz, 0.24, 0.16, len, ruined ? '#7c6e60' : dark(color, 0.12));
   return { ridge, ang };
 }
-function gableEnds(b, { w, d, y, rise, axis = 'x', tex = 'wood', color, miss = 0, row = 0.34, cx = 0, cz = 0, only = null }) {
+export function gableEnds(b, { w, d, y, rise, axis = 'x', tex = 'wood', color, miss = 0, row = 0.34, cx = 0, cz = 0, only = null }) {
   const n = Math.ceil(rise / row), half = (axis === 'x' ? d : w) / 2, at = (axis === 'x' ? w : d) / 2 - 0.06;
   for (const s of only ? [only] : [-1, 1]) for (let i = 0; i < n; i++) { if (miss && b.rng.chance(miss)) continue; const k = Math.max(0.03, 1 - (i + 0.82) / n), l = half * 2 * k, c = b.jit(color, 0.07), h = Math.min(row, rise - i * row); if (axis === 'x') b.box(tex, cx + s * at, y + i * row, cz, 0.14, h, l, c, { grain: 2 }); else b.box(tex, cx, y + i * row, cz + s * at, l, h, 0.14, c, { grain: 0 }); }
 }
-function chimney(b, x, z, top, { broken = false } = {}) { const n = Math.floor(top / 0.5); for (let i = 0; i < n; i++) { if (broken && i > n * 0.62) break; b.box('stone', x, i * 0.5, z, i < 3 ? 1.5 : 1.05, 0.5, i < 3 ? 1.1 : 0.95, b.jit('#a8a199', 0.06)); } if (!broken) b.box('stone', x, n * 0.5, z, 1.25, 0.2, 1.15, '#8f8983'); else for (let i = 0; i < 6; i++) b.box('rock', x + b.rng.range(-1, 1), 0, z + b.rng.range(0.6, 1.4), 0.4, 0.3, 0.36, b.jit('#a8a199'), { ry: i }); }
+export function chimney(b, x, z, top, { broken = false } = {}) { const n = Math.floor(top / 0.5); for (let i = 0; i < n; i++) { if (broken && i > n * 0.62) break; b.box('stone', x, i * 0.5, z, i < 3 ? 1.5 : 1.05, 0.5, i < 3 ? 1.1 : 0.95, b.jit('#a8a199', 0.06)); } if (!broken) b.box('stone', x, n * 0.5, z, 1.25, 0.2, 1.15, '#8f8983'); else for (let i = 0; i < 6; i++) b.box('rock', x + b.rng.range(-1, 1), 0, z + b.rng.range(0.6, 1.4), 0.4, 0.3, 0.36, b.jit('#a8a199'), { ry: i }); }
 
 // ---- furniture ----
 export const FURN = {
@@ -120,55 +120,6 @@ export const FURN = {
 };
 
 // ---- the homestead ----
-export const HOUSE = { w: 8.4, d: 6.4, h: 2.5, rise: 2.1 };
-export function makeHouse(s, seed = 'home', beds = 3) {
-  const { w, d, h, rise } = HOUSE, b = new Builder(seed), g = new THREE.Group(), roof = new THREE.Group(), front = new THREE.Group(); const hw = w / 2, hd = d / 2;
-  const logc = s.walls ? '#b07f50' : '#8f7f6e', painted = s.paint, tex = painted ? 'clap' : 'log', col = painted || logc, miss = s.walls ? 0 : 0.36;
-  const win = s.windows ? 'good' : 'boarded', wbox = s.garden ? ['#d8707c', '#f4efe0', '#e6b93c'] : null; const doorX = -0.2, front0 = [[doorX, 1.36, -1, 2.05], [-2.7, 1.15, 0.9, 2.0], [2.5, 1.15, 0.9, 2.0]];
-  // foundation & floor
-  for (let i = 0; i < 8; i++) for (const z of [-hd, hd]) b.box('rock', -hw + 0.4 + (i * (w - 0.8)) / 7, -0.15, z, 0.9, 0.32, 0.5, b.jit('#99948c'));
-  for (let i = 0; i < 16; i++) { const x = -hw + 0.4 + (i * (w - 0.7)) / 15.6; if (!s.floor && b.rng.chance(0.2)) continue; b.box('wood', x, 0, 0, 0.5, s.floor ? 0.08 : 0.06, d - 0.4 - (s.floor ? 0 : b.rng.range(0, 1.2)), b.jit(s.floor ? '#b88a58' : '#8a7560', 0.07), { grain: 2 }); }
-  if (!s.floor) b.box('plain', 0, -0.02, 0, w - 0.3, 0.05, d - 0.3, '#5d4634');
-  const common = { tex, color: col, h, miss, row: 0.5 };
-  wall(b, { ...common, a0: -hw, a1: hw, at: -hd, gaps: [[-2, 1, 0.9, 2.0]] });
-  wall(b, { ...common, along: 'z', a0: -hd, a1: hd, at: hw, gaps: [[0.7, 1, 0.9, 2.0]] });
-  wall(b, { ...common, along: 'z', a0: -hd, a1: hd, at: -hw, gaps: s.wing ? [[-1.2, 1.3, -1, 2.05]] : [] });
-  windowIn(b, -2, 0.95, -hd, 1, 1.05, { side: 'n', state: win }); windowIn(b, hw, 0.95, 0.7, 1, 1.05, { side: 'e', state: win, box: wbox });
-  if (painted) for (const x of [-hw, hw]) for (const z of [-hd, hd]) b.box('wood', x, 0, z, 0.34, h, 0.34, TRIM);
-  chimney(b, hw + 0.45, -1.9, h + rise + 0.9, { broken: !s.chimney });
-  // front wall: bottom row always stands, the rest lifts away with the roof
-  const f = new Builder(seed + 'f'); f.rng = new RNG(seed + 'f'); wall(b, { ...common, a0: -hw, a1: hw, at: hd, gaps: front0, to: 1 }); wall(f, { ...common, a0: -hw, a1: hw, at: hd, gaps: front0, from: 1 });
-  for (const x of [-2.7, 2.5]) windowIn(f, x, 0.95, hd, 1.1, 1.05, { state: win, box: wbox });
-  const dc = s.doorColor || (s.door ? '#8a4a34' : '#7d6c5a'); if (s.door) { f.box('wood', doorX, 0.06, hd + 0.02, 1.24, 1.98, 0.14, dc); f.box('wood', doorX, 0.5, hd + 0.1, 1.0, 0.1, 0.06, dark(dc, 0.2)); f.box('wood', doorX, 1.4, hd + 0.1, 1.0, 0.1, 0.06, dark(dc, 0.2)); f.box('plain', doorX + 0.42, 0.95, hd + 0.12, 0.1, 0.12, 0.1, '#d8b45a'); for (const q of [-1, 1]) f.box('wood', doorX + q * 0.72, 0, hd + 0.06, 0.14, 2.15, 0.26, painted ? TRIM : '#7a5638'); f.box('wood', doorX, 2.05, hd + 0.06, 1.6, 0.15, 0.28, painted ? TRIM : '#7a5638'); } else f.box('wood', doorX - 0.35, 0.02, hd + 0.35, 1.2, 1.9, 0.1, dc, { rz: 0.16, ry: 0.5 });
-  // ---- lid ----
-  const r = new Builder(seed + 'r'), mode = s.roof === 0 ? 'ruin' : s.roof === 1 ? 'patched' : 'shingle';
-  gableEnds(r, { w, d, y: h, rise, color: painted || (s.walls ? '#a87a4e' : '#87796a'), miss: s.walls ? 0 : 0.25, tex: painted ? 'clap' : 'wood' });
-  gableRoof(r, { w, d, y: h, rise, mode, color: s.roofColor || '#7d6a62' });
-  if (s.roof) for (const x of [-hw - 0.55, hw + 0.55]) for (const q of [-1, 1]) r.box('wood', x, h + rise / 2 + 0.02, q * (hd / 2 + 0.3), 0.1, 0.2, 4.3, painted ? TRIM : '#7a6248', { mid: 1, rx: q * Math.atan2(rise, hd) });
-  if (s.loft) { const y = h + 0.35, z = hd - 1.35; r.box(painted ? 'clap' : 'wood', 0.6, y, z, 1.9, 1.35, 1.5, painted || '#a87a4e'); windowIn(r, 0.6, y + 0.3, z + 0.76, 0.95, 0.85, {}); gableEnds(r, { w: 1.9, d: 1.6, y: y + 1.35, rise: 0.75, axis: 'z', color: painted || '#a87a4e', cx: 0.6, cz: z, only: 1 }); gableRoof(r, { w: 1.9, d: 2.4, y: y + 1.35, rise: 0.75, over: 0.25, axis: 'z', color: s.roofColor || '#7d6a62', cx: 0.6, cz: z - 0.5 }); }
-  if (s.porch) {
-    for (let i = 0; i < 11; i++) b.box('wood', -hw + 0.4 + i * 0.76, 0, hd + 1, 0.7, 0.1, 1.7, b.jit('#a88058'), { grain: 2 });
-    for (const x of [-hw + 0.1, -1.5, 1.1, hw - 0.1]) { f.box('wood', x, 0.1, hd + 1.7, 0.18, 2.35, 0.18, painted ? TRIM : '#9a6b42'); f.box('wood', x, 2.05, hd + 1.7, 0.5, 0.1, 0.12, painted ? TRIM : '#8a5a38'); }
-    f.box('wood', 0, 2.42, hd + 1.7, w + 0.3, 0.16, 0.2, painted ? TRIM : '#9a6b42'); f.box('shingle', 0, 2.72, hd + 0.95, w + 0.7, 0.12, 2.1, s.roofColor || '#7d6a62', { mid: 1, rx: 0.2 });
-    for (const [p, q] of [[-hw + 0.1, -1.5], [1.1, hw - 0.1]]) { b.box('wood', (p + q) / 2, 0.75, hd + 1.7, q - p, 0.1, 0.1, painted ? TRIM : '#9a6b42'); for (let x = p + 0.3; x < q; x += 0.36) b.box('wood', x, 0.1, hd + 1.7, 0.07, 0.66, 0.07, painted ? TRIM : '#9a6b42'); }
-    FURN.chair(b, 2.7, hd + 0.85, 0); FURN.lamp(f, doorX + 1.1, 1.6, hd + 0.3);
-  }
-  if (s.wing) {
-    const wx = -hw - 2.1, wz = -0.9, ww = 4.2, wd = 4.6; for (let i = 0; i < 8; i++) b.box('wood', wx - 1.8 + i * 0.52, 0, wz, 0.5, 0.08, wd - 0.2, b.jit('#b88a58'), { grain: 2 });
-    wall(b, { ...common, a0: wx - ww / 2, a1: wx + ww / 2, at: wz - wd / 2, h: 2, miss: 0 }); wall(b, { ...common, along: 'z', a0: wz - wd / 2, a1: wz + wd / 2, at: wx - ww / 2, h: 2, miss: 0, gaps: [[wz, 1, 0.7, 1.6]] }); wall(b, { ...common, a0: wx - ww / 2, a1: wx + ww / 2, at: wz + wd / 2, h: 2, to: 1, miss: 0 }); wall(f, { ...common, a0: wx - ww / 2, a1: wx + ww / 2, at: wz + wd / 2, h: 2, from: 1, miss: 0, gaps: [[wx, 1.1, 0.7, 1.7]] });
-    windowIn(f, wx, 0.8, wz + wd / 2, 1.05, 0.95, { state: win, box: wbox }); windowIn(b, wx - ww / 2, 0.8, wz, 1, 0.85, { side: 'w', state: win }); gableEnds(r, { w: ww, d: wd, y: 2, rise: 1.2, color: painted || '#a87a4e', tex: painted ? 'clap' : 'wood', cx: wx, cz: wz, only: -1 }); gableRoof(r, { w: ww + 0.3, d: wd, y: 2, rise: 1.2, over: 0.4, color: s.roofColor || '#7d6a62', cx: wx + 0.2, cz: wz });
-    FURN.bed(b, wx - 1.3, wz - 1, ['#407f7b', '#e9ddc3']); if (beds > 3) FURN.bed(b, wx + 0.1, wz - 1, ['#6f4664', '#dcae48']); FURN.wheel(b, wx - 1.1, wz + 1.5); FURN.rug(b, wx + 0.3, wz + 0.9, 1.8, 1.2, ['#3f5d86', '#e9ddc3', '#a8402f']);
-  }
-  // ---- inside ----
-  FURN.stove(b, 2.75, -2.45, !s.stove); if (s.table) { FURN.table(b, 1.7, 0.35, 2.1, s.garden ? '#a8402f' : null); FURN.chair(b, 1.2, 1.35, Math.PI); FURN.chair(b, 2.2, 1.35, Math.PI); FURN.chair(b, 1.2, -0.65, 0); FURN.chair(b, 2.2, -0.65, 0); }
-  if (s.beds) { FURN.bed(b, -3.4, -1.95, ['#a8402f', '#e9ddc3']); if (!s.wing || beds > 4) FURN.bed(b, -1.95 - 0.1, -1.95, ['#3f5d86', '#dcae48'], 1); if (!s.wing && beds > 2) FURN.bed(b, -3.5, 1.5, ['#566d3e', '#e9ddc3'], 1); } else { b.box('hay', -3.3, 0.05, -2, 1.3, 0.22, 1.9, '#cdb060'); b.box('cloth', -3.3, 0.24, -1.8, 1.1, 0.1, 1.3, '#8c8478'); }
-  FURN.trunk(b, 0.55, -2.65); if (s.bench) FURN.bench(b, -0.95, -2.6); if (s.table) { FURN.rug(b, -1.1, 0.9, 2.4, 1.7); FURN.lamp(b, 1.3, 0.84, 0.2); } if (s.shelf) FURN.shelf(b, hw - 0.45, 2.1, 1.5, 3, true, -1);
-  if (!s.roof) for (let i = 0; i < 7; i++) b.box('wood', b.rng.range(-3, 3), 0.08, b.rng.range(-1, 2.4), 1.5, 0.08, 0.3, b.jit('#8a7c6e'), { ry: b.rng.range(0, 3) });
-  b.into(g); f.into(front); r.into(roof); g.add(front, roof); g.userData = { roof, front };
-  return g;
-}
-export const houseBlocks = (s) => { const w = HOUSE.w / 2, d = HOUSE.d / 2, o = [[-w - 0.2, -d - 0.2, w + 0.2, -d + 0.2], [w - 0.2, -d, w + 0.2, d + 0.2], [-w, d - 0.2, -0.9, d + 0.2], [0.55, d - 0.2, w, d + 0.2], [2, -3, 3.5, -1.95], [w, -2.4, w + 1, -1.4]]; if (s.wing) o.push([-w - 4.4, -3.4, -w, -3], [-w - 4.4, -3.2, -w - 4, 1.6], [-w - 4.4, 1.2, -w, 1.6], [-w - 0.2, -d, -w + 0.2, -1.9], [-w - 0.2, -0.5, -w + 0.2, d], [-w - 4, -3, -w - 2.8, -0.9]); else o.push([-w - 0.2, -d, -w + 0.2, d]); if (s.table) o.push([0.75, -0.1, 2.7, 0.8]); if (s.beds) o.push([-4, -3, -1.5, -1]); if (s.bench) o.push([-1.9, -3, 0, -2.3]); if (s.porch) o.push([-w, d + 1.5, -1.6, d + 1.9], [1, d + 1.5, w, d + 1.9]); return o; };
-
 export function makeBarn(s, seed = 'barn') {
   const b = new Builder(seed), g = new THREE.Group(), w = 7.4, d = 6, h = 3, ruin = !s.fixed, c = ruin ? '#8a7a6c' : s.paint || '#9a4436', t = ruin ? '#7c6e60' : TRIM;
   const vert = (along, a0, a1, at, gaps = []) => { for (let a = a0; a < a1 - 0.1; a += 0.5) { const m = a + 0.25; if (gaps.some(([k, q]) => Math.abs(m - k) < q / 2)) continue; if (ruin && b.rng.chance(0.2)) continue; const hh = h - (ruin ? b.rng.range(0, 0.9) : 0); along === 'x' ? b.box('wood', m, 0, at, 0.48, hh, 0.16, b.jit(c, 0.06), { grain: 1 }) : b.box('wood', at, 0, m, 0.16, hh, 0.48, b.jit(c, 0.06), { grain: 1 }); } };

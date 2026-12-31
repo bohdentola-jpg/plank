@@ -138,7 +138,7 @@ export class Rig {
   }
   follow(z = this.zoom) {
     const ins = this.inside, zz = lerp(z, Math.min(z, 0.42), ins);
-    return { pitch: lerp(lerp(0.2, 0.95, Math.pow(zz, 0.8)), 0.82, ins * 0.8), dist: lerp(lerp(11.5, 46, Math.pow(zz, 1.15)), 17, ins), fov: 32 };
+    return { pitch: lerp(lerp(0.17, 0.86, Math.pow(zz, 0.85)), 0.82, ins * 0.8), dist: lerp(lerp(11.5, 46, Math.pow(zz, 1.15)), 17, ins), fov: 32 };
   }
   setFollow(p) { this.target = p; }
   cut(s) { this.shot = { from: null, to: s, t: 1, dur: 1 }; Object.assign(this.v, s); }
@@ -267,7 +267,7 @@ export function makeSky() {
       float fb(vec2 p){ return n2(p)*0.5 + n2(p*2.1+3.7)*0.27 + n2(p*4.3+9.1)*0.15 + n2(p*8.7)*0.08; }
       vec2 ring_; float ridge(float a, float f, float s){ return fb(ring_ * f + s); }
       void main(){
-        vec3 d = normalize(vD); float e = asin(d.y); float a = atan(d.x, d.z); ring_ = normalize(d.xz + vec2(1e-5));
+        vec3 d = normalize(vD); float e = asin(d.y) + 0.15; float a = atan(d.x, d.z); ring_ = normalize(d.xz + vec2(1e-5));
         vec3 c = mix(haze, mid, smoothstep(0.0, 0.16, e)); c = mix(c, top, smoothstep(0.12, 0.75, e));
         float sd = dot(d, sunDir);
         c += sunCol * (pow(max(sd, 0.0), 24.0) * 0.35 + pow(max(sd, 0.0), 160.0) * 0.5) * (1.0 - night);
@@ -277,13 +277,13 @@ export function makeSky() {
           if (s > 0.988 && e > 0.02) c += vec3(0.9, 0.92, 1.0) * night * (0.35 + 0.65 * h1(g + 3.0)) * (0.7 + 0.3 * sin(uTime * 2.0 + s * 900.0));
           float md = dot(d, moonDir); if (md > 0.9988) c = mix(c, vec3(1.0, 0.98, 0.88) * 1.3, night); c += vec3(0.5, 0.55, 0.7) * pow(max(md, 0.0), 90.0) * night * 0.35;
         }
-        if (e > 0.015) { vec2 q = d.xz / (d.y + 0.12); float n = fb(q * 0.85 + vec2(uTime * 0.006, 0.0)); float k = smoothstep(0.66 - cloud * 0.32, 0.72 - cloud * 0.26, n); float sh = smoothstep(0.0, 0.12, fb(q * 0.85 + vec2(uTime * 0.006 + 0.05, 0.06)) - n + 0.05); vec3 cc = mix(mix(vec3(1.0, 0.99, 0.95), haze, 0.2), mix(mid, top, 0.4) * 0.92, sh * 0.6); cc *= mix(1.0, 0.18, night); c = mix(c, cc, k * smoothstep(0.015, 0.09, e) * 0.92); }
-        float r1 = 0.02 + 0.17 * pow(ridge(a, 3.2, 11.0), 1.5) + 0.022 * n2(ring_ * 38.0);
+        if (e > 0.015) { vec2 q = d.xz / (sin(e) + 0.12); float n = fb(q * 0.85 + vec2(uTime * 0.006, 0.0)); float k = smoothstep(0.66 - cloud * 0.32, 0.72 - cloud * 0.26, n); float sh = smoothstep(0.0, 0.12, fb(q * 0.85 + vec2(uTime * 0.006 + 0.05, 0.06)) - n + 0.05); vec3 cc = mix(mix(vec3(1.0, 0.99, 0.95), haze, 0.2), mix(mid, top, 0.4) * 0.92, sh * 0.6); cc *= mix(1.0, 0.18, night); c = mix(c, cc, k * smoothstep(0.015, 0.09, e) * 0.92); }
+        float r1 = 0.006 + 0.085 * pow(ridge(a, 3.2, 11.0), 1.5) + 0.009 * n2(ring_ * 38.0);
         if (e < r1) { float rock = fb(ring_ * 30.0 + vec2(0.0, e * 60.0)); float lit = step(0.5, n2(ring_ * 17.0 + vec2(e * 46.0, e * 20.0)) * 0.75 + n2(ring_ * 60.0 + e * 90.0) * 0.25); vec3 k = mix(far * 0.86, far * 1.08, lit); float sn = r1 * mix(0.95, 0.12, snowline) + (rock - 0.5) * 0.05; if (e > sn) k = mix(vec3(0.93, 0.95, 1.0), haze, 0.22) * (lit > 0.5 ? 1.0 : 0.82) * mix(1.0, 0.28, night); c = mix(k, haze, 0.18 + 0.5 * smoothstep(0.05, 0.0, e)); }
-        float r2 = 0.004 + 0.055 * ridge(a, 6.0, 5.0) + 0.005 * n2(ring_ * 80.0);
+        float r2 = 0.002 + 0.022 * ridge(a, 6.0, 5.0);
         if (e < r2) c = mix(mix(far, near, 0.55), haze, 0.25 + 0.35 * smoothstep(0.03, -0.01, e));
-        float ta = a * 59.842; float t = fract(ta); float r3 = -0.012 + 0.022 * ridge(a, 9.0, 23.0) + (0.5 - abs(t - 0.5)) * 0.018 * (0.4 + h1(vec2(mod(floor(ta), 376.0), 7.0)));
-        if (e < r3) c = mix(near * (t > 0.5 ? 0.82 : 1.0), haze, 0.12 + 0.75 * smoothstep(-0.005, -0.06, e));
+        float r3 = -0.008 + 0.014 * ridge(a, 4.0, 23.0);
+        if (e < r3) c = mix(near, haze, 0.42 + 0.5 * smoothstep(0.0, -0.05, e));
         gl_FragColor = vec4(c, 1.0);
       }`,
   });

@@ -4,29 +4,38 @@ import { RNG, clamp, lerp, smooth, fbm, hash2, noise2, dist } from './util.js';
 import { Grid, cv, texture, TEX, tone } from './pixel.js';
 import { shared, bendMat, RAMP, Batch } from './gfx.js';
 
-export const W = 224, H = 150, CELL = 0.5, GW = W / CELL, GH = H / CELL;
+// The land. Every place is its own map, a long way from every other place:
+// each homestead, the town, the timber, and the land office you see only once.
+export let W = 140, H = 100, GW = 280, GH = 200, PLACE = null;
+export const CELL = 0.5;
 export const B_LAND = 1, B_BUILT = 2, B_TREE = 4, B_SMALL = 8;
 
+// A homestead: a big square of open plain. House, outhouse, well and cellar on
+// one side, the barn between, the field on the other. Two of the four are mirrored.
+const PW = 140, PH = 100;
+function homestead(o) {
+  const X = (x) => (o.flip ? PW - x : x), P = (x, z) => [X(x), z], Q = (a, b, c, d) => (o.flip ? [PW - c, b, PW - a, d] : [a, b, c, d]), L = (l) => l.map(([x, z]) => P(x, z)), side = o.flip ? -1 : 1;
+  return { ...o, kind: 'plot', w: PW, h: PH, side, rect: Q(17, 13, 123, 85), field: Q(80, 29, 113, 63), fgate: P(80, 46),
+    house: P(43, 36), outhouse: P(28.5, 29), cellar: P(55.5, 33.2), well: P(53, 46), barn: P(68, 34), pile: P(34.6, 37.5), tub: P(35, 44.5), line: P(29, 41), trough: P(73.6, 40), heap: P(75, 32),
+    roads: [L([[-50, 51], [4, 51], [18, 50], [32, 46.5], [43, 45], [56, 47.5], [66, 44], [80, 46]]), L([[60, 46], [61, 36], [60.5, 24], [59, 12], [58, -50]]), L([[47, 46], [40, 56], [26, 65], [6, 69], [-50, 72]])],
+    signs: { store: { at: P(14.5, 47.4), zone: Q(0, 43, 7.4, 58), out: P(5.6, 51), in: P(22, 49.3), arrow: o.flip ? '>' : '<' }, timber: { at: P(62.4, 14.6), zone: Q(52, 0, 66, 5.6), out: P(59, 4.4), in: P(60.6, 21), arrow: '^' }, folk: { at: P(15, 63.6), zone: Q(0, 61, 7.4, 78), out: P(5.8, 69), in: P(24, 65.6), arrow: o.flip ? '>' : '<' } },
+    river: o.river ? L(o.river) : null };
+}
 export const PLOTS = [
-  { id: 'cottonwood', name: 'Cottonwood Bend', rect: [24, 62, 70, 98], house: [41, 71], barn: [57, 70], well: [49, 78], gate: [70, 77], camera: 0.35,
-    blurb: 'Deep black soil on the inside of the river’s elbow. Three miles out, and quiet as a held breath.', soil: 5, timber: 3, water: 5, town: 'Long walk', perk: 'Crops here often give one extra.' },
-  { id: 'lark', name: 'Lark Meadow', rect: [96, 10, 134, 40], house: [108, 19], barn: [123, 18], well: [115, 26], gate: [134, 33], camera: -0.35,
-    blurb: 'Open grass, wildflowers to the knee, and the town’s chimney smoke in plain sight.', soil: 3, timber: 2, water: 3, town: 'Short stroll', perk: 'More flowers, more butterflies, more visitors.' },
-  { id: 'pine', name: 'Pine Shoulder', rect: [14, 6, 58, 32], house: [32, 14], barn: [47, 13], well: [39, 21], gate: [58, 23], camera: 0.5,
-    blurb: 'High and cool under the big timber. The roof fell in, but Lord, what a view it lets in.', soil: 2, timber: 5, water: 4, town: 'Long walk', perk: 'Timber regrows fast and yields more.' },
-  { id: 'willow', name: 'Willow Ford', rect: [152, 108, 196, 140], house: [165, 116], barn: [181, 118], well: [173, 124], gate: [184, 108], camera: -0.4,
-    blurb: 'Low willows, fat trout, and a ford the deer still use at dusk.', soil: 4, timber: 3, water: 5, town: 'Fair walk', perk: 'The fish bite readily.' },
+  homestead({ id: 'cottonwood', name: 'Cottonwood Bend', camera: 0.3, river: [[138, -60], [133, -10], [130, 20], [134, 48], [129, 78], [134, 110], [131, 160]], miles: 11,
+    blurb: 'Black soil where the river turns, and a line of cottonwoods to tell you so. Nothing else taller than the grass.', soil: 5, timber: 2, water: 5, perk: 'Crops here often give one extra.' }),
+  homestead({ id: 'lark', name: 'Lark Meadow', flip: 1, camera: -0.3, river: null, miles: 7,
+    blurb: 'Grass, flowers, and sky in every direction. The well is good. The wind is better company than you’d think.', soil: 3, timber: 1, water: 2, perk: 'More flowers, more butterflies, more callers.' }),
+  homestead({ id: 'pine', name: 'Pine Shoulder', camera: 0.4, river: [[86, -60], [100, -12], [122, 2], [152, 8], [220, 14]], miles: 16,
+    blurb: 'High bench land with a dark comb of pines along the north. Snow comes early and the view comes free.', soil: 2, timber: 4, water: 3, perk: 'Timber grows back fast and yields more.' }),
+  homestead({ id: 'willow', name: 'Willow Ford', flip: 1, camera: -0.35, river: [[-60, 97], [0, 95], [34, 97.5], [70, 94], [104, 97], [140, 94.5], [200, 97]], miles: 13,
+    blurb: 'Low ground, fat trout, and a ford the deer still use at dusk. Wet boots nine months in twelve.', soil: 4, timber: 2, water: 5, perk: 'The fish bite readily.' }),
 ];
-export const TOWN = { rect: [138, 26, 206, 80], store: [151, 39], board: [159, 46], green: [172, 60], camp: [172, 62] };
-export const RIVER = [[-60, 44], [-20, 40], [10, 44], [34, 46], [62, 37], [80, 45], [96, 54], [112, 70], [128, 86], [150, 97], [185, 92], [215, 96], [250, 94], [290, 98]];
-export const ROADS = [
-  [[206, 50], [184, 50], [160, 50.5], [136, 50], [118, 48], [104, 45], [94, 38], [84, 28], [72, 24], [58, 23], [44, 22]],
-  [[84, 28], [80, 34], [78, 42], [78, 52], [76, 66], [70, 77], [56, 80], [46, 78]],
-  [[142, 50], [140, 41], [134, 33], [122, 30], [112, 26]],
-  [[184, 50], [185, 66], [184, 84], [184, 100], [184, 108], [180, 120], [170, 123]],
-  [[151, 50], [151, 44]], [[172, 50], [172, 60]],
-];
-export const BRIDGES = [{ x: 78, z: 43.8, w: 3.6, l: 13, y: 0.32 }, { x: 184, z: 92.2, w: 3.6, l: 13, y: 0.32 }];
+export const TOWN = { id: 'town', name: 'Meadowlark', kind: 'town', w: 132, h: 100, rect: [28, 26, 96, 80], store: [41, 39], board: [49, 46], green: [62, 60], camp: [62, 62], roads: [[[-50, 50], [10, 50], [30, 50.4], [50, 50.5], [74, 50], [108, 50], [190, 50]], [[41, 50], [41, 44]], [[62, 50], [62, 60]]], signs: { home: { at: [14.5, 46.6], zone: [0, 42, 7.4, 58], out: [6, 50], in: [25, 50.2], arrow: '<' } }, river: null };
+export const TIMBER = { id: 'timber', name: 'The Timber', kind: 'timber', w: 120, h: 92, roads: [[[-50, 60], [8, 60], [26, 58], [42, 52], [56, 49]]], signs: { home: { at: [15, 56.4], zone: [0, 52, 7.4, 68], out: [6, 60], in: [27, 57.6], arrow: '<' } }, river: [[118, -60], [92, -6], [82, 18], [88, 42], [78, 64], [84, 96], [78, 150]], glade: [44, 50] };
+export const OFFICE = { id: 'office', name: 'The Land Office', kind: 'office', w: 96, h: 74, rect: [20, 20, 76, 60], office: [48, 32], roads: [[[-50, 45], [48, 45], [146, 45]], [[48, 45], [48, 36]]], signs: {}, river: null };
+export const PLACES = Object.fromEntries([...PLOTS, TOWN, TIMBER, OFFICE].map((p) => [p.id, p]));
+export let BRIDGES = [];
 export const WATER_Y = -0.62;
 
 function spline(pts, step = 1) {
@@ -42,12 +51,10 @@ function spline(pts, step = 1) {
   out.push(pts[pts.length - 1]);
   return out;
 }
-export const riverLine = spline(RIVER, 1.5);
-export const roadLines = ROADS.map((r) => spline(r, 1.5));
 const segD = (x, z, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
-const M = 64, FWD = W + M * 2, FHD = H + M * 2; // distance fields reach past the map edge
-function field(lines, maxD) {
-  const f = new Float32Array(FWD * FHD).fill(maxD);
+const M = 64; // the land runs on past the map edge
+function field(lines, maxD, w, h) {
+  if (!lines.length) return () => maxD; const FWD = w + M * 2, FHD = h + M * 2, f = new Float32Array(FWD * FHD).fill(maxD);
   for (const L of lines) for (let i = 0; i < L.length - 1; i++) {
     const a = L[i], b = L[i + 1];
     const x0 = Math.max(0, Math.floor(Math.min(a[0], b[0]) - maxD) + M), x1 = Math.min(FWD - 1, Math.ceil(Math.max(a[0], b[0]) + maxD) + M);
@@ -60,17 +67,20 @@ function field(lines, maxD) {
     return lerp(lerp(f[k], f[k + 1], u), lerp(f[k + FWD], f[k + FWD + 1], u), v);
   };
 }
-export const riverD = field([riverLine], 16), roadD = field(roadLines, 8);
-
-const FLATS = [...PLOTS.map((p) => p.rect), TOWN.rect];
+export let riverLine = [], roadLines = [], riverD = () => 16, roadD = () => 8;
+const ready = new Map(); // the lie of each place, worked out once
+export function usePlace(id) {
+  const p = PLACES[id]; PLACE = p; W = p.w; H = p.h; GW = W / CELL; GH = H / CELL; let k = ready.get(id);
+  if (!k) { const rl = p.river ? spline(p.river, 1.5) : [], ro = p.roads.map((r) => spline(r, 1.5)); k = { rl, ro, rd: field(rl.length ? [rl] : [], 16, W, H), pd: field(ro, 8, W, H) }; ready.set(id, k); }
+  riverLine = k.rl; roadLines = k.ro; riverD = k.rd; roadD = k.pd; return p;
+}
 const rectOut = (x, z, r) => Math.hypot(Math.max(r[0] - x, 0, x - r[2]), Math.max(r[1] - z, 0, z - r[3]));
 function height(x, z) {
-  let flat = 1; for (const r of FLATS) flat = Math.min(flat, smooth(0, 9, rectOut(x, z, r)));
-  const rd = riverD(x, z), pd = roadD(x, z);
-  let h = (fbm(x / 24, z / 24, 3) - 0.42) * 3.4 * flat;
+  const P = PLACE, rd = riverD(x, z), pd = roadD(x, z), wild = P.kind === 'timber'; const flat = P.rect ? smooth(0, 14, rectOut(x, z, P.rect)) : 1;
+  let h = (fbm(x / 24, z / 24, 3) - 0.42) * (wild ? 3 : 1.7) * flat;
   h *= lerp(0.35, 1, smooth(1, 6, pd));
-  const out = Math.hypot(Math.max(6 - x, 0, x - (W - 6)), Math.max(3 - z, 0, z - (H - 5)));
-  h += (smooth(0, 40, out) * 9 + smooth(20, 64, out) * 10) * (0.6 + noise2(x / 13, z / 13, 8) * 0.8) * smooth(5, 16, rd);
+  const out = Math.hypot(Math.max(6 - x, 0, x - (W - 6)), Math.max(3 - z, 0, z - (H - 5))); // open country: long low swells, never a wall of hills
+  h += (smooth(0, 40, out) * (wild ? 8 : 0.8) + smooth(20, 64, out) * (wild ? 9 : 1.5)) * (0.4 + noise2(x / 21, z / 21, 8) * 1.1) * smooth(5, 16, rd) * smooth(1, 9, pd);
   return lerp(-1.75, Math.max(h, lerp(-0.05, -0.3, smooth(9, 5, rd))), smooth(2.6, 6.4, rd));
 }
 
@@ -91,25 +101,25 @@ export class World {
   }
   // ---- ground ----
   buildGround() {
-    const cw = W * 4, ch = H * 4, ctl = new Uint8Array(cw * ch * 4);
+    const cw = W * 4, ch = H * 4, ctl = new Uint8Array(cw * ch * 4), P = PLACE, worn = wornGround(P);
     for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
       const x = (i + 0.5) / 4, z = (j + 0.5) / 4, k = (j * cw + i) * 4;
       const pd = roadD(x, z), rd = riverD(x, z);
       let p = 1 - smooth(0.9, 2.3, pd + (noise2(x / 2, z / 2, 21) - 0.5) * 1.1);
-      const cd = Math.hypot((x - TOWN.camp[0]) / 1.4, z - TOWN.camp[1]); p = Math.max(p, (1 - smooth(2, 6, cd)) * 0.75);
-      for (const pl of PLOTS) p = Math.max(p, 0.8 * (1 - smooth(0.5, 3.4, Math.hypot((x - pl.house[0]) / 1.5, z - pl.house[1] - 5.6))));
+      for (const [cx, cz, rx, rz, amt] of worn) p = Math.max(p, amt * (1 - smooth(0.45, 1, Math.hypot((x - cx) / rx, (z - cz) / rz) + (noise2(x / 1.6, z / 1.6, 31) - 0.5) * 0.3)));
+      const fl = P.field && rectOut(x, z, P.field) < 0.1 ? 0.55 : 1;
       ctl[k] = p * 255; ctl[k + 1] = (1 - smooth(4.6, 7.4, rd + (noise2(x / 1.7, z / 1.7, 5) - 0.5) * 2)) * 255;
-      ctl[k + 2] = fbm(x / 9, z / 9, 40) * 255; ctl[k + 3] = 255;
+      ctl[k + 2] = fbm(x / 9, z / 9, 40) * 255 * fl; ctl[k + 3] = 255;
     }
     this.ctl = new THREE.DataTexture(ctl, cw, ch); this.ctl.magFilter = this.ctl.minFilter = THREE.LinearFilter; this.ctl.needsUpdate = true;
     this.tileData = new Uint8Array(W * H * 4);
     this.tileTex = new THREE.DataTexture(this.tileData, W, H); this.tileTex.magFilter = this.tileTex.minFilter = THREE.NearestFilter; this.tileTex.needsUpdate = true;
     const m = bendMat(new THREE.MeshLambertMaterial(), (s) => {
-      Object.assign(s.uniforms, { uCtl: { value: this.ctl }, uTile: { value: this.tileTex }, uGr: { value: TEX.ground }, uDi: { value: TEX.dirt }, uGrass: shared.uGrass, uDirt: shared.uDirt, uSnow: shared.uSnow });
+      Object.assign(s.uniforms, { uCtl: { value: this.ctl }, uTile: { value: this.tileTex }, uGr: { value: TEX.ground }, uDi: { value: TEX.dirt }, uGrass: shared.uGrass, uDirt: shared.uDirt, uSnow: shared.uSnow, uSz: { value: new THREE.Vector2(W, H) } });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vW = position;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW; uniform sampler2D uCtl, uTile, uGr, uDi; uniform vec3 uGrass[4], uDirt[4]; uniform float uSnow;\n${RAMP}`)
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vW; uniform sampler2D uCtl, uTile, uGr, uDi; uniform vec3 uGrass[4], uDirt[4]; uniform float uSnow; uniform vec2 uSz;\n${RAMP}`)
         .replace('#include <map_fragment>', `
-          vec2 wp = (floor(vW.xz * 16.0) + 0.5) / 16.0; vec2 sz = vec2(${W}.0, ${H}.0);
+          vec2 wp = (floor(vW.xz * 16.0) + 0.5) / 16.0; vec2 sz = uSz;
           vec4 ct = texture2D(uCtl, wp / sz); float g1 = texture2D(uGr, wp / 8.0).r, dn = texture2D(uDi, wp / 8.0).r, big = texture2D(uGr, wp / 61.0 + 0.3).r;
           float tn = g1 + (ct.b - 0.5) * 0.75 + (big - 0.45) * 0.35;
           vec3 col = ramp4(uGrass, tn);
@@ -137,11 +147,14 @@ export class World {
     const g = new THREE.Group();
     const X0 = -M, X1 = W + M, Z0 = -M, Z1 = H + M;
     for (let cz = Z0; cz < Z1; cz += chunk) for (let cx = X0; cx < X1; cx += chunk) {
-      const inner = cx + chunk > -2 && cx < W + 2 && cz + chunk > -2 && cz < H + 2, st = inner ? 1 : 4;
+      const near = (x, z) => x + chunk > -2 && x < W + 2 && z + chunk > -2 && z < H + 2, inner = near(cx, cz), st = inner ? 1 : 4;
+      const outL = inner && !near(cx - chunk, cz), outR = inner && !near(cx + chunk, cz), outU = inner && !near(cx, cz - chunk), outD = inner && !near(cx, cz + chunk), four = (v) => Math.floor(v / 4) * 4;
+      // where fine ground meets coarse, follow the coarse edge exactly, or the sky shows through the join
+      const gh = (x, z, i, j) => { if ((outL && i === 0 || outR && x === cx + chunk) && z % 4) { const a = four(z); return lerp(height(x, a), height(x, a + 4), (z - a) / 4); } if ((outU && j === 0 || outD && z === cz + chunk) && x % 4) { const a = four(x); return lerp(height(a, z), height(a + 4, z), (x - a) / 4); } return height(x, z); };
       const nx = Math.min(chunk, X1 - cx) / st, nz = Math.min(chunk, Z1 - cz) / st;
       const pos = [], nor = [], idx = [];
       for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
-        const x = cx + i * st, z = cz + j * st; pos.push(x, height(x, z), z);
+        const x = cx + i * st, z = cz + j * st; pos.push(x, gh(x, z, i, j), z);
         const e = 0.6, dx = height(x + e, z) - height(x - e, z), dz = height(x, z + e) - height(x, z - e), l = Math.hypot(dx, 2 * e, dz); nor.push(-dx / l, (2 * e) / l, -dz / l);
       }
       for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + 1, c = a + nx + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
@@ -155,6 +168,7 @@ export class World {
   tile(x, z) { return x < 0 || z < 0 || x >= W || z >= H ? 3 : this.tiles[z * W + x]; }
   // ---- river ----
   buildWater() {
+    this.waterSky = { value: new THREE.Color('#9cccde') }; if (!riverLine.length) return;
     const pos = [], uv = [], nor = [], idx = []; let s = 0; const hw = 6.6, L = riverLine;
     for (let i = 0; i < L.length; i++) {
       const a = L[Math.max(0, i - 1)], b = L[Math.min(L.length - 1, i + 1)]; let dx = b[0] - a[0], dz = b[1] - a[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
@@ -163,7 +177,6 @@ export class World {
       if (i) for (const k of [0, 1]) { const q = i * 3 + k; idx.push(q - 3, q, q - 2, q - 2, q, q + 1); }
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx);
-    this.waterSky = { value: new THREE.Color('#9cccde') };
     const m = bendMat(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), (sh) => {
       Object.assign(sh.uniforms, { uTime: shared.uTime, uGr: { value: TEX.ground }, uSkyc: this.waterSky, uSnow: shared.uSnow });
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vR; varying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vR = uv; vW = position;');
@@ -201,26 +214,21 @@ export class World {
   }
   // ---- trees ----
   buildTrees() {
-    const rng = new RNG('trees-1880'); this.trees = [];
-    const inPlot = (x, z, m) => PLOTS.some((p) => rectOut(x, z, p.rect) < m);
+    const P = PLACE, rng = new RNG('trees-' + P.id); this.trees = []; const keep = P.kind === 'plot' ? [[...P.house, 11], [...P.barn, 9], [...P.outhouse, 5], [...P.well, 5], [...P.cellar, 6], [...P.line, 5], ...Object.values(P.signs).map((s) => [...s.at, 6])] : P.kind === 'office' ? [[...P.office, 15]] : P.glade ? [[...P.glade, 9], [...P.signs.home.at, 5]] : [];
     for (let z = -46; z < H + 40; z += 3.1) for (let x = -50; x < W + 50; x += 3.1) {
       const px = x + rng.range(-1.3, 1.3), pz = z + rng.range(-1.3, 1.3), roll = rng.next(), s = rng.range(0.85, 1.25), seed = rng.next();
-      const rd = riverD(px, pz), pd = roadD(px, pz); if (rd < 6.4 || pd < 3) continue;
-      const edge = Math.max(6 - px, px - (W - 7), 4 - pz, pz - (H - 6));
-      if (edge > 34 && roll > 0.3) continue;
-      if (rectOut(px, pz, TOWN.rect) < 1 && !(roll < 0.05 && pz < 31)) continue;
-      const plot = PLOTS.find((p) => rectOut(px, pz, p.rect) < 0.5);
-      let den, pine = noise2(px / 30, pz / 30, 77) * 0.55 + (px < 90 && pz < 38 ? 0.5 : 0) + (pz < 6 ? 0.35 : 0) + (pz > H - 12 ? 0.15 : 0);
-      if (edge > 0) den = 0.7; else if (plot) {
-        const r = plot.rect, m = Math.min(px - r[0], r[2] - px, pz - r[1], r[3] - pz), keep = [plot.house, plot.barn, plot.well].some(([a, b]) => Math.abs(px - a) < 8 && pz - b > -6.5 && pz - b < 7.5);
-        den = keep ? 0 : m < 3.4 ? 0.34 : m < 7 ? 0.12 : 0.035; den *= 0.5 + plot.timber * 0.2;
-      } else { den = Math.pow(fbm(px / 17, pz / 17, 9), 2) * 0.7 + (rd < 13 ? 0.16 : 0); if (pd < 5) den *= 0.35; }
-      if (roll > den) continue;
-      const type = pine > 0.62 ? 'pine' : seed < 0.26 ? 'aspen' : 'oak';
-      const t = { x: px, z: pz, type, s: s * (type === 'pine' ? 1.1 : 1), tone: seed, hp: 5, down: 0, wild: edge <= 0, i: 0, y: height(px, pz) - 0.08 };
+      const rd = riverD(px, pz), pd = roadD(px, pz); if (rd < 6.4 || pd < 3.2) continue;
+      const edge = Math.max(6 - px, px - (W - 7), 4 - pz, pz - (H - 6)), grove = fbm(px / 15, pz / 15, 9); let den, pine = noise2(px / 30, pz / 30, 77) * 0.5;
+      if (P.kind === 'timber') { den = edge > 34 ? 0.25 : edge > 0 ? 0.7 : Math.pow(grove, 1.6) * 1.15; pine += 0.36 - (rd < 12 ? 0.3 : 0); }
+      else {
+        den = grove > 0.7 && edge > 16 ? 0.08 : 0.004; if (rd < 11) den = 0.3; if (edge > 26) den *= 0.6; if (P.rect && rectOut(px, pz, P.rect) < 0.5) den = P.kind === 'plot' ? (rd < 11 ? 0.26 : 0.006) : 0; if (rd > 11 && pd < 12) den = 0; // the plain is a plain
+        if (P.id === 'pine' && pz < 9 + noise2(px / 9, 3, 5) * 5) { den = 0.5; pine = 0.9; } if (P.field && rectOut(px, pz, P.field) < 3) den = 0; if (P.kind === 'town' && pz > 82 && edge < 0) den = 0.02;
+      }
+      if (roll > den || keep.some(([a, b, r]) => (px - a) ** 2 + (pz - b) ** 2 < r * r)) continue;
+      const type = pine > 0.62 ? 'pine' : seed < (rd < 11 ? 0.12 : 0.26) ? 'aspen' : 'oak';
+      const t = { x: px, z: pz, type, s: s * (type === 'pine' ? 1.1 : rd < 11 ? 1.18 : 1), tone: seed, hp: 5, down: 0, wild: edge <= 0, i: 0, y: height(px, pz) - 0.08 };
       this.trees.push(t); if (edge < 4) this.markTree(t, true);
     }
-    void inPlot;
     const leafTex = this.leafTexture(); this.kinds = {};
     const mk = { oak: this.oakShape(), aspen: this.aspenShape(), pine: this.pineShape() };
     for (const k in mk) {
@@ -323,7 +331,7 @@ export class World {
     const [c, g] = cv(64, 16), rng = new RNG(3);
     for (let v = 0; v < 4; v++) { const G = new Grid(16, 16); for (let i = 0; i < 7 + v; i++) { const x = 2 + rng.int(0, 11), h = 4 + rng.int(0, 4) + (v === 3 ? 4 : 0), l = rng.int(-2, 2); for (let y = 0; y < h; y++) { const k = clamp(0.3 + (y / h) * 0.62 + rng.range(-0.06, 0.06)); G.set(x + Math.round((l * y * y) / (h * h)), 15 - y, '#' + Math.round(k * 255).toString(16).padStart(2, '0').repeat(3)); } } G.blit(g, v * 16, 0); }
     const tex = texture(c, false); tex.colorSpace = THREE.NoColorSpace;
-    const low = matchMedia('(pointer: coarse)').matches, max = low ? 13000 : 20000;
+    const low = matchMedia('(pointer: coarse)').matches, max = low ? 11000 : 17000;
     this.grass = new Batch(max, { tex, ramp: 'uGrass' }); this.flowers = new Batch(4200);
     this.grassCells = new Map(); this.flowerCells = new Map(); this.bare = new Set();
     const put = (map, x, z, i) => { const k = (z | 0) * W + (x | 0); let a = map.get(k); if (!a) map.set(k, (a = [])); a.push(i); };
@@ -332,7 +340,7 @@ export class World {
     import('./atlas.js').then((at) => {
       for (const [n, G] of this.bloomArt) at.registerArt(n, () => G);
       const r2 = new RNG(91);
-      for (let i = 0; i < 9000 && this.flowers.n < 3000; i++) { const x = r2.range(4, W - 4), z = r2.range(3, H - 3), pd = roadD(x, z), rd = riverD(x, z); const patch = noise2(x / 7, z / 7, 61), lark = rectOut(x, z, PLOTS[1].rect) < 3 ? 0.14 : 0; if (patch < 0.62 - lark || pd < 2.4 || rd < 7 || this.blockedAt(x, z) || this.bare.has((z | 0) * W + (x | 0))) continue; const b = Math.floor(noise2(x / 14, z / 14, 33) * 5 + r2.next() * 1.6) % 5; put(this.flowerCells, x, z, this.flowers.add(`bloom${b}`, x, this.groundY(x, z) - 0.04, z, { s: 1 / 17, sway: 0.12 })); }
+      for (let i = 0; i < 9000 && this.flowers.n < 3000; i++) { const x = r2.range(4, W - 4), z = r2.range(3, H - 3), pd = roadD(x, z), rd = riverD(x, z); const patch = noise2(x / 7, z / 7, 61), lark = PLACE.id === 'lark' ? 0.12 : PLACE.kind === 'timber' ? -0.1 : PLACE.kind === 'office' ? -0.14 : -0.05; if (patch < 0.62 - lark || pd < 2.4 || rd < 7 || this.blockedAt(x, z) || this.bare.has((z | 0) * W + (x | 0))) continue; const b = Math.floor(noise2(x / 14, z / 14, 33) * 5 + r2.next() * 1.6) % 5; put(this.flowerCells, x, z, this.flowers.add(`bloom${b}`, x, this.groundY(x, z) - 0.04, z, { s: 1 / 17, sway: 0.12 })); }
       for (let i = 0; i < riverLine.length; i++) { const [x, z] = riverLine[i]; if (x < 2 || x > W - 2) continue; for (let k = 0; k < 2; k++) { const a = r2.range(0, 6.28), px = x + Math.cos(a) * 5.7, pz = z + Math.sin(a) * 5.7, rd = riverD(px, pz); if (rd < 4.6 || rd > 6.2 || roadD(px, pz) < 3 || r2.next() < 0.35) continue; this.flowers.add(`flora:reeds:${r2.int(0, 2)}`, px, this.groundY(px, pz) - 0.1, pz, { s: 1 / 15, sway: 0.16 }); } }
       this.flowers.commit();
     });
@@ -376,5 +384,11 @@ export class World {
   clear(x0, z0, x1, z1) { const d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / 0.2), px = -(z1 - z0) / (d || 1) * 0.2, pz = (x1 - x0) / (d || 1) * 0.2; for (let i = 0; i <= n; i++) { const x = lerp(x0, x1, i / n), z = lerp(z0, z1, i / n); if (this.blockedAt(x + px, z + pz) || this.blockedAt(x - px, z - pz)) return false; } return true; }
 }
 const DX = [1, -1, 0, 0, 1, 1, -1, -1], DZ = [0, 0, 1, -1, 1, -1, 1, -1];
+// Bare earth where feet, wheels and hooves have been.
+function wornGround(P) {
+  if (P.kind === 'plot') return [[P.house[0], P.house[1] + 8, 9, 4.4, 0.85], [P.house[0], P.house[1], 6.2, 5.6, 0.7], [P.barn[0], P.barn[1] + 6, 6.5, 4.4, 0.8], [P.outhouse[0], P.outhouse[1] + 2.4, 2, 2.6, 0.8], [P.well[0], P.well[1], 2.8, 2.6, 0.85], [P.cellar[0], P.cellar[1] + 3, 2.4, 2, 0.8], [P.pile[0], P.pile[1] + 1.4, 3, 2.6, 0.8], [P.tub[0], P.tub[1], 2.6, 2, 0.65], [P.trough[0], P.trough[1] + 1, 3.4, 2.4, 0.75], ...Object.values(P.signs).map((s) => [...s.at, 2.6, 1.8, 0.6])];
+  if (P.kind === 'town') return [[P.camp[0], P.camp[1], 7.4, 5.4, 0.75], [P.store[0], P.store[1] + 6.4, 7, 3, 0.75]];
+  if (P.kind === 'office') return [[P.office[0], P.office[1] + 9, 22, 6, 0.85]]; return [[...P.glade, 7, 5, 0.7]];
+}
 const MT = new THREE.Matrix4(), V3 = new THREE.Vector3();
 void hash2;

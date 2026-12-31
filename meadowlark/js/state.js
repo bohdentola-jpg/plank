@@ -2,9 +2,12 @@
 import { RNG, R, clamp, lerp, cap, bus, strHash, money, fams } from './util.js';
 import { ITEMS, CROPS, FLAVOURS, SEASONS, SEASON_DAYS, isFood } from './items.js';
 import { FAMILIES, NPCS, RUMOURS } from './people.js';
+import { PLOTS, TOWN } from './world.js';
 
 export let S = null;
-export const setState = (s) => { S = s; globalThis.__S = s; rebuildMade(); };
+export const setState = (s) => { S = s; globalThis.__S = s; bindLand(s); rebuildMade(); };
+// What lies about, and what has been felled, belongs to the place you are standing in.
+function bindLand(s) { s.land ||= {}; const cur = () => (s.land[s.at] ||= { things: [], cut: {}, day: 0 }); for (const [k, q] of [['things', 'things'], ['cutTrees', 'cut']]) { delete s[k]; Object.defineProperty(s, k, { configurable: true, enumerable: false, get: () => cur()[q], set: (v) => { cur()[q] = v; } }); } }
 export const YEAR = SEASON_DAYS * 4;
 export const seasonOf = (d) => Math.floor(((d - 1) % YEAR) / SEASON_DAYS);
 export const dayOf = (d) => ((d - 1) % SEASON_DAYS) + 1;
@@ -18,18 +21,26 @@ export const clock = (m) => { const h = Math.floor(m / 60) % 24, q = Math.floor(
 // ---------- beginnings ----------
 export function newGame(fam, plot = null) {
   const seed = (Math.random() * 1e9) | 0, others = FAMILIES.filter((f) => f.id !== fam.id), rng = new RNG(seed), near = rng.shuffle(others).slice(0, 2);
-  const mk = (m, i, f) => ({ id: `${f.id}${i}`, name: m.name, years: m.years, role: m.role, look: { ...m.look }, skills: { ...m.skills }, xp: { farm: 0, cook: 0, build: 0, forage: 0, charm: 0 }, trait: m.trait, single: m.single && m.years >= 21, energy: 100, mood: 70, chore: 'auto', x: 0, z: 0 });
+  const mk = (m, i, f) => ({ id: `${f.id}${i}`, name: m.name, years: m.years, role: m.role, look: { ...m.look }, skills: { ...m.skills }, xp: { farm: 0, cook: 0, build: 0, forage: 0, charm: 0 }, trait: m.trait, single: m.single && m.years >= 21, energy: 100, mood: 70, chore: 'auto', x: 0, z: 0, at: plot });
   const s = {
-    v: 1, seed, day: 1, min: 420, speed: 1, surname: fam.surname, from: fam.from, famId: fam.id, money: fam.purse, plot, plots: {},
+    v: 2, at: plot || 'office', land: {}, seed, day: 1, min: 420, speed: 1, surname: fam.surname, from: fam.from, famId: fam.id, money: fam.purse, plot, plots: {},
     family: fam.members.map((m, i) => mk(m, i, { id: 'f' })), leader: 'f' + (fam.leader || 0), active: 'f' + (fam.leader || 0),
     neighbours: near.map((f) => ({ id: f.id, surname: f.surname, from: f.from, members: f.members.map((m, i) => mk(m, i, f)), plot: null, stage: 0, f: 8 })),
-    stores: { ...(fam.gift || {}) }, tiles: {}, things: [], props: [], cutTrees: {}, house: { walls: 0, roof: 0 }, barn: {}, job: null, done: {}, animals: [],
+    stores: { ...(fam.gift || {}) }, tiles: {}, props: [], house: { walls: 0, roof: 0 }, barn: {}, job: null, done: {}, animals: [],
     made: {}, hybrids: {}, museum: {}, npc: {}, love: {}, town: { prosper: 0, fund: {}, built: {}, next: 'school' }, market: {}, craving: null, orders: [],
-    weather: 'sun', tomorrow: 'sun', events: {}, diary: [], tut: 0, flags: {}, sel: 'hand', stats: { harvested: 0, cooked: 0, sold: 0, earned: 0, chopped: 0, fish: 0 }, seen: Date.now(), pet: true, tintypes: [],
+    weather: 'sun', tomorrow: 'sun', events: {}, diary: [], flags: {}, sel: 'hand', stats: { harvested: 0, cooked: 0, sold: 0, earned: 0, chopped: 0, fish: 0 }, seen: Date.now(), pet: true, tintypes: [],
   };
   for (const id in NPCS) s.npc[id] = { f: 0, met: false, chat: 0, gift: 0 };
   for (const n of s.neighbours) n.members.forEach((m) => (s.npc[m.id] = { f: 4, met: false, chat: 0, gift: 0 }));
-  setState(s); rollCraving(); return s;
+  extras(s); setState(s); rollCraving(); return s;
+}
+// The barrel, the woodpile, the cellar, the label: things a homestead keeps count of.
+function extras(s) { const d = { water: 3, fuel: 8, can: 0, heap: 0, cellar: {}, label: null, fame: 0, shelf: {}, till: 0, did: {}, goals: {}, news: [], unread: 0, tidy: 0.5, streak: 0, winter: null }; for (const k in d) s[k] ??= d[k]; for (const k of ['sown', 'pails', 'split', 'jars', 'branded', 'dunged', 'rounds']) s.stats[k] ??= 0; return s; }
+// A ledger from before the valley was spread out: move the family onto the new land with all they own.
+function migrate(s) {
+  if (s.v === 2) return s; if (s.v !== 1 || !s.plot || (s.tut ?? 99) < 28) return null; const p = PLOTS.find((q) => q.id === s.plot); if (!p) return null; s.v = 2; s.at = s.plot; s.land = {}; delete s.things; delete s.cutTrees; const T = Object.values(s.tiles || {}).sort((a, b) => a.z - b.z || a.x - b.x); s.tiles = {}; T.forEach((t, i) => { const c = i % 9, r = Math.floor(i / 9), x = Math.floor(p.side > 0 ? p.field[0] + 3 + c : p.field[2] - 4 - c), z = Math.floor(p.fgate[1]) - 4 + r; if (z < p.field[3] - 2) s.tiles[x + ',' + z] = { ...t, x, z }; });
+  const coop = s.props.some((q) => q.t === 'coop'); for (const q of s.props) for (const [k, n] of Object.entries((q.t === 'coop' ? null : YARD.find((y) => y.t === q.t))?.cost || {})) if (k === 'money') s.money += n; else s.stores[k] = (s.stores[k] || 0) + n; s.props = coop ? [{ t: 'coop', x: p.barn[0] - 5.4 * p.side, z: p.barn[1] + 6.6, r: 0, day: s.day }] : [];
+  for (const k in s.town.built) s.town.built[k].x -= 110; for (const m of s.family) { m.at = s.plot; m.x = p.house[0]; m.z = p.house[1] + 8; } for (const n of s.neighbours) n.plot ||= n.claim; extras(s); s.diary.unshift({ d: s.day, t: 'We have moved to bigger ground, with everything we own. The yard pieces are taken down and their timber is in the stores.' }); return s;
 }
 
 // ---------- the stores ----------
@@ -44,7 +55,14 @@ export function pay(cost) { if (!has(cost)) return false; for (const [k, n] of O
 export function earn(c) { S.money += c; if (c > 0) S.stats.earned += c; bus.emit('money', c); }
 export const iconName = (id) => (id.startsWith('seed_') ? 'seed:' + id.slice(5) : S?.made[id] ? 'made:' + id : 'item:' + id);
 export const foodList = () => Object.keys(S.stores).filter((k) => isFood(item(k)) || item(k)?.kind === 'dish').map((k) => [k, S.stores[k]]);
-export const suppers = () => Math.floor(larder() / Math.max(1, Math.ceil(S.family.length / 2)));
+const mealOf = (it) => (it.kind === 'dish' ? 2 : it.kind === 'tin' ? 1.2 : it.kind === 'staple' ? 0.35 : 0.7);
+export const needEach = () => Math.max(1, Math.ceil(S.family.length / 2));
+export const suppers = () => Math.floor(foodList().reduce((a, [k, n]) => a + n * mealOf(item(k)), 0) / needEach());
+// The root cellar: what goes in keeps until it is eaten.
+export const CELLAR = 160; export const cellarN = () => Object.values(S.cellar).reduce((a, n) => a + n, 0); export const cellarDays = () => Math.floor(Object.entries(S.cellar).reduce((a, [k, n]) => a + n * mealOf(item(k) || {}), 0) / needEach() + 0.001);
+export const keeps = (it) => isFood(it) && it.kind !== 'spice' || it?.kind === 'dish';
+export function putBy(k, n = 1) { n = Math.min(n, count(k), CELLAR - cellarN()); if (n <= 0) return 0; take(k, n); S.cellar[k] = (S.cellar[k] || 0) + n; bus.emit('cellar'); return n; }
+export function bringUp(k, n = 1) { n = Math.min(n, S.cellar[k] || 0); if (n <= 0) return 0; S.cellar[k] -= n; if (!S.cellar[k]) delete S.cellar[k]; give(k, n, true); bus.emit('cellar'); return n; }
 export const larder = () => foodList().reduce((a, [k, n]) => a + n * (item(k).kind === 'dish' ? 3 : item(k).kind === 'staple' ? 0.5 : 1), 0);
 
 // ---------- people ----------
@@ -65,17 +83,22 @@ export function priceOf(id, extra = 0) {
   const it = item(id); if (!it) return 0; const sat = (S.market[id] || 0) + extra; let p = it.sell;
   p *= Math.max(0.4, 1 - sat * (it.kind === 'dish' || it.kind === 'craft' ? 0.1 : 0.045));
   if (craved(it)) p *= 1.5; if (it.fresh && !it.sold && !extra) p *= 1.6; p *= 1 + Math.min(0.3, S.town.prosper / 1200);
-  if (S.town.built.tearoom && it.kind === 'dish') p *= 1.15; if (S.town.built.depot) p *= 1.3; const m = member(S.active); if (m) p *= 1 + skill(m, 'charm') * 0.02;
+  p *= brandUp(it); if (S.town.built.tearoom && it.kind === 'dish') p *= 1.15; if (S.town.built.depot) p *= 1.3; const m = member(S.active); if (m) p *= 1 + skill(m, 'charm') * 0.02;
   return Math.max(1, Math.round(p));
 }
+// Our own label: anything that keeps in a jar, a bottle, a wheel or a wrapper can carry it.
+export const labelled = (it) => !!it && it.kind === 'dish' && ['jar', 'bottle', 'cheese', 'board', 'loaf'].includes(it.vessel);
+export const brandUp = (it) => (S.label && labelled(it) ? 1.1 + S.fame / 180 : 1);
+export const shelfRoom = () => 10 + townRank() * 4;
+function famed(it, n) { if (!S.label || !labelled(it)) return; S.stats.branded += n; S.fame = clamp(S.fame + n * [0, -1.2, 0.2, 0.8, 1.4, 2][it.stars || 2], 0, 100); }
 export function quote(id, n) { let t = 0; for (let i = 0; i < n; i++) t += priceOf(id, i); return t; }
-export function sell(id, n = 1) { n = Math.min(n, count(id)); if (!n) return 0; const t = quote(id, n), it = item(id); take(id, n); S.market[id] = (S.market[id] || 0) + n; if (S.made[id]) S.made[id].sold = (S.made[id].sold || 0) + n; earn(t); S.stats.sold += n; prosper(t / 100); const m = member(S.active); if (m) learn(m, 'charm', 0.6); bus.emit('sold', { id, n, t, it }); return t; }
+export function sell(id, n = 1) { n = Math.min(n, count(id)); if (!n) return 0; const t = quote(id, n), it = item(id); take(id, n); S.market[id] = (S.market[id] || 0) + n; if (S.made[id]) S.made[id].sold = (S.made[id].sold || 0) + n; earn(t); famed(it, n); S.stats.sold += n; prosper(t / 100); const m = member(S.active); if (m) learn(m, 'charm', 0.6); bus.emit('sold', { id, n, t, it }); return t; }
 export function prosper(n) { const a = townRank(); S.town.prosper += n; if (townRank() > a) bus.emit('rank', townRank()); }
 export const RANKS = [['Camp', 0], ['Settlement', 35], ['Hamlet', 90], ['Village', 180], ['Township', 320], ['Town', 520]];
 export const townRank = () => RANKS.reduce((a, [, n], i) => (S.town.prosper >= n ? i : a), 0);
 export function shopStock() {
   const s = seasonOf(S.day), out = []; for (const c of Object.values(CROPS)) if (c.seasons.includes(s) || c.seasons.includes((s + 1) % 4) && dayOf(S.day) > 8) out.push({ id: 'seed_' + c.id, buy: c.seed * 2, cat: 'Seeds' });
-  for (const k of ['flour', 'sugar', 'salt', 'vinegar', 'cinnamon', 'coffee']) out.push({ id: k, buy: ITEMS[k].buy, cat: 'Provisions' }); for (const k of ['wood', 'stone', 'nails', 'glass', 'hay', 'cloth', 'ribbon', 'tallow', 'ring']) if (k !== 'ring' || S.flags.courting) out.push({ id: k, buy: ITEMS[k].buy || { wood: 14, stone: 18 }[k], cat: 'Dry Goods' });
+  for (const k of ['flour', 'sugar', 'salt', 'vinegar', 'cinnamon', 'coffee', 'tinham', 'tinbean', 'tinpeach', 'tinmilk', 'oysters']) out.push({ id: k, buy: ITEMS[k].buy, cat: 'Provisions' }); for (const k of ['wood', 'stone', 'nails', 'glass', 'hay', 'cloth', 'soap', 'ribbon', 'tallow', 'ring']) if (k !== 'ring' || S.flags.courting) out.push({ id: k, buy: ITEMS[k].buy || { wood: 14, stone: 18 }[k], cat: 'Dry Goods' });
   const barn = S.barn.fixed, coop = S.props.some((p) => p.t === 'coop'); out.push({ animal: 'hen', name: 'Laying Hen', buy: 120, cat: 'Livestock', need: coop ? null : 'Build a hen house first' }, { animal: 'sheep', name: 'Sheep', buy: 480, cat: 'Livestock', need: barn ? null : 'Mend your barn first' }, { animal: 'cow', name: 'Milk Cow', buy: 850, cat: 'Livestock', need: barn ? null : 'Mend your barn first' }, { animal: 'horse', name: 'Horse & Buckboard', buy: 1800, cat: 'Livestock', need: barn ? (S.animals.some((a) => a.t === 'horse') ? 'One is plenty' : null) : 'Mend your barn first' });
   return out;
 }
@@ -129,7 +152,7 @@ function describe(craft, d1, d2, w2, its, stars, rng) {
   const s = w2 ? `${cap(d1)}, and ${d2} at the finish.` : `${cap(d1)} through and through.`;
   return s + ' ' + rng.pick([['The dog declined it, politely.', 'An honest failure.', 'Best eaten in the dark.'], ['It’ll keep body and soul acquainted.', 'Plain as a plank, and as useful.', 'Nobody asked for the recipe. Nobody left any, either.'], ['A thing you’d be glad to come home to.', 'Good hot, better cold, best stolen.', 'It wants a windowsill to sit on.'], ['There was a silence at the table, and then there was more please.', 'You could settle a boundary dispute with this.', 'The neighbours have begun walking past slowly.'], ['A dish to be remembered at, and by.', 'They’ll put this on your headstone, and rightly.', 'Mrs. Pruitt sat down when she tasted it.']][stars - 1]);
 }
-export function cook(method, ids, m) { const need = {}; ids.forEach((i) => (need[i] = (need[i] || 0) + 1)); if (!has(need)) return null; pay(need); const r = invent(method, ids, m); r.made.times++; const n = r.made.method === 'crock' ? 2 : 1; give(r.made.id, n, true); r.n = n; S.stats.cooked++; if (m) learn(m, method === 'bench' ? 'build' : 'cook', r.isNew ? 4 : 1.5); bus.emit('cooked', r); return r; }
+export function cook(method, ids, m) { const need = {}; ids.forEach((i) => (need[i] = (need[i] || 0) + 1)); if (!has(need)) return null; pay(need); const r = invent(method, ids, m); r.made.times++; const n = r.made.method === 'crock' ? 2 : 1; give(r.made.id, n, true); r.n = n; S.stats.cooked++; if (labelled(r.made)) S.stats.jars += n; if (method !== 'bench') S.did.cook = S.day; if (m) learn(m, method === 'bench' ? 'build' : 'cook', r.isNew ? 4 : 1.5); bus.emit('cooked', r); return r; }
 export const canMake = (r) => { const need = {}; r.ing.forEach((i) => (need[i] = (need[i] || 0) + 1)); return has(need) && (r.method === 'bench' ? S.house.bench : methodOpen(r.method)); };
 
 // ---------- odd seed ----------
@@ -146,30 +169,32 @@ export function rebuildMade() { bus.emit('madeReset'); }
 
 // ---------- house & farm works ----------
 export const WORKS = [
-  { id: 'roof', name: 'Patch the roof', cost: { wood: 12, nails: 1 }, work: 9, set: { roof: 1 }, note: 'Keep the rain on the outside, where it belongs.' },
-  { id: 'walls', name: 'Mend walls & hang a door', cost: { wood: 14, nails: 1 }, work: 10, set: { walls: 1, door: 1 }, need: ['roof'], note: 'No more waking up to a deer.' },
-  { id: 'stove', name: 'Mend the stove & chimney', cost: { stone: 10, money: 150 }, work: 8, set: { stove: 1, chimney: 1 }, note: 'Then you can cook: kettle, skillet and oven.' },
-  { id: 'beds', name: 'Beds, table & a swept floor', cost: { wood: 16, cloth: 1 }, work: 9, set: { beds: 1, table: 1, floor: 1 }, need: ['walls'], note: 'Sleep properly; wake with more vigour.' },
-  { id: 'windows', name: 'Glaze the windows', cost: { glass: 3, wood: 4 }, work: 6, set: { windows: 1 }, need: ['walls'], note: 'Lamplight you can see from the road.' },
+  { id: 'roof', name: 'A new roof', cost: { wood: 14, nails: 1 }, work: 12, set: { roof: 1 }, note: 'Off with the rotten shakes and on with new ones, eave to ridge.' },
+  { id: 'walls', name: 'New logs, chinking & a door', cost: { wood: 16, nails: 1 }, work: 13, set: { walls: 1, door: 1 }, need: ['roof'], note: 'Every rotten log comes out and a sound one goes in its place.' },
+  { id: 'stove', name: 'Rebuild the chimney & stove', cost: { stone: 10, money: 150 }, work: 10, set: { stove: 1, chimney: 1 }, note: 'Then you can cook: kettle, skillet and oven.' },
+  { id: 'privy', name: 'A new outhouse', cost: { wood: 8, nails: 1 }, work: 7, set: { privy: 1 }, note: 'It leans. It has always leant. It needn’t.' },
+  { id: 'beds', name: 'A plank floor, beds & a table', cost: { wood: 18, cloth: 1 }, work: 11, set: { beds: 1, table: 1, floor: 1 }, need: ['walls'], note: 'Up with the old boards. No more straw on the ground.' },
+  { id: 'windows', name: 'New windows', cost: { glass: 3, wood: 4 }, work: 7, set: { windows: 1 }, need: ['walls'], note: 'Real panes, where the sacking was.' },
+  { id: 'cellar', name: 'Dig out the root cellar', cost: { wood: 12, stone: 12 }, work: 12, set: { cellar: 1 }, note: 'The winter pantry. What’s put by down here keeps until it’s eaten.' },
   { id: 'barn', name: 'Rebuild the barn', cost: { wood: 30, stone: 10, nails: 2 }, work: 20, barn: { fixed: 1 }, need: ['roof'], note: 'Room for a cow, sheep, and a horse.' },
   { id: 'bench', name: 'Build a workbench', cost: { wood: 14, nails: 1 }, work: 7, set: { bench: 1 }, need: ['beds'], note: 'Make quilts, candles, carvings, and who knows what.' },
   { id: 'shelf', name: 'Pantry shelves & crocks', cost: { wood: 12, glass: 1 }, work: 7, set: { shelf: 1 }, need: ['beds'], note: 'Put up preserves and pickles; stores last the winter.' },
-  { id: 'shingle', name: 'Shingle the roof', cost: { wood: 24, nails: 2 }, work: 14, set: { roof: 2 }, need: ['windows'], note: 'Choose a colour. Choose carefully; it’s a big roof.', pick: 'roofColor', cols: ['#7a4038', '#5f6a5a', '#4f6078', '#6d5a50', '#8b6a45', '#5a4a5e'] },
-  { id: 'porch', name: 'Raise a front porch', cost: { wood: 22, nails: 2 }, work: 12, set: { porch: 1 }, need: ['shingle'], note: 'For sitting on. That’s the whole reason, and it’s enough.' },
-  { id: 'paint', name: 'Clapboard & paint', cost: { wood: 20, money: 450 }, work: 14, set: {}, need: ['shingle'], note: 'A proper painted house. Choose your colour.', pick: 'paint', cols: ['#ece4d0', '#c9d0b4', '#a9c0c6', '#e0b8a4', '#b2564a', '#e2c878'] },
+  { id: 'shingle', name: 'Cedar shingles, stained', cost: { wood: 24, nails: 2 }, work: 14, set: { roof: 2 }, need: ['windows'], note: 'The plain shakes come off and a handsome roof goes on. Choose a colour.', pick: 'roofColor', cols: ['#7a4038', '#5f6a5a', '#4f6078', '#6d5a50', '#8b6a45', '#5a4a5e'] },
+  { id: 'porch', name: 'Raise the front porch', cost: { wood: 22, nails: 2 }, work: 12, set: { porch: 1 }, need: ['windows'], note: 'For sitting on. That’s the whole reason, and it’s enough.' },
+  { id: 'paint', name: 'Painted door, frames & shutters', cost: { wood: 14, money: 380 }, work: 10, set: {}, need: ['windows'], note: 'The one bright thing for eleven miles. Choose your colour.', pick: 'paint', cols: ['#5f8fa0', '#a8402f', '#5f7a4a', '#e2c878', '#ece4d0', '#6f4664'] },
   { id: 'garden', name: 'Window boxes & curtains', cost: { cloth: 2, wood: 6, ribbon: 1 }, work: 6, set: { garden: 1 }, need: ['windows'], note: 'Entirely unnecessary. Therefore essential.' },
   { id: 'wing', name: 'Add a west room', cost: { wood: 36, stone: 12, glass: 2, nails: 3, money: 800 }, work: 24, set: { wing: 1 }, need: ['porch'], note: 'More beds, a spinning wheel, and a door to shut.' },
-  { id: 'loft', name: 'Raise the loft & dormer', cost: { wood: 30, glass: 2, nails: 3, money: 1000 }, work: 22, set: { loft: 1 }, need: ['wing'], note: 'A window right up in the stars.' },
+  { id: 'loft', name: 'Floor the loft & cut a window', cost: { wood: 30, glass: 2, nails: 3, money: 1000 }, work: 22, set: { loft: 1 }, need: ['wing'], note: 'A window right up in the stars.' },
   { id: 'barnpaint', name: 'Paint the barn', cost: { wood: 8, money: 300 }, work: 8, barn: {}, need: ['barn'], note: 'Red is traditional. You needn’t be.', pick: 'barnPaint', cols: ['#9a4436', '#5f7f86', '#e6dcc4', '#6f7f4a', '#c4893a'] },
-  { id: 'fences', name: 'Mend the rail fences', cost: { wood: 20 }, work: 10, set: { fences: 1 }, need: ['roof'], note: 'Rabbits stop helping themselves.' },
+  { id: 'fences', name: 'New rails round the field', cost: { wood: 20 }, work: 11, set: { fences: 1 }, note: 'Down with the grey ones, up with the split ones. Rabbits stop helping themselves.' },
 ];
 export const workById = (id) => WORKS.find((w) => w.id === id);
 export const worksOpen = () => WORKS.filter((w) => !S.done[w.id] && (w.need || []).every((n) => S.done[n]));
 export function costFor(w) { const c = { ...w.cost }; if (S.family.some((m) => m.trait === 'careful') && c.wood) c.wood = Math.ceil(c.wood * 0.8); return c; }
 export function startWork(id, colour) { const w = workById(id); if (!w || S.job || !pay(costFor(w))) return false; S.job = { id, left: w.work, total: w.work, colour }; bus.emit('job', S.job); return true; }
-export function labour(n) { const j = S.job; if (!j) return; j.left -= n; bus.emit('hammer', j); if (j.left > 0) return; const w = workById(j.id); Object.assign(S.house, w.set || {}); if (w.barn) Object.assign(S.barn, w.barn); if (w.pick === 'barnPaint') S.barn.paint = j.colour; else if (w.pick) S.house[w.pick] = j.colour; S.done[j.id] = S.day; S.job = null; S.family.forEach((m) => (m.mood = clamp(m.mood + 8, 0, 100))); bus.emit('built', w); }
+export function labour(n) { const j = S.job; if (!j) return; j.left -= n; bus.emit('hammer', j); if (j.left > 0) return; S.job = null; const w = workById(j.id); Object.assign(S.house, w.set || {}); if (w.barn) Object.assign(S.barn, w.barn); if (w.pick === 'barnPaint') S.barn.paint = j.colour; else if (w.pick) S.house[w.pick] = j.colour; S.done[j.id] = S.day; S.family.forEach((m) => (m.mood = clamp(m.mood + 8, 0, 100))); bus.emit('built', w); }
 export const YARD = [
-  { t: 'coop', name: 'Hen house', cost: { wood: 16, nails: 1 }, note: 'Keeps up to six hens.' }, { t: 'hive', name: 'Bee boxes', cost: { wood: 8, money: 220 }, note: 'Honeycomb every few days, spring to autumn.' }, { t: 'smoker', name: 'Smokehouse', cost: { wood: 12, stone: 12 }, note: 'Unlocks smoking as a way to cook.' }, { t: 'scarecrow', name: 'Scarecrow', cost: { hay: 3, cloth: 1 }, note: 'Crops nearby are never pecked.' }, { t: 'apple', name: 'Apple tree', cost: { money: 280 }, note: 'Shade now, blossom in spring.' }, { t: 'lantern', name: 'Lantern post', cost: { wood: 3, money: 60 }, note: 'Lights the path home.' }, { t: 'bench', name: 'Garden bench', cost: { wood: 6 }, note: 'The family will sit here of an evening.' }, { t: 'flowerbed', name: 'Flower bed', cost: { stone: 5, money: 30 }, note: 'Draws butterflies.' }, { t: 'clothesline', name: 'Washing line', cost: { wood: 5, cloth: 1 }, note: 'Clean sheets and a stiff breeze.' }, { t: 'fence', name: 'Rail fence', cost: { wood: 2 }, note: 'One length. Turn it to suit.' },
+  { t: 'coop', name: 'Hen house', cost: { wood: 16, nails: 1 }, note: 'Keeps up to six hens.' }, { t: 'hive', name: 'Bee boxes', cost: { wood: 8, money: 220 }, note: 'Honeycomb every few days, spring to autumn.' }, { t: 'smoker', name: 'Smokehouse', cost: { wood: 12, stone: 12 }, note: 'Unlocks smoking as a way to cook.' }, { t: 'scarecrow', name: 'Scarecrow', cost: { hay: 3, cloth: 1 }, note: 'Crops nearby are never pecked.' }, { t: 'apple', name: 'Apple tree', cost: { money: 280 }, note: 'Shade now, blossom in spring.' }, { t: 'lantern', name: 'Lantern post', cost: { wood: 3, money: 60 }, note: 'Lights the path home.' }, { t: 'bench', name: 'Garden bench', cost: { wood: 6 }, note: 'The family will sit here of an evening.' }, { t: 'flowerbed', name: 'Flower bed', cost: { stone: 5, money: 30 }, note: 'Draws butterflies.' }, { t: 'fence', name: 'Rail fence', cost: { wood: 2 }, note: 'One length. Turn it to suit.' },
 ];
 
 // ---------- the town ----------
@@ -190,43 +215,78 @@ export function calendarEvent(d) { const f = FESTIVALS[`${seasonOf(d)}:${dayOf(d
 const WX = [['sun', 'sun', 'cloud', 'rain', 'rain', 'wind', 'fog', 'sun'], ['sun', 'sun', 'sun', 'cloud', 'storm', 'sun', 'rain'], ['sun', 'cloud', 'wind', 'fog', 'rain', 'sun', 'cloud'], ['snow', 'cloud', 'sun', 'snow', 'cloud', 'snow', 'fog']];
 export const rollWeather = (d) => (calendarEvent(d) ? (seasonOf(d) === 3 ? 'snow' : 'sun') : R.pick(WX[seasonOf(d)]));
 export function newDay() {
+  { const R_ = round(), k = R_.filter((q) => q.ok).length; S.tidy = R_.length ? k / R_.length : 1; if (R_.length && k === R_.length) { S.streak++; S.stats.rounds++; } else S.streak = 0; } // yesterday’s round
   S.day++; S.min = 360; S.weather = S.tomorrow; S.tomorrow = rollWeather(S.day + 1); const notes = [];
   for (const k in S.market) { S.market[k] -= 1.6 + townRank() * 0.3; if (S.market[k] <= 0) delete S.market[k]; } if (S.craving && S.day >= S.craving.until) rollCraving();
   // neighbours chip in
   const open = openProjects()[0]; if (open) { const n = Math.round(110 + S.town.prosper * 1.2 + S.neighbours.reduce((a, b) => a + b.f, 0) * 2 + Object.keys(S.town.built).length * 60); S.town.fund[open] = Math.min(PROJECTS[open].cost, (S.town.fund[open] || 0) + n); checkFund(open); } S.town.prosper += 1.2 + Object.keys(S.town.built).length * 0.8;
+  if (S.label && Object.keys(S.shelf).length) { let left = 2 + Math.round(S.fame / 18) + townRank(), paid = 0, sold = 0; for (const k of R.shuffle(Object.keys(S.shelf))) while (left > 0 && S.shelf[k] && R.chance(0.72)) { const it = item(k), p = Math.round(priceOf(k) * 1.12); S.shelf[k]--; if (!S.shelf[k]) delete S.shelf[k]; famed(it, 1); it.sold = (it.sold || 0) + 1; S.market[k] = (S.market[k] || 0) + 0.5; paid += p; sold++; left--; } if (sold) { S.till += paid; S.stats.sold += sold; notes.push({ k: 'shelf', t: `Mrs. Pruitt sold ${sold} of ours off the ${S.label.name} shelf. She’s holding ${money(S.till)} for us at the store.` }); } }
   for (const n of S.neighbours) { n.stage += 0.09 + n.f * 0.0006; n.f = S.npc[n.members[0].id] ? Math.max(...n.members.map((m) => S.npc[m.id].f)) : n.f; }
   // supper happened last night: feed the table
-  const eaters = S.family.length, had = S.supper || []; let meals = 0, joy = 0; const best = foodList().sort((a, b) => (item(b[0]).kind === 'dish') - (item(a[0]).kind === 'dish') || (item(b[0]).stars || 0) - (item(a[0]).stars || 0)); const need = Math.ceil(eaters / 2), ate = [];
-  for (const [k] of best) { while (meals < need && count(k)) { const it = item(k); if (it.kind === 'dish' && it.keep) break; if (it.kind === 'staple' && k !== 'salt') break; take(k); meals += it.kind === 'dish' ? 2 : 0.7; joy += it.kind === 'dish' ? it.joy || 4 : 1; ate.push(it.name); } if (meals >= need) break; }
-  const winter = seasonOf(S.day) === 3; let warm = true; if (winter) { const w = Math.min(count('wood'), S.house.roof > 1 ? 2 : 3); warm = w >= 2; take('wood', w); }
+  const eaters = S.family.length, had = S.supper || []; let meals = 0, joy = 0; const best = foodList().sort((a, b) => (item(b[0]).kind === 'dish') - (item(a[0]).kind === 'dish') || (item(b[0]).stars || 0) - (item(a[0]).stars || 0)); const need = needEach(), ate = [], cold = seasonOf(S.day - 1) === 3;
+  if (cold) for (const [k] of Object.entries(S.cellar).sort((a, b) => mealOf(item(a[0]) || {}) - mealOf(item(b[0]) || {}))) { while (meals < need && S.cellar[k]) { const it = item(k); S.cellar[k]--; if (!S.cellar[k]) delete S.cellar[k]; meals += mealOf(it); joy += it.kind === 'dish' ? it.joy || 4 : it.kind === 'tin' ? 2 : 1; ate.push(it.name); } if (meals >= need) break; } const downstairs = ate.length;
+  for (const [k] of best) { while (meals < need && count(k)) { const it = item(k); if (it.kind === 'dish' && it.keep) break; if (it.kind === 'staple' && k !== 'salt') break; take(k); meals += mealOf(it); joy += it.kind === 'dish' ? it.joy || 4 : it.kind === 'tin' ? 2 : 1; ate.push(it.name); } if (meals >= need) break; }
+  // the stove eats, the barrel empties
+  const winter = seasonOf(S.day - 1) === 3, burn = winter ? (S.house.roof > 1 ? 5 : 6) : 2; let warm = true; while (S.fuel < burn && take('wood')) S.fuel += 3; if (S.house.stove || winter) { warm = S.fuel >= burn && !!S.house.stove || !winter; S.fuel = Math.max(0, S.fuel - burn); } const dry = S.water <= 0; S.water = Math.max(0, S.water - 2 - Math.ceil(eaters / 3));
   const fed = meals >= need * 0.6; if (!fed && S.day > 4) { if (S.day - (S.flags.basket || 0) > 4) { S.flags.basket = S.day; give('potato', 3, true); give('flour', 2, true); notes.push({ k: 'basket', t: `The larder was bare, so ${S.neighbours[0]?.surname ? 'the ' + fams(S.neighbours[0].surname) : 'a neighbour'} left a basket on the step. Potatoes, flour, and no note.` }); } else notes.push({ k: 'thin', t: 'A thin supper. Everyone’s moving slower this morning.' }); }
   if (winter && !warm) notes.push({ k: 'cold', t: 'No wood for the stove last night. The water froze in the jug.' });
+  if (dry) notes.push({ k: 'dry', t: 'Not a drop in the barrel this morning. Someone went to the well in their nightshirt.' });
+  if (cold) { const W = (S.winter ||= { fed: 0, warm: 0, nights: 0 }); W.nights++; if (fed) W.fed++; if (warm) W.warm++; if (downstairs) notes.push({ k: 'cellar', t: `Supper came up from the cellar. About ${cellarDays()} days’ food left down there.` }); let lost = 0; for (const [k, n] of Object.entries(S.stores)) { const it = item(k); if (!it || !['veg', 'root', 'fruit', 'grain'].includes(it.kind) || n < 2) continue; const q = Math.min(n, Math.ceil(n * 0.07)); take(k, q); lost += q; } if (lost > 1) notes.push({ k: 'spoil', t: `The frost got at the food in the kitchen: ${lost} spoiled. It would have kept in the cellar.` }); }
+  if (S.winter && !cold) { const W = S.winter; S.winter = null; const good = W.fed >= W.nights - 1 && W.warm >= W.nights - 1; if (good) { earn(1500); S.town.prosper += 12; S.family.forEach((m) => (m.mood = 100)); } S.stats.winters = (S.stats.winters || 0) + 1; notes.push({ k: 'thaw', good, t: good ? 'We came through the winter warm and fed, every night of it. The Territory’s homestead agent rode by and paid us the proving-up bounty: $15.00.' : `We came through the winter. ${W.nights - W.fed ? `${W.nights - W.fed} thin suppers` : 'Never a thin supper'}, ${W.nights - W.warm ? `${W.nights - W.warm} cold nights` : 'never a cold night'}. Next year we’ll put more by.` }); }
   S.supper = [...new Set(ate)]; const same = ate.length && had.length && S.supper.every((q) => had.includes(q)); // a glad house: a good table, a varied one, and a few comforts
-  const comfort = clamp(38 + (fed ? Math.min(34, (joy / need) * 7) : -14) - (same ? 9 : 0) + (warm ? 0 : -12) + (S.house.stove ? 4 : 0) + (S.house.beds ? 6 : 0) + (S.house.porch ? 5 : 0) + (S.house.garden ? 5 : 0) + (S.house.wing ? 4 : 0) + (S.family.some((q) => q.trait === 'singer') ? 5 : 0) + Math.min(5, S.town.prosper / 60), 10, 100);
+  const comfort = clamp(38 + (fed ? Math.min(34, (joy / need) * 7) : -14) - (same ? 9 : 0) + (warm ? 0 : -12) + (dry ? -5 : 0) + (S.tidy - 0.4) * 20 + (S.house.privy ? 3 : -3) + (S.house.stove ? 4 : 0) + (S.house.beds ? 6 : 0) + (S.house.porch ? 5 : 0) + (S.house.garden ? 5 : 0) + (S.house.wing ? 4 : 0) + (S.family.some((q) => q.trait === 'singer') ? 5 : 0) + Math.min(5, S.town.prosper / 60), 10, 100);
   for (const m of S.family) { m.energy = clamp(m.energy + (S.house.beds ? 85 : 62) + (fed ? 10 : -22) + (warm ? 0 : -22), 25, 100); m.mood = clamp(lerp(m.mood, comfort, 0.4), 10, 100); }
   if (ate.length) notes.push({ k: 'supper', t: `Supper was ${S.supper.slice(0, 2).join(' and ')}${same ? ', again. A change would be welcome' : ''}.` });
   if (S.town.built.post && !S.orders.length && S.day % 4 === 0) addOrder(); S.orders = S.orders.filter((o) => { if (o.due >= S.day) return true; notes.push({ k: 'order', t: 'A mail order went unfilled. They’ll write again.' }); return false; });
   if (S.diary.length > 60) S.diary.length = 60; bus.emit('newday', notes); return notes;
 }
 export function addOrder() { const pool = Object.values(S.made).filter((m) => m.stars > 1); const pick = pool.length ? R.pick(pool) : null, id = pick ? pick.id : R.pick(['egg', 'carrot', 'potato', 'honey', 'onion']), n = pick ? R.int(2, 3) : R.int(4, 6), who = R.pick(['Mrs. Vandergelt of Chicago', 'The Palmer House', 'A Mr. Twist, Omaha', 'Aunt Prudence, St. Paul', 'The Northern Pacific dining car', 'Dr. Lysander, San Francisco']); S.orders.push({ id, n, who, pay: Math.round(item(id).sell * n * 2.1), due: S.day + 6 }); bus.emit('order'); }
-export const note = (t) => { S.diary.unshift({ d: S.day, t }); bus.emit('diary'); };
+export const note = (t) => { S.diary.unshift({ d: S.day, t }); S.unread = 1; bus.emit('diary'); };
+export const news = (t, i = null) => { S.news.unshift({ d: S.day, m: S.min | 0, t, i }); if (S.news.length > 40) S.news.length = 40; S.unread = 1; };
+
+// ---------- the daily round: read only in the Almanac ----------
+export const did = (k) => { S.did[k] = S.day; bus.emit('did', k); };
+const big = () => S.animals.filter((a) => a.t !== 'hen').length;
+const EVERY = { egg: 1, milk: 1 }; void EVERY;
+const ready = () => S.animals.filter((a) => ({ hen: 1, cow: 1, sheep: 4 }[a.t]) && S.day - a.last >= { hen: 1, cow: 1, sheep: 4 }[a.t]).length;
+export function round() {
+  const T = Object.values(S.tiles), sown = T.filter((t) => t.c), dry = sown.filter((t) => !t.w).length, weeds = sown.filter((t) => t.k).length, wetDay = ['rain', 'storm'].includes(S.weather), o = [], A = (id, icon, name, how, ok, prog = '') => o.push({ id, icon, name, how, ok, prog });
+  A('water', 'ui:pail', 'Fill the water barrel', 'Draw a pail at the well, then tip it in the barrel by the door.', S.water >= 8 || S.did.water === S.day, `${Math.min(8, S.water)} of 8 pails`);
+  A('fuel', 'item:wood', 'Split stove wood', 'At the chopping block by the house. One log makes three sticks.', S.did.fuel === S.day, `${S.fuel} sticks stacked`);
+  if (S.animals.length) A('feed', 'item:hay', 'Feed and water the stock', 'At the trough beside the barn. In winter it takes hay.', S.did.feed === S.day); if (S.barn.fixed && big()) A('muck', 'ui:dung', 'Muck out the barn', 'At the barn door. The heap is worth having: spread it on the field.', S.did.muck === S.day, S.heap ? `${S.heap} on the heap` : ''); if (ready() || S.did.gather === S.day) A('gather', 'item:egg', 'Gather eggs, milk and wool', 'Walk up to each beast in turn.', !ready(), ready() ? `${ready()} waiting` : '');
+  if (sown.length && !wetDay) A('crops', 'ui:can', 'Water the field', 'Fill the can at the well or the trough, then go along the rows.', !dry, dry ? `${dry} of ${sown.length} dry` : ''); if (weeds || S.did.weed === S.day) A('weed', 'ui:hoe', 'Hoe the weeds', 'A weedy row grows at half the pace.', !weeds, weeds ? `${weeds} to pull` : '');
+  if (S.house.floor) A('sweep', 'ui:broom', 'Sweep the floor', 'Take the broom round, indoors.', S.did.sweep === S.day); if (S.day - (S.did.wash || 0) >= 4 || S.did.wash === S.day) A('wash', 'item:soap', 'Wash day', 'Scrub at the tub, then hang it on the line. It wants two pails and a dry sky.', S.did.wash === S.day); if (S.house.privy && (S.day - (S.did.lime || 0) >= 6 || S.did.lime === S.day)) A('lime', 'ui:privy', 'Lime the outhouse', 'Nobody’s favourite. It’s soon done.', S.did.lime === S.day);
+  if (S.house.stove) { const hot = foodList().some(([k]) => item(k).kind === 'dish' && !item(k).keep); A('supper', 'ui:pot', 'Something hot for supper', 'Cook at the stove, or have a dish ready in the stores.', hot || S.did.cook === S.day); } return o;
+}
+
+// ---------- what we mean to do: longer jobs, with something at the end of them ----------
+const G_ = (id, part, name, how, val, n, prize) => ({ id, part, name, how, val, n, prize }); const met = () => S.neighbours.filter((q) => q.members.some((m) => S.npc[m.id]?.met)).length, D = (k) => () => (S.done[k] ? 1 : 0);
+export const GOALS = [
+  G_('sod', 'The Field', 'Break twelve squares of sod', 'Take the hoe through the gate, on the far side of the yard.', () => Object.keys(S.tiles).length, 12, { seed_turnip: 4 }), G_('sow', 'The Field', 'Sow a dozen seeds', 'Take up a seed and stand at turned earth.', () => S.stats.sown, 12, { money: 60 }), G_('reap', 'The Field', 'Bring in twenty of anything', 'Water daily, keep it weeded, and wait.', () => S.stats.harvested, 20, { money: 200 }), G_('dung', 'The Field', 'Manure twenty squares', 'Muck out the barn, take it from the heap, and spread it before you sow.', () => S.stats.dunged, 20, { money: 180 }), G_('fence', 'The Field', 'New rails round the field', 'Under Repairs.', D('fences'), 1, { money: 100 }), G_('odd', 'The Field', 'Find a seed nobody has a name for', 'Grow two different things side by side.', () => Object.keys(S.hybrids).length, 1, { money: 250 }), G_('reap2', 'The Field', 'Bring in two hundred', 'A proper field.', () => S.stats.harvested, 200, { money: 900 }),
+  G_('roof', 'The House', 'A sound roof', 'Under Repairs. It wants timber and nails.', D('roof'), 1, { nails: 2 }), G_('stove', 'The House', 'Smoke from our own chimney', 'Rebuild the chimney and stove.', D('stove'), 1, { flour: 3, sugar: 2, salt: 1 }), G_('walls', 'The House', 'Four walls and a door', 'New logs for the rotten ones.', D('walls'), 1, { cloth: 1 }), G_('privy', 'The House', 'An outhouse that stands up', 'Under Repairs.', D('privy'), 1, { money: 80 }), G_('beds', 'The House', 'Off the straw', 'A plank floor and real beds.', D('beds'), 1, { glass: 3 }), G_('cook', 'The House', 'Cook six hot dinners', 'At the stove, with whatever you have.', () => S.stats.cooked, 6, { money: 120, cinnamon: 1 }), G_('barn', 'The House', 'Raise the barn', 'Room for a cow and a horse.', D('barn'), 1, { hay: 12 }), G_('round', 'The House', 'Finish a whole day’s round, five times', 'Every chore on today’s list, done before bed.', () => S.stats.rounds, 5, { money: 250 }), G_('porch', 'The House', 'A porch to sit on', 'For no reason, and it’s enough.', D('porch'), 1, { money: 150 }),
+  G_('cellar', 'Winter', 'Dig out the root cellar', 'The winter pantry, under the turf by the house.', D('cellar'), 1, { tinham: 2, tinbean: 2 }), G_('shelf', 'Winter', 'Crocks and a pantry shelf', 'For preserves and pickles.', D('shelf'), 1, { sugar: 3, vinegar: 2 }), G_('jars', 'Winter', 'Put up ten jars, wheels or loaves', 'Anything that keeps.', () => S.stats.jars, 10, { money: 200 }), G_('pantry', 'Winter', 'Twelve days’ food in the cellar', 'That’s the whole winter. Nothing grows till it’s done.', () => cellarDays(), 12, { money: 500 }), G_('sticks', 'Winter', 'Sixty sticks on the woodpile', 'The stove burns five or six a night when it’s cold.', () => S.fuel, 60, { money: 200 }), G_('spring', 'Winter', 'See the spring', 'Warm and fed, if you can.', () => S.stats.winters || 0, 1, { seed_strawberry: 6 }),
+  G_('store', 'The Valley', 'Trade at the store', 'It’s a long way. Follow the sign at the end of the lane.', () => S.stats.sold, 5, { money: 50 }), G_('call', 'The Valley', 'Call on both neighbours', 'Each a morning’s travel. Bring something.', met, 2, { seed_carrot: 6, honey: 1 }), G_('label', 'The Valley', 'Draw a label for our goods', 'In this book, under Label.', () => (S.label ? 1 : 0), 1, { money: 80 }), G_('brand', 'The Valley', 'Sell ten under our own label', 'Over the counter, or off the shelf Mrs. Pruitt keeps for us.', () => S.stats.branded, 10, { money: 300 }), G_('fame', 'The Valley', 'A name people ask for', 'Good things under the label raise it. Poor ones lower it.', () => Math.round(S.fame), 50, { money: 800 }), G_('school', 'The Valley', 'See the schoolhouse raised', 'Give at the board outside the store.', () => (S.town.built.school ? 1 : 0), 1, { money: 200 }), G_('curio', 'The Valley', 'Give ten things to the museum', 'Once there is one.', () => Object.keys(S.museum).length, 10, { money: 400 }),
+];
+export const goalsNow = () => { const o = []; for (const p of ['The Field', 'The House', 'Winter', 'The Valley']) o.push(...GOALS.filter((g) => g.part === p && !S.goals[g.id]).slice(0, 2)); return o; };
+export function checkGoals() { for (const g of GOALS) if (!S.goals[g.id] && g.val() >= g.n && goalsNow().includes(g)) { S.goals[g.id] = S.day; for (const [k, n] of Object.entries(g.prize)) if (k === 'money') earn(n); else give(k, n, true); bus.emit('goal', g); } }
+export const prizeLine = (p) => Object.entries(p).map(([k, n]) => (k === 'money' ? money(n) : `${n} ${item(k)?.name.toLowerCase() || k}`)).join(', ');
 export const advice = () => RUMOURS[(S.day * 7 + S.seed) % RUMOURS.length];
 
 // ---------- saving ----------
 const KEY = 'meadowlark.vol.'; export let slot = 0; export const setSlot = (n) => (slot = n);
 const mem = {}; const ls = { get(k) { try { return localStorage.getItem(k); } catch { return mem[k] || null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { mem[k] = v; } }, del(k) { try { localStorage.removeItem(k); } catch { /* private window */ } delete mem[k]; } };
 export function save() { if (!S || !S.flags.begun) return; S.seen = Date.now(); ls.set(KEY + slot, JSON.stringify(S)); }
-export function peek(n) { try { const s = JSON.parse(ls.get(KEY + n)); return s && s.v === 1 ? s : null; } catch { return null; } }
+export function peek(n) { try { const s = JSON.parse(ls.get(KEY + n)); return s ? migrate(s) : null; } catch { return null; } }
 export function load(n) { const s = peek(n); if (!s) return null; slot = n; setState(s); return s; }
-export function restore(n, s) { const p = peek(n); if (s?.v === 1 && (!p || (p.seen || 0) <= s.seen)) ls.set(KEY + n, JSON.stringify(s)); } // handed over from the page this one replaces
+export function restore(n, s) { const p = peek(n); if ((s?.v === 1 || s?.v === 2) && (!p || (p.seen || 0) <= s.seen)) ls.set(KEY + n, JSON.stringify(s)); } // handed over from the page this one replaces
 export const erase = (n) => ls.del(KEY + n);
 export const pref = (k, v) => (v === undefined ? JSON.parse(ls.get('meadowlark.pref.' + k) || 'null') : ls.set('meadowlark.pref.' + k, JSON.stringify(v)));
 
 // What the family got done while the lid was shut: capped, modest, and written down.
 export function away() {
-  const hrs = (Date.now() - S.seen) / 3.6e6; if (hrs < 0.25 || !S.flags.begun || S.tut < 99) return null; const h = Math.min(8, hrs), k = Math.sqrt(h / 8), got = [], G = (id, n) => { n = Math.round(n); if (n > 0) { give(id, n, true); got.push([id, n]); } }; const s = seasonOf(S.day);
+  const hrs = (Date.now() - S.seen) / 3.6e6; if (hrs < 0.25 || !S.flags.begun || !S.plot) return null; const h = Math.min(8, hrs), k = Math.sqrt(h / 8), got = [], G = (id, n) => { n = Math.round(n); if (n > 0) { give(id, n, true); got.push([id, n]); } }; const s = seasonOf(S.day);
   G('wood', 14 * k); G('stone', 6 * k); const wild = Object.values(ITEMS).filter((i) => i.tag === 'wild' && i.seasons.includes(s)); if (wild.length) G(R.pick(wild).id, 4 * k); const hens = S.animals.filter((a) => a.t === 'hen').length; G('egg', Math.min(hens * 2, hens * 2 * k)); if (S.animals.some((a) => a.t === 'cow')) G('milk', 2 * k); if (k > 0.5 && S.props.some((p) => p.t === 'hive') && s < 3) G('honey', 1);
-  let watered = 0; for (const t of Object.values(S.tiles)) if (t.c && !t.w) { t.w = 1; watered++; } if (S.job) { const n = Math.min(S.job.left - 1, 8 * k); if (n > 0) S.job.left -= n; } S.family.forEach((m) => (m.energy = Math.min(100, m.energy + 40 * k)));
+  S.fuel += Math.round(6 * k); S.water = Math.min(8, S.water + Math.round(4 * k)); let watered = 0; for (const t of Object.values(S.tiles)) if (t.c && !t.w) { t.w = 1; watered++; } if (S.job) { const n = Math.min(S.job.left - 1, 8 * k); if (n > 0) S.job.left -= n; } S.family.forEach((m) => (m.energy = Math.min(100, m.energy + 40 * k)));
   const w = R.pick(S.family.filter((m) => m.id !== S.active)) || S.family[0]; return { hrs, got, watered, who: w };
 }
 export { money };

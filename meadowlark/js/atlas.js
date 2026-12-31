@@ -25,6 +25,7 @@ export function gridOf(name) { spr(name); return grids.get(name); }
 export function icon(name) { let u = urls.get(name); if (!u) { u = gridOf(name).canvas().toDataURL(); urls.set(name, u); } return u; }
 export function forget(prefix) { for (const k of [...slots.keys()]) if (k.startsWith(prefix)) { slots.delete(k); grids.delete(k); urls.delete(k); } }
 const extra = new Map(); // procedurally made goods register a drawing here
+export const fresh = () => { for (const k of [...slots.keys()]) if (k.startsWith('made:')) { slots.delete(k); grids.delete(k); urls.delete(k); } };
 export const registerArt = (name, fn) => extra.set(name, fn);
 registerArt('fx:cord', () => { const G = new Grid(6, 2); G.row(0, 0, 5, '#4a3a30'); G.row(1, 0, 5, '#2e231d'); return G; });
 ['#e8b24a', '#d9694a', '#8fb0a0', '#efe0b6'].forEach((c, i) => registerArt('fx:lantern:' + i, () => { const G = new Grid(9, 12), t = tone(c); G.rect(4, 0, 1, 1, '#2e231d'); G.rect(3, 1, 3, 1, '#4a3a30'); for (let y = 2; y < 10; y++) { const w = y === 2 || y === 9 ? 3 : 4; G.row(y, 4 - w, 4 + w, (x) => (Math.abs(x - 4) < 2 && y > 3 && y < 8 ? '#fff3c4' : (y % 2 ? t.l : t.m))); } G.rect(3, 10, 3, 1, '#4a3a30'); G.set(4, 11, t.d); return G; }));
@@ -94,6 +95,9 @@ export function drawItem([shape, col, col2], it = {}) {
     bottle() { G.rect(5, 6, 6, 9, t.m); G.col(5, 6, 14, t.l); G.col(10, 6, 14, t.d); G.rect(7, 2, 2, 4, t.m); G.rect(7, 1, 2, 1, '#7a5233'); G.rect(6, 9, 4, 4, '#efe3c4'); G.row(11, 7, 8, '#6b4a34'); },
     jar() { G.rect(4, 5, 8, 10, t.m); G.col(4, 5, 14, t.l); G.col(11, 5, 14, t.d); G.rect(4, 2, 8, 3, '#b9bcc4'); G.rect(5, 8, 6, 4, '#efe3c4'); G.row(10, 6, 9, '#6b4a34'); },
     tin() { G.rect(3, 3, 10, 12, t.m); G.col(3, 3, 14, t.l); G.col(12, 3, 14, t.d); G.rect(3, 2, 10, 2, '#d8b45a'); G.disc(7.5, 9, 3.4, 3, '#efe3c4'); G.disc(7.5, 9, 1.6, 1.4, '#4a2f22'); },
+    can() { G.rect(3, 3, 10, 12, t.m); G.col(3, 3, 14, t.l); G.col(4, 4, 13, t.l); G.col(12, 3, 14, t.d); G.rect(3, 2, 10, 2, '#c3c8cc'); G.row(14, 3, 12, '#9aa2a8'); G.row(5, 3, 12, u.m); G.row(12, 3, 12, u.m); G.disc(7.5, 8.6, 3, 2.4, u.m); G.disc(7.5, 8.6, 1.4, 1.1, t.d); },
+    box() { G.rect(2, 4, 12, 10, t.m); G.row(4, 2, 13, t.l); G.col(13, 4, 13, t.d); G.rect(3, 7, 10, 4, u.m); G.row(8, 5, 10, t.l); G.row(9, 4, 11, t.l); },
+    pat() { G.rect(1, 12, 14, 2, '#cfdde4'); G.rect(3, 6, 10, 6, t.m); G.row(6, 3, 12, t.l); G.row(7, 3, 12, t.l); G.col(12, 6, 11, t.d); G.set(6, 9, t.d); G.set(8, 8, t.d); G.set(9, 10, t.d); },
     bolt() { G.rect(2, 5, 12, 8, t.m); G.row(5, 2, 13, t.l); G.row(12, 2, 13, t.d); for (let i = 0; i < 12; i++) G.set(3 + (i * 5) % 11, 6 + (i * 3) % 6, '#f4e9d0'); G.rect(1, 4, 2, 10, '#c9a878'); G.rect(13, 11, 2, 4, t.d); },
     ribbon() { G.ball(4, 6, 3.4, 2.8, col); G.ball(12, 6, 3.4, 2.8, dark(col, 0.12)); G.rect(7, 5, 3, 3, t.l); G.line(7, 8, 4, 14, t.m, 2); G.line(9, 8, 12, 14, t.d, 2); },
     wax() { G.rect(3, 7, 10, 6, t.m); G.row(7, 3, 12, t.l); G.row(12, 3, 12, t.d); G.rect(5, 4, 6, 3, t.l); },
@@ -176,6 +180,7 @@ const FX = {
   zzz() { const G = new Grid(7, 7), c = '#e9e4f4'; G.row(1, 1, 5, c); G.set(4, 2, c); G.set(3, 3, c); G.set(2, 4, c); G.row(5, 1, 5, c); return G.outline(); },
   marker() { const G = new Grid(12, 12), t = tone('#e2b13c'); for (let i = 0; i < 6; i++) G.row(3 + i, i, 11 - i, i < 1 ? t.l : t.m); G.rect(4, 0, 4, 3, t.m); return G.outline(); },
   bobber() { const G = new Grid(5, 6); G.rect(1, 0, 3, 3, '#c8392f'); G.rect(1, 3, 3, 2, '#f7efe0'); return G.outline(); },
+  dung() { const G = new Grid(14, 8); for (const [x, y] of [[3, 4], [7, 2], [10, 5], [5, 6], [11, 2]]) { G.rect(x, y, 3, 2, '#5a3e2c'); G.row(y, x, x + 1, '#7a5a40'); } return G; },
   crack() { const G = new Grid(12, 8), c = '#4a342b'; G.line(1, 2, 10, 5, c); G.line(1, 6, 10, 1, c); G.set(6, 0, c); G.set(5, 7, c); return G; },
 };
 // ---------- wild plants, debris, scatter ----------
@@ -211,6 +216,14 @@ const UI = {
   bag() { const G = new Grid(16, 16), t = tone('#9c7146'); G.rect(2, 6, 12, 9, t.m); G.rect(2, 6, 12, 4, t.l); G.row(10, 2, 13, t.dd); G.rect(7, 9, 2, 3, '#e6c46a'); G.line(4, 6, 6, 2, t.d); G.line(11, 6, 9, 2, t.d); G.row(2, 6, 9, t.d); return G.outline(); },
   gear() { const G = new Grid(16, 16), t = tone('#8d949c'); for (let a = 0; a < 8; a++) { const q = a * 0.785; G.rect(7 + Math.cos(q) * 5.4, 7 + Math.sin(q) * 5.4, 3, 3, t.m); } G.disc(8, 8, 5, 5, t.m); G.disc(8, 8, 2, 2, '#3b4038'); return G.outline(); },
   house() { const G = new Grid(16, 16), t = tone('#b98a55'); for (let i = 0; i < 7; i++) G.row(1 + i, 8 - i - 1, 8 + i, i % 2 ? '#8c4a3a' : '#a8563f'); G.rect(3, 8, 10, 7, t.m); G.row(10, 3, 12, t.d); G.row(12, 3, 12, t.d); G.rect(7, 10, 3, 5, '#5a3a28'); G.rect(4, 9, 2, 2, '#f2d98c'); return G.outline(); },
+  pail() { return drawItem(['pail', '#7fb0d0']); },
+  broom() { const G = new Grid(16, 16); G.line(3, 2, 9, 9, '#a9763f', 2); for (let i = 0; i < 6; i++) G.line(9 + (i % 3), 8 + (i >> 1), 10 + i, 15 - (i >> 1), i % 2 ? '#d8b659' : '#b8923e', 2); G.line(8, 10, 11, 8, '#a8402f', 1); return G.outline(); },
+  dung() { const G = new Grid(16, 16); G.ball(8, 12, 6, 3, '#5a3e2c'); G.ball(8, 8, 4, 2.6, '#6b4a34'); G.ball(8, 5, 2, 1.8, '#7a5a40'); G.set(6, 7, '#8a6a4c'); G.line(12, 1, 14, 12, '#a9763f'); return G.outline(); },
+  barrow() { const G = new Grid(20, 16); G.rect(4, 5, 11, 5, '#94643f'); G.row(5, 4, 14, '#b98a55'); G.ball(9, 4, 5, 2.4, '#5a3e2c'); G.line(14, 8, 19, 4, '#7d5436', 1); G.line(13, 10, 14, 14, '#7d5436'); G.disc(4, 12, 2.4, 2.4, '#6b4a34'); G.disc(4, 12, 1, 1, '#c9a878'); return G.outline(); },
+  privy() { const G = new Grid(16, 16), t = tone('#a97f50'); G.rect(3, 4, 10, 11, t.m); for (const x of [5, 8, 11]) G.col(x, 4, 14, t.d); for (let i = 0; i < 12; i++) G.rect(2 + i, 3 - (i >> 2), 1, 2, '#7a6a5a'); G.rect(5, 6, 6, 9, t.l); G.disc(8, 8.5, 1.6, 1.8, '#2c2228'); G.disc(8.9, 8, 1.2, 1.4, t.l); G.set(6, 11, '#3a2a28'); return G.outline(); },
+  cellar() { const G = new Grid(16, 16); G.ball(8, 11, 7.4, 6, '#7f8d50'); G.rect(4, 7, 8, 8, '#8a5a38'); G.col(8, 7, 14, '#4a2f22'); G.row(7, 3, 12, '#6b4a34'); G.set(7, 11, '#d8b45a'); G.set(9, 11, '#d8b45a'); return G.outline(); },
+  sign() { const G = new Grid(16, 16); G.rect(7, 2, 2, 13, '#7d5a3e'); G.rect(2, 3, 11, 5, '#c49a62'); G.line(13, 3, 15, 5, '#c49a62'); G.line(13, 7, 15, 5, '#c49a62'); G.rect(13, 4, 1, 3, '#c49a62'); G.row(5, 4, 11, '#5a3a2a'); return G.outline(); },
+  star() { const G = new Grid(14, 14); for (let a = 0; a < 5; a++) { const q = a * 1.2566 - 1.5708; G.line(7, 7, 7 + Math.cos(q) * 5.4, 7 + Math.sin(q) * 5.4, '#e2b13c', 3); } return G.outline(); },
   fishrod() { const G = new Grid(16, 16); G.line(2, 14, 12, 2, '#a9763f', 1); G.line(3, 14, 13, 2, '#7a5233', 1); G.line(13, 2, 13, 11, '#d8dce0'); G.rect(12, 11, 3, 2, '#c8392f'); return G; },
 };
 function toolIcon(k) { const G = new Grid(16, 16), w = tone('#a9763f'), m = tone('#a7adb5'); G.line(3, 14, 12, 4, w.m, 2); if (k === 'hoe') { G.rect(8, 1, 6, 2, m.m); G.rect(7, 2, 2, 5, m.l); } if (k === 'axe') { G.rect(8, 1, 4, 7, m.m); G.col(7, 0, 8, m.l); } if (k === 'hammer') { G.line(8, 1, 14, 6, m.m, 3); G.line(8, 1, 13, 5, m.l); } return G.outline(); }

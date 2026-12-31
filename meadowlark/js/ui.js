@@ -7,6 +7,7 @@ import { icon } from './atlas.js';
 import { drawPortrait, drawPerson } from './sprites.js';
 import { NPCS } from './people.js';
 import { G, CHORES, active, actor } from './sim.js';
+import { PLACE } from './world.js';
 
 export const $ = (s, r = document) => r.querySelector(s);
 export function h(tag, cls = '', kids = null, on = null) {
@@ -41,7 +42,10 @@ export async function fade(out, secs = 0.8) { veil.classList.add('plain'); veil.
 export async function card(big, small = '', secs = 2.6) { const c = h('div', 'card', [h('b', '', esc(big)), h('span', '', esc(small))]); root.append(c); await wait(secs * 1000); c.classList.add('out'); setTimeout(() => c.remove(), 800); }
 export async function caption(t, secs = 3.4) { const c = h('div', 'caption', esc(t)); root.append(c); await wait(secs * 1000); c.classList.add('out'); c.style.animation = 'cardOut .6s both'; setTimeout(() => c.remove(), 600); }
 export const bars = (on) => root.classList.toggle('bars', on);
-export function toast(t, i = null, ms = 3200) { const e = h('div', 'toast', [i && ic(i), h('span', '', t)]); toasts.append(e); while (toasts.children.length > 3) toasts.firstChild.remove(); setTimeout(() => { e.classList.add('out'); setTimeout(() => e.remove(), 400); }, ms); }
+// A word in passing. With a book open it is written along the top of the page; out of doors it is a thought over
+// someone’s head, and it is set down in the Almanac so nothing is missed.
+export function toast(t, i = null, ms = 3200) { const l = [...UI.layers].reverse().find((q) => q.flash); if (l) return l.flash(t, i, ms); if (!S || S.demo) return; const a = active(); if (a && !G.cine && !G.quiet) floatOver(t.replace(/<[^>]+>/g, ''), a, i); st.news(t, i); }
+const floatOver = (text, a, icon) => G.floats.push({ text, icon, long: 1, x: a.x, y: a.y + 2.2, z: a.z, t: 0, who: a });
 UI.toast = toast;
 
 // ---------- layers: anything that takes over the buttons ----------
@@ -70,7 +74,7 @@ export function book({ title, sub = '', cls = '', tabs = null, tab = 0, render, 
   const close = () => { if (off) off(); pop(l); onClose?.(); }; const tb = tabs && h('div', 'tabs', tabs.map((t, i) => h('button', i === tab ? 'on' : '', t, () => { l.tab = i; [...tb.children].forEach((c, j) => c.classList.toggle('on', i === j)); draw(); })));
   const b = h('div', 'book ' + cls, [h('header', '', [h('h1', '', title), subE, mny, closable && h('button', 'x', '✕', close)]), tb, bd]); l.el = h('div', 'scrim', b); if (closable) l.el.addEventListener('pointerdown', (e) => { if (e.target === l.el) { l.dn = 1; } }); if (closable) l.el.addEventListener('click', (e) => { if (e.target === l.el && l.dn) close(); l.dn = 0; }); if (closable) l.close = close;
   const draw = () => { const sc = bd.querySelector('.scroll')?.scrollTop || 0, same = l.lt === l.tab; l.lt = l.tab; const fk = document.activeElement?.dataset?.k; bd.replaceChildren(); render(bd, l); if (same) { const s = bd.querySelector('.scroll'); if (s) s.scrollTop = sc; } if (fk) bd.querySelector(`[data-k="${CSS.escape(fk)}"]`)?.focus({ preventScroll: true }); if (UI.device !== 'touch') focusFirst(); };
-  const off = purse && bus.on('money', () => (mny.textContent = money(S.money))); l.tab = tab; l.draw = draw; l.setSub = (t) => (subE.innerHTML = t); l.box = b; root.append(l.el); push(l); render(bd, l); l.lt = tab; snd('page'); return l;
+  l.flash = (t, i, ms = 3200) => { clearTimeout(l.ft); subE.replaceChildren(...(i ? [ic(i, 'fi')] : []), html(t)); subE.classList.add('fl'); l.ft = setTimeout(() => { subE.classList.remove('fl'); subE.innerHTML = l.sub ?? sub; }, ms); }; const off = purse && bus.on('money', () => (mny.textContent = money(S.money))); l.tab = tab; l.draw = draw; l.setSub = (t) => { l.sub = t; subE.innerHTML = t; }; l.box = b; root.append(l.el); push(l); render(bd, l); l.lt = tab; snd('page'); return l;
 }
 export function sheet(kids, { buttons = [['Close', null, '']], cls = '', freeze = true, closable = true } = {}) { return new Promise((res) => { const l = { freeze, hideHud: true }, done = (v) => { pop(l); res(v); }; const p = h('div', 'paper ' + cls, [...kids, h('div', 'foot', buttons.map(([t, v, c], i) => { const b = h('button', 'btn ' + (c || ''), t, () => done(v)); if (i === 0) b.dataset.first = 1; return b; }))]); l.el = h('div', 'scrim', p); if (closable) l.close = () => done(null); root.append(l.el); push(l); snd('page'); }); }
 export const confirm = (q, yes = 'Yes', no = 'No', d = '') => sheet([h('h3', 'ctr', q), d && h('p', 'ctr dim', d)], { buttons: [[yes, true, 'red'], [no, false, 'pap']] });
@@ -91,43 +95,47 @@ const voice = (id, l) => ({ p: { child: 1.75, youth: 1.35, adult: 1, elder: 0.86
 export async function lines(L) { for (const [who, t, mood] of L) await say(who, t, { mood, keep: true }); }
 
 // ---------- the HUD ----------
-const fam = h('div', 'fam'), wxI = h('div', 'wx'), dB = h('b', 'g'), dS = h('span'), mn = h('div', 'mny g'), leaf = h('div', 'leaf', [wxI, h('div', 'dt', [dB, dS]), mn]);
-const tool = (i, g, tip, fn, cls = '') => { const b = h('button', 'tool ' + cls, [i && ic(i), g && gl(g)], fn); b.title = tip; b.tabIndex = -1; b.classList.remove('f'); return b; };
-const spB = h('button', 'tool sp', '▶', () => speed()); spB.tabIndex = -1; spB.classList.remove('f'); spB.title = 'Speed';
-const bBook = tool('ui:book', 'book', 'Almanac', () => UI.almanac()), bPack = tool('ui:bag', 'pack', 'Stores', () => UI.stores()), bWork = tool('ui:hammer', 'works', 'Works', () => UI.works()), bGear = tool('ui:gear', 'pause', 'Pause', () => UI.pause());
-const plaque = h('div', 'plaque', [leaf, h('div', 'row', [spB, bWork, bPack, bBook, bGear])]); const slots = h('div', 'row'), lbl = h('div', 'lbl'), bar = h('div', 'bar', [slots, lbl]);
-const aI = h('span'), aL = h('span', 'lb'), act = h('button', 'act no', [aI, aL]); act.tabIndex = -1; act.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); act.classList.add('dn'); UI.onAct?.(true); }); for (const q of ['pointerup', 'pointerleave', 'pointercancel']) act.addEventListener(q, () => { act.classList.remove('dn'); UI.onAct?.(false); });
-const prG = gl('act'), prL = h('span'), prompt = h('div', 'prompt hide', [prG, prL]); const goalBox = h('div', 'goal hide'); const floatsE = h('div'); const toasts = h('div', 'toasts'); export const hud = h('div', 'hud off', [floatsE, prompt, fam, plaque, bar, act, goalBox]); root.append(hud, toasts);
+// A small book in the corner, the tools along the bottom, and the family. Nothing else.
+const fam = h('div', 'fam'), bBook = h('button', 'tome', [ic('ui:book'), gl('book')], () => UI.almanac()); bBook.tabIndex = -1; bBook.classList.remove('f'); bBook.title = 'The Almanac';
+const slots = h('div', 'row'), lbK = gl('act'), lbT = h('span'), lbl = h('button', 'lbl', [lbK, lbT]), bar = h('div', 'bar', [lbl, slots]); lbl.tabIndex = -1; bar.append(h('span', 'pn l', gl('prev')), h('span', 'pn r', gl('next')));
+const press_ = (e) => { e.preventDefault(); e.stopPropagation(); if (opt) UI.onAct?.(true); }, let_ = () => UI.onAct?.(false); lbl.addEventListener('pointerdown', press_); for (const q of ['pointerup', 'pointerleave', 'pointercancel']) lbl.addEventListener(q, let_);
+const floatsE = h('div'); export const hud = h('div', 'hud off', [floatsE, fam, bBook, bar]); root.append(hud);
 export const stickE = h('div', 'stick hide', h('i')); root.prepend(stickE); if (stickE.firstChild.tagName !== 'I') stickE.innerHTML = '<i></i>';
-export function speed(n) { const L = [1, 3, 0]; S.speed = n ?? L[(L.indexOf(S.speed) + 1) % 3]; spB.textContent = { 0: '❚❚', 1: '▶', 3: '▶▶▶' }[S.speed]; spB.classList.toggle('on', S.speed !== 1); }
+export function speed(n) { S.speed = n ?? (S.speed === 1 ? 3 : 1); if (n == null) floatOver(S.speed > 1 ? 'The day hurries on' : 'No hurry', active(), 'ui:sun'); }
 const cams = new Map();
 export function buildHud() {
   cams.clear(); fam.replaceChildren(); if (!S) return; const order = [member(S.active), ...S.family.filter((m) => m.id !== S.active)];
-  for (const m of order) { const on = m.id === S.active, f = pic(face(m.look), 'face'), ch = h('span', 'ch', ic(CHORES[m.chore]?.[1] || 'ui:hand')); const c = h('button', 'cameo' + (on ? ' on' : ''), [h('span', 'in', f), ch, h('span', 'nm g', esc(m.name))]); c.tabIndex = -1; c.querySelector('.in').style.display = 'block'; let t0 = 0, lt; c.addEventListener('pointerdown', () => { t0 = 1; lt = setTimeout(() => { if (t0) { t0 = 0; UI.chores(m); } }, 420); }); c.addEventListener('pointerup', () => { clearTimeout(lt); if (!t0) return; t0 = 0; snd('tap'); if (on) UI.chores(m); else UI.control(m.id); }); c.addEventListener('pointerleave', () => { t0 = 0; clearTimeout(lt); }); fam.append(c); cams.set(m.id, { c, ch, chore: m.chore, f }); }
-  hot(); speed(S.speed); last = {};
+  for (const m of order) { const on = m.id === S.active, f = pic(face(m.look), 'face'), ch = h('span', 'ch', ic(CHORES[m.chore]?.[1] || 'ui:hand')); const c = h('button', 'cameo' + (on ? ' on' : '') + (m.trip ? ' road' : m.at !== S.at ? ' away' : ''), [h('span', 'in', f), ch, h('span', 'nm g', esc(m.name))]); c.tabIndex = -1; c.querySelector('.in').style.display = 'block'; let t0 = 0, lt; c.addEventListener('pointerdown', () => { t0 = 1; lt = setTimeout(() => { if (t0) { t0 = 0; UI.chores(m); } }, 420); }); c.addEventListener('pointerup', () => { clearTimeout(lt); if (!t0) return; t0 = 0; snd('tap'); if (on) UI.chores(m); else UI.control(m.id); }); c.addEventListener('pointerleave', () => { t0 = 0; clearTimeout(lt); }); fam.append(c); cams.set(m.id, { c, ch, chore: m.chore, f }); }
+  hot(true); last = {};
 }
-export function hotItems() { const s = seasonOf(S.day); return ['hand', 'hoe', ...Object.keys(S.stores).filter((k) => k.startsWith('seed_') && st.crop(k.slice(5))).sort((a, b) => (st.crop(b.slice(5)).seasons.includes(s) - st.crop(a.slice(5)).seasons.includes(s)) || a.localeCompare(b)).slice(0, 7)]; }
-let hs = '';
+const TOOLS = { hand: ['ui:hand', 'Bare hands'], hoe: ['ui:hoe', 'Hoe: breaks sod, clears weeds'], can: ['ui:can', 'Watering can'], axe: ['ui:axe', 'Axe: timber and stove wood'], hammer: ['ui:hammer', 'Hammer: repairs'], rod: ['ui:fishrod', 'Fishing rod'] };
+export function hotItems() {
+  const s = seasonOf(S.day), k = PLACE.kind, home = S.at === S.plot; if (k === 'town' || k === 'office' || k === 'plot' && !home) return ['hand']; if (k === 'timber') return ['hand', 'axe', 'rod'];
+  return ['hand', 'hoe', 'can', 'axe', 'hammer', ...(PLACE.river ? ['rod'] : []), ...Object.keys(S.stores).filter((q) => q.startsWith('seed_') && st.crop(q.slice(5))).sort((a, b) => (st.crop(b.slice(5)).seasons.includes(s) - st.crop(a.slice(5)).seasons.includes(s)) || a.localeCompare(b)).slice(0, 6)];
+}
+let hs = '', lit = null;
 export function hot(force) {
-  const L = hotItems(); if (!L.includes(S.sel)) S.sel = 'hand'; const sig = L.map((k) => k + st.count(k)).join() + S.sel; if (sig === hs && !force) return; hs = sig;
-  slots.replaceChildren(...L.map((k, i) => { const b = h('button', 'slot' + (k === S.sel ? ' on' : ''), [h('span', 'k', String(i + 1)), ic(k === 'hand' ? 'ui:hand' : k === 'hoe' ? 'ui:hoe' : 'seed:' + k.slice(5)), k.startsWith('seed_') && h('span', 'n', String(st.count(k)))], () => pickSlot(i)); b.tabIndex = -1; b.classList.remove('f'); return b; }));
+  const L = hotItems(); if (!L.includes(S.sel)) S.sel = 'hand'; const sig = L.map((k) => k + (k === 'can' ? S.can : st.count(k))).join() + S.sel; if (sig === hs && !force) return; hs = sig; lit = null; bar.classList.toggle('solo', L.length < 2);
+  slots.replaceChildren(...L.map((k, i) => { const sd = k.startsWith('seed_'), b = h('button', 'slot' + (k === S.sel ? ' on' : '') + (sd && !st.crop(k.slice(5)).seasons.includes(seasonOf(S.day)) ? ' off' : ''), [h('span', 'k', String(i + 1)), ic(sd ? 'seed:' + k.slice(5) : TOOLS[k][0]), sd ? h('span', 'n', String(st.count(k))) : k === 'can' ? h('span', 'n', String(S.can)) : null], () => pickSlot(i)); b.dataset.t = k; b.tabIndex = -1; b.classList.remove('f'); return b; }));
 }
-let lt; export function pickSlot(i) { const L = hotItems(); if (i >= L.length || i < 0) return; S.sel = L[i]; hot(true); const k = S.sel, c = k.startsWith('seed_') && st.crop(k.slice(5)); lbl.innerHTML = k === 'hand' ? 'Bare hands' : k === 'hoe' ? 'Hoe: till fresh ground' : `${esc(c.name)} · ${c.days} days · ${c.seasons.map((q) => ['spring', 'summer', 'autumn', 'winter'][q]).join(', ')}`; lbl.classList.add('on'); clearTimeout(lt); lt = setTimeout(() => lbl.classList.remove('on'), 1800); snd('nav'); bus.emit('sel', k); }
+let lt = 0, lname = ''; export function pickSlot(i) { const L = hotItems(); if (i >= L.length || i < 0) return; if (UI.device === 'touch' && L[i] === lit && opt) { UI.onAct?.(true); setTimeout(() => UI.onAct?.(false), 80); return; } S.sel = L[i]; hot(true); const k = S.sel, c = k.startsWith('seed_') && st.crop(k.slice(5)); lname = c ? `${esc(c.name)} · ${c.days} days · ${c.seasons.map((q) => ['spring', 'summer', 'autumn', 'winter'][q]).join(', ')}` : TOOLS[k][1]; lt = performance.now() + 1700; snd('nav'); bus.emit('sel', k); }
 export const slotStep = (d) => { const L = hotItems(); pickSlot((L.indexOf(S.sel) + d + L.length) % L.length); };
-export function goal(g) { if (!g) { goalBox.classList.add('hide'); goalBox.dataset.k = ''; return; } goalBox.classList.remove('hide'); const k = g.title + g.text + (g.n ?? ''); if (goalBox.dataset.k === k) return; goalBox.dataset.k = k; goalBox.replaceChildren(ic(g.icon || 'ui:book'), h('div', '', [h('b', 'g', esc(g.title)), h('span', '', fmt(g.text)), g.of > 1 && h('span', 'ct g', `${Math.min(g.n, g.of)} of ${g.of}`)]), ...(g.skip ? [h('button', 'skip', 'Skip', g.skip)] : [])); goalBox.querySelector('.skip')?.setAttribute('tabindex', -1); }
-export const goalTick = () => { goalBox.classList.remove('done'); void goalBox.offsetWidth; goalBox.classList.add('done'); snd('tick'); };
-let last = {}; const WX = { sun: 'ui:sun', cloud: 'ui:cloud', rain: 'ui:rain', storm: 'ui:storm', snow: 'ui:snow', fog: 'ui:fog', wind: 'ui:cloud' };
+let last = {};
+// Which tool a thing calls for, so that tool can glow a little on the bar.
+const WANTS = { till: 'hoe', weed: 'hoe', muck: 'hoe', water: 'can', dry: 'can', fillcan: 'can', tree: 'axe', split: 'axe', job: 'hammer', works: 'hammer', fish: 'rod', plant: 'seed' };
 const set = (k, v, f) => { if (last[k] !== v) { last[k] = v; f(v); } };
 let opt = null, floatEls = [];
 export function frame(o, rig, stage) {
   if (!S || hud.classList.contains('off')) { floatEls.forEach((f) => f.e.remove()); floatEls = []; if (!S) return; } else {
-    set('wx', S.weather + (S.min > 1200 || S.min < 330), () => wxI.replaceChildren(ic(WX[S.weather]))); set('d', S.day, () => (dB.textContent = st.dateLine(S.day))); set('t', `${st.weekday(S.day).slice(0, 3)}. ${st.clock(S.min)}`, (v) => (dS.textContent = v)); set('m', S.money, (v) => { mn.replaceChildren(money(v)); mn.classList.remove('pop'); void mn.offsetWidth; mn.classList.add('pop'); }); set('ord', !!S.town.ready || S.orders.some((q) => st.count(q.id) >= q.n), (v) => { bBook.querySelector('.dot')?.remove(); if (v) bBook.append(h('i', 'dot')); });
-    for (const [id, c] of cams) { const m = member(id); if (!m) continue; set('e' + id, Math.round(m.energy / 4), () => { c.c.style.setProperty('--p', m.energy / 100); c.c.style.setProperty('--e', m.energy < 25 ? '#d2553c' : m.energy < 50 ? '#e0a83a' : '#8fbd52'); }); set('c' + id, m.chore, () => c.ch.replaceChildren(ic(CHORES[m.chore][1]))); set('f' + id, m.energy < 20 ? 'sad' : m.mood > 82 ? 'happy' : 'calm', (v) => (c.f.src = face(m.look, v))); }
-    const lab = o ? o.label : ''; set('o', lab, () => { act.classList.toggle('no', !o); aL.textContent = lab || ''; aL.classList.toggle('hide', !o); aI.replaceChildren(ic(o?.icon || 'ui:hand')); prL.textContent = lab; }); prompt.classList.toggle('hide', !o); if (o) { const p = rig.project(o.x, G.world.groundY(o.x, o.z) + o.y, o.z, stage), w = prompt.offsetWidth; prompt.style.transform = `translate(${Math.round(clamp(p.x - w / 2, 8, innerWidth - w - 8))}px, ${Math.round(clamp(p.y - prompt.offsetHeight - 12, 60, innerHeight - 140))}px)`; }
-    for (const f of G.floats.splice(0)) { const e = h('div', 'float', [f.icon && ic(f.icon), h('span', '', esc(f.text))]); floatsE.append(e); floatEls.push({ e, f }); if (floatEls.length > 14) floatEls.shift().e.remove(); }
-  } opt = o;
+    set('ord', S.unread, (v) => bBook.classList.toggle('new', !!v));
+    for (const [id, c] of cams) { const m = member(id); if (!m) continue; set('w' + id, m.trip ? 'road' : m.at !== S.at ? 'away' : '', (v) => { c.c.classList.toggle('road', v === 'road'); c.c.classList.toggle('away', v === 'away'); }); set('e' + id, Math.round(m.energy / 4), () => { c.c.style.setProperty('--p', m.energy / 100); c.c.style.setProperty('--e', m.energy < 25 ? '#d2553c' : m.energy < 50 ? '#e0a83a' : '#8fbd52'); }); set('c' + id, m.chore, () => c.ch.replaceChildren(ic(CHORES[m.chore][1]))); set('f' + id, m.energy < 20 ? 'sad' : m.mood > 82 ? 'happy' : 'calm', (v) => (c.f.src = face(m.look, v))); }
+    const named = lt > performance.now(), lab = named ? lname : o ? o.label : ''; opt = o; set('o', lab + (named ? '!' : ''), () => { lbT.innerHTML = lab; lbK.classList.toggle('hide', named); lbl.classList.toggle('on', !!lab); lbl.classList.toggle('nm_', named); });
+    const w = o ? (o.k === 'plant' ? S.sel : o.tool || WANTS[o.k] || 'hand') : null; if (w !== lit) { lit = w; for (const b of slots.children) b.classList.toggle('lit', b.dataset.t === w); }
+    for (const f of G.floats.splice(0)) { const e = h('div', 'float' + (f.long ? ' th' : ''), [f.icon && ic(f.icon), h('span', '', esc(f.text))]); if (f.long) for (const q of floatEls) if (q.f.long) q.f.t = 99; floatsE.append(e); floatEls.push({ e, f }); if (floatEls.length > 14) floatEls.shift().e.remove(); }
+  }
 }
-export function floatTick(dt, rig, stage) { for (const q of floatEls) { q.f.t += dt; const p = rig.project(q.f.x, q.f.y + q.f.t * 0.9, q.f.z, stage); q.e.style.transform = `translate(${Math.round(p.x - q.e.offsetWidth / 2)}px, ${Math.round(p.y)}px)`; q.e.style.opacity = clamp((1.7 - q.f.t) * 2); } floatEls = floatEls.filter((q) => { if (q.f.t < 1.7) return true; q.e.remove(); return false; }); }
-UI.control = (id) => { const a = actor(id); if (!a || id === S.active) return; const o = active(); if (o?.fish) import('./sim.js').then((m) => m.endFish(o)); S.active = id; if (o && o.m.chore === 'rest') o.m.chore = 'auto'; a.stop(); a.work = null; a.fish = null; a.tired = 0; a.wait = 0; G.rig.setFollow(a); G.rig.release(0.7); buildHud(); bus.emit('control', id); snd('swap'); };
-UI.cycle = (d) => { const L = S.family.map((m) => m.id); UI.control(L[(L.indexOf(S.active) + d + L.length) % L.length]); };
-void opt; void R;
+const life = (f) => (f.long ? 2.6 + Math.min(3, f.text.length * 0.035) : 1.7);
+export function floatTick(dt, rig, stage) { for (const q of floatEls) { q.f.t += dt; if (q.f.who) { q.f.x = q.f.who.x; q.f.z = q.f.who.z; q.f.y = q.f.who.y + 2.3; } const p = rig.project(q.f.x, q.f.y + (q.f.long ? 0 : q.f.t * 0.9), q.f.z, stage); if (q.f.long) p.y -= q.e.offsetHeight; q.e.style.transform = `translate(${Math.round(p.x - q.e.offsetWidth / 2)}px, ${Math.round(p.y)}px)`; q.e.style.opacity = clamp((life(q.f) - q.f.t) * 2); } floatEls = floatEls.filter((q) => { if (q.f.t < life(q.f)) return true; q.e.remove(); return false; }); }
+UI.control = (id) => { const a = actor(id); if (id === S.active || UI.busy) return; if (!a || member(id).trip || member(id).at !== S.at) { import('./travel.js').then((m) => m.swapTo(id)); return; } const o = active(); if (o?.fish) import('./sim.js').then((m) => m.endFish(o)); S.active = id; if (o && o.m.chore === 'rest') o.m.chore = 'auto'; a.stop(); a.work = null; a.fish = null; a.tired = 0; a.wait = 0; G.rig.setFollow(a); G.rig.release(0.7); buildHud(); bus.emit('control', id); snd('swap'); };
+UI.cycle = (d) => { const L = S.family.filter((m) => m.id === S.active || !m.trip && m.at === S.at).map((m) => m.id); if (L.length < 2) return; UI.control(L[(L.indexOf(S.active) + d + L.length) % L.length]); };
+void R;
