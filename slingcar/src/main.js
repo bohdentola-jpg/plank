@@ -189,7 +189,7 @@ function tick(ms) {
   } else {
     input.x = stick.x + (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0); input.y = stick.y + (keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0);
     if (state === 'over') input.x = input.y = 0;
-    if (car.below < 60) car.step(dt, input);
+    if (car.below < 60) car.step(dt, input); // stop simulating once it's long gone
     if (state === 'run') {
       const e = car.ev, P = car.p, sp = car.speed; sound.drive(sp, car.grounded > 0); if (!released && car.launched) { released = true; sling.release(); }
       if (e.hit) { sound.clang(); shake = 1; fx.spark(e.sx, e.sy, e.sz, car.v, 46, 10); }

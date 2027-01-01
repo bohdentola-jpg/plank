@@ -102,6 +102,7 @@ export class Car {
     this.v = [0, 0, 0]; this.w = [0, 0, 0]; this.t = 0; this.acc = 0; this.pull = 0; this.active = false; this.launched = false;
     this.grounded = 0; this.airT = 0; this.best = 0; this.bestT = 0; this.slowT = 0; this.over = null; this.comp = [0, 0, 0, 0]; this.spin = 0; this.steer = 0;
     this.ev = { impact: 0, scrape: 0, hit: 0, sx: 0, sy: 0, sz: 0 }; this.idx = T.indexAt(-back);
+    this.below = -REST; this.lat = side; this.s = -back; this.F = F;
   }
   setAxes(X, Y, Z) {
     const m00 = X[0], m10 = X[1], m20 = X[2], m01 = Y[0], m11 = Y[1], m21 = Y[2], m02 = Z[0], m12 = Z[1], m22 = Z[2], tr = m00 + m11 + m22; let s, q;
