@@ -5,10 +5,7 @@ import { buildYSling, buildCoins } from './sling.js';
 export const $ = id => document.getElementById(id);
 export const fmt = n => n < 10000 ? String(Math.floor(n)) : n < 1e6 ? (n / 1e3).toFixed(n < 1e5 ? 1 : 0) + 'K' : (n / 1e6).toFixed(1) + 'M';
 const ui = $('ui');
-export const setState = s => { ui.dataset.state = s; $('corner').innerHTML = s === 'run' || s === 'aim' ? ICON.x : sndIcon; };
-let sndIcon = '';
-const ICON = { x: '<svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg>', on: '<svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>', off: '<svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/></svg>' };
-export const setSound = on => { sndIcon = on ? ICON.on : ICON.off; if (!/run|aim/.test(ui.dataset.state)) $('corner').innerHTML = sndIcon; };
+export const setState = s => { ui.dataset.state = s; };
 
 // ---- little 3D pictures for the cards and the banner --------------------------
 let R, scene, cam; const shown = {};

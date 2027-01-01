@@ -210,6 +210,7 @@ export class Track {
 
   tunnel(o) {
     const R = o.r || 6.6, rim = o.rim ?? RIM.lime, N = 28, e = 1.0;
+    if (this.samples[this.samples.length - 1]?.solid) this.cur.y -= .9; // straight off a road: sit lower, or the round mouth is a wall to anyone off centre
     const full = this._frames(o.prof, { ...o, w: R * 1.5 }), fr = this._thin(full, 4);
     const circ = (r, k = N) => { const a = []; for (let i = 0; i <= k; i++) { const t = -Math.PI / 2 - i / k * Math.PI * 2; a.push([Math.cos(t) * r, R + Math.sin(t) * r]); } return a; };
     // inside goes counter-clockwise so the normals face in

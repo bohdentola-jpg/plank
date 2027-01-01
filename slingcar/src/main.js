@@ -6,15 +6,14 @@ import { buildCar, carName } from './cars.js';
 import { buildSling } from './sling.js';
 import { buildWorld, trackMeshes, disposeTree } from './world.js';
 import { FX } from './fx.js';
-import { sound } from './audio.js';
 import { stats, cost, payout, incomeMul, tier, topSpeed, MAX } from './economy.js';
-import { $, fmt, setState, setSound, buildCards, updateCard, updatePictures, drawGauge, toast, play, flyCoins } from './ui.js';
+import { $, fmt, setState, buildCards, updateCard, updatePictures, drawGauge, toast, play, flyCoins } from './ui.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, ease = t => t * t * (3 - 2 * t);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---- save ----------------------------------------------------------------------
-const KEY = 'slingcar-save-1', fresh = { level: 1, coins: 0, sling: 1, car: 1, income: 1, best: 0, mute: false, runs: 0 };
+const KEY = 'slingcar-save-1', fresh = { level: 1, coins: 0, sling: 1, car: 1, income: 1, best: 0, runs: 0 };
 let save = { ...fresh }; try { save = { ...fresh, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* private mode: play without saving */ }
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* same */ } };
 
@@ -55,17 +54,17 @@ function refresh() {
 }
 function toMenu(cut) {
   back = MENU_BACK; side = 0; pull = 0; stick.end(); for (const o of track.obstacles) o.cool = -1;
-  car.reset(back, 0); sling.idle(); sound.quiet(); refresh(); go('menu'); if (cut) Object.assign(cam, VIEW.menu(), { snap: true }); else cam.snap = true, Object.assign(cam, VIEW.menu());
+  car.reset(back, 0); sling.idle(); refresh(); go('menu'); if (cut) Object.assign(cam, VIEW.menu(), { snap: true }); else cam.snap = true, Object.assign(cam, VIEW.menu());
 }
 function buy(k) {
-  if (state !== 'menu') return; sound.start(); const price = cost(k, save[k], save.level), el = $('card-' + k);
-  if (save[k] >= MAX || save.coins < price) { sound.nope(); play(el, 'nope'); return; }
+  if (state !== 'menu') return; const price = cost(k, save[k], save.level), el = $('card-' + k);
+  if (save[k] >= MAX || save.coins < price) { play(el, 'nope'); return; }
   const was = tier(save[k]); save.coins -= price; shownCoins = save.coins; save[k]++; store(); dress(); play(el, 'pop');
   const P = model.position;
   if (tier(save[k]) > was) { // every fifth level: new look
-    sound.evolve(); fx.confetti(P.x, P.y + 1, P.z, 110, 9); shake = .5; if (k === 'car') spinMenu = 1;
+    fx.confetti(P.x, P.y + 1, P.z, 110, 9); shake = .5; if (k === 'car') spinMenu = 1;
     toast(k === 'car' ? (isGold() ? 'GOLD WHEELS!' : carName(carId()).toUpperCase() + '!') : k === 'sling' ? 'NEW SLINGSHOT!' : 'MORE MONEY!');
-  } else { sound.upgrade(); hop = 1; fx.puff(P.x, P.y, P.z, 5, .5); }
+  } else { hop = 1; fx.puff(P.x, P.y, P.z, 5, .5); }
   refresh();
 }
 let hop = 0;
@@ -80,8 +79,8 @@ const stick = {
 };
 let drag = null, charge = 0;
 canvas.addEventListener('pointerdown', e => {
-  sound.start(); canvas.setPointerCapture?.(e.pointerId);
-  if (state === 'menu') { sound.tap(); go('aim'); drag = { id: e.pointerId, x: e.clientX, y: e.clientY, k: 0 }; $('hint').classList.toggle('off', save.runs > 3); }
+  canvas.setPointerCapture?.(e.pointerId);
+  if (state === 'menu') { go('aim'); drag = { id: e.pointerId, x: e.clientX, y: e.clientY, k: 0 }; $('hint').classList.toggle('off', save.runs > 3); }
   else if (state === 'aim' && !drag && !queued) drag = { id: e.pointerId, x: e.clientX, y: e.clientY, k: 0 };
   else if (state === 'run' && stick.id === null) stick.begin(e);
   else if (state === 'over' && tState > .45) leaveResult();
@@ -95,31 +94,29 @@ canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercanc
 addEventListener('keydown', e => {
   if (e.repeat) return; keys[e.code] = true; const act = e.code === 'Space' || e.code === 'Enter';
   if (act && document.activeElement?.tagName === 'BUTTON' && document.activeElement.matches(':focus-visible') && state === 'menu') return;
-  if (act) { e.preventDefault(); sound.start(); if (state === 'menu') { go('aim'); $('hint').classList.toggle('off', save.runs > 3); } else if (state === 'over' && tState > .45) leaveResult(); }
+  if (act) { e.preventDefault(); if (state === 'menu') { go('aim'); $('hint').classList.toggle('off', save.runs > 3); } else if (state === 'over' && tState > .45) leaveResult(); }
   if (e.code === 'Escape' && state === 'run') quitRun();
 });
 addEventListener('keyup', e => { keys[e.code] = false; if (state === 'aim' && charge > .14 && /Space|Enter|ArrowDown|KeyS/.test(e.code)) { pull = charge; charge = 0; fire(); } });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 document.addEventListener('contextmenu', e => e.preventDefault()); document.addEventListener('touchmove', e => e.preventDefault(), { passive: false }); document.addEventListener('gesturestart', e => e.preventDefault());
-$('corner').addEventListener('click', () => { sound.start(); if (state === 'run') quitRun(); else if (state === 'aim') { drag = null; toMenu(); } else { save.mute = !save.mute; sound.set(!save.mute); setSound(!save.mute); store(); } });
-document.addEventListener('visibilitychange', () => { if (document.hidden) sound.quiet(); });
+$('corner').addEventListener('click', () => { if (state === 'run') quitRun(); else if (state === 'aim') { drag = null; toMenu(); } });
 
 // ---- a run ---------------------------------------------------------------------------
 function fire() {
-  const p = clamp(pull, .15, 1); car.launch(back + 1.6, .45 + .55 * p, Math.atan2(-side, 16)); save.runs++; sound.launch(p); shake = .35 + p * .4; released = false; stick.end(); $('barBest').style.bottom = save.best / track.length * 100 + '%'; $('barBest').style.display = save.best > 5 ? '' : 'none'; hud(true); go('run');
+  const p = clamp(pull, .15, 1); car.launch(back + .3, .45 + .55 * p, Math.atan2(-side, 16)); save.runs++; shake = .5 + p * .5; released = false; tLaunch = 0; fx.puff(model.position.x, model.position.y, model.position.z, 5, .35); stick.end(); $('barBest').style.bottom = save.best / track.length * 100 + '%'; $('barBest').style.display = save.best > 5 ? '' : 'none'; hud(true); go('run');
 }
-let released = false, earned = 0;
+let released = false, earned = 0, tLaunch = 9;
 const quitRun = () => { if (!car.over) car.over = 'quit'; endRun(); };
 function endRun() {
-  if (state !== 'run') return; stick.end(); sound.quiet(); const d = Math.floor(car.dist), win = car.over === 'win', rec = d > save.best && save.runs > 1; save.best = Math.max(save.best, d);
+  if (state !== 'run') return; stick.end(); const d = Math.floor(car.dist), win = car.over === 'win', rec = d > save.best && save.runs > 1; save.best = Math.max(save.best, d);
   earned = win ? 0 : payout(d, save.income, false); save.coins += earned; store();
   $('resTitle').textContent = win ? 'LEVEL COMPLETE!' : rec ? 'NEW BEST!' : ''; $('resBig').textContent = d + 'm'; $('resCoins').style.visibility = win ? 'hidden' : ''; $('resCoins').lastElementChild.textContent = '+' + fmt(earned); $('resTap').textContent = win ? 'NEXT LEVEL' : 'TAP TO CONTINUE';
-  go('over'); if (rec && !win) { const P = model.position; sound.coin(0); if (car.over === 'stopped') fx.confetti(P.x, P.y + 1, P.z, 60, 8); }
+  go('over'); if (rec && !win) { const P = model.position; if (car.over === 'stopped') fx.confetti(P.x, P.y + 1, P.z, 60, 8); }
 }
 function leaveResult() {
-  sound.tap();
   if (car.over === 'win') { Object.assign(save, { level: save.level + 1, coins: 0, sling: 1, car: 1, income: 1, best: 0 }); store(); shownCoins = 0; splash(); return; }
-  const from = shownCoins, to = save.coins, n = clamp(Math.ceil(earned / 25), 3, 12), src = $('resCoins').firstElementChild; flyCoins(src, n, (left, i) => { shownCoins = left ? Math.round(mix(to, from, left / n)) : save.coins; $('coins').textContent = fmt(shownCoins); play($('purse'), 'bump'); if (i % 2 === 0) sound.coin(0); });
+  const from = shownCoins, to = save.coins, n = clamp(Math.ceil(earned / 25), 3, 12), src = $('resCoins').firstElementChild; flyCoins(src, n, (left, i) => { shownCoins = left ? Math.round(mix(to, from, left / n)) : save.coins; $('coins').textContent = fmt(shownCoins); play($('purse'), 'bump'); });
   toMenu(); $('coins').textContent = fmt(from);
 }
 function splash() { // cover the rebuild with the name of the next map
@@ -144,7 +141,7 @@ function moveCamera(dt) {
   const S = track.samples, A = S[Math.min(S.length - 1, car.idx + 10)]; let dx = A.f[0], dz = A.f[2]; const hv = Math.hypot(car.v[0], car.v[2]); if (state !== 'menu' && hv > 4) { dx += car.v[0] / hv * 1.1; dz += car.v[2] / hv * 1.1; }
   const yaw = Math.atan2(-dx, -dz); let e = yaw - cam.yaw; e = Math.atan2(Math.sin(e), Math.cos(e)); const falling = state === 'over' || car.below > 6;
   if (!falling || cam.snap) { cam.yaw += e * (cam.snap ? 1 : 1 - Math.exp(-dt * 3.6)); cam.pitch = mix(cam.pitch, state === 'run' ? clamp(A.pitch * .55, -.16, .1) : 0, cam.snap ? 1 : 1 - Math.exp(-dt * 2.5)); }
-  if (cam.snap) cam.f.copy(P); else if (falling && car.over !== 'win') cam.f.lerp(P, 1 - Math.exp(-dt * .9)); else { const kx = 1 - Math.exp(-dt * 22), ky = 1 - Math.exp(-dt * 10); const ox = P.x - cam.f.x, oy = P.y - cam.f.y, oz = P.z - cam.f.z; cam.f.x += ox * kx; cam.f.z += oz * kx; cam.f.y += oy * ky; }
+  if (cam.snap) cam.f.copy(P); else if (falling && car.over !== 'win') cam.f.lerp(P, 1 - Math.exp(-dt * .9)); else { const q = clamp(tLaunch / .9, 0, 1), kx = 1 - Math.exp(-dt * mix(9, 22, q)), ky = 1 - Math.exp(-dt * mix(3, 10, q)); /* lags for a moment so you see it shoot off */ const ox = P.x - cam.f.x, oy = P.y - cam.f.y, oz = P.z - cam.f.z; cam.f.x += ox * kx; cam.f.z += oz * kx; cam.f.y += oy * ky; }
   const a = cam.yaw + cam.az + (state === 'menu' ? Math.sin(T * .35) * .07 : 0), el = cam.el - cam.pitch, s = Math.sin(a), c = Math.cos(a), y = -REST + .1;
   camera.position.set(cam.f.x + s * Math.cos(el) * cam.d, cam.f.y + y + Math.sin(el) * cam.d, cam.f.z + c * Math.cos(el) * cam.d);
   look.set(cam.f.x - Math.sin(cam.yaw) * cam.lf, cam.f.y + y + cam.lu + Math.sin(cam.pitch) * cam.lf, cam.f.z - Math.cos(cam.yaw) * cam.lf);
@@ -174,31 +171,31 @@ function hud(force) {
 }
 
 // ---- main loop ------------------------------------------------------------------------------
-let last = 0, slow = 0, scrapeT = 0, lastGround = 4, endT = 0, moved = 0, smokeT = 0;
+let last = 0, slow = 0, scrapeT = 0, lastGround = 4, endT = 0, smokeT = 0;
 function tick(ms) {
-  requestAnimationFrame(tick); const raw = (ms - last) / 1000, dt = clamp(raw, .001, .05); last = ms; if (rebuilding || !track) return; T += dt; tState += dt;
+  requestAnimationFrame(tick); const raw = (ms - last) / 1000, dt = clamp(raw, .001, .05); last = ms; if (rebuilding || !track) return; T += dt; tState += dt; tLaunch += dt;
   if (raw < .2 && document.visibilityState === 'visible') { slow = mix(slow, raw, .02); if (slow > .026 && ratio > 1 && T > 4) { ratio = Math.max(1, ratio - .25); slow = .017; resize(); } } // keep weak phones smooth
 
   if (state === 'menu') { car.reset(back, 0); }
   else if (state === 'aim') {
     const hold = keys.Space || keys.Enter || keys.ArrowDown || keys.KeyS; if (hold && tState > .25) { charge = Math.min(1, charge + dt * 1.15); side = mix(side, ((keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0)) * 1.1, .1); } else charge = 0;
-    const want = queued || (drag ? drag.k : charge), was = pull; pull = mix(pull, want, 1 - Math.exp(-dt * 16)); if (!drag && !hold) side = mix(side, 0, .15);
-    const b = mix(REST_BACK, FULL_BACK, Math.pow(pull, .85)), arrive = ease(clamp(tState / .55, 0, 1)); back = arrive < 1 ? mix(MENU_BACK, b, arrive) : b; car.reset(back, side * arrive); roll += 0; moved = mix(moved, Math.abs(pull - was) / dt, .2); sound.stretch(pull, pull > .05 && moved > .12);
+    const want = queued || (drag ? drag.k : charge); pull = mix(pull, want, 1 - Math.exp(-dt * 16)); if (!drag && !hold) side = mix(side, 0, .15);
+    const b = mix(REST_BACK, FULL_BACK, Math.pow(pull, .85)), arrive = ease(clamp(tState / .4, 0, 1)); back = arrive < 1 ? mix(MENU_BACK, b, arrive) : b; car.reset(back, side * arrive); roll += 0; 
     if (pull > .93) shake = Math.max(shake, .12);
-    if (queued && arrive >= 1 && (tState > .7 || pull > queued * .96)) { pull = queued; queued = 0; fire(); }
+    if (queued && arrive >= 1 && (tState > .55 || pull > queued * .96)) { pull = queued; queued = 0; fire(); }
   } else {
     input.x = stick.x + (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0); input.y = stick.y + (keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0);
     if (state === 'over') input.x = input.y = 0;
     if (car.below < 60) car.step(dt, input); // stop simulating once it's long gone
     if (state === 'run') {
-      const e = car.ev, P = car.p, sp = car.speed; sound.drive(sp, car.grounded > 0); if (!released && car.launched) { released = true; sling.release(); }
-      if (e.hit) { sound.clang(); shake = 1; fx.spark(e.sx, e.sy, e.sz, car.v, 46, 10); }
-      const bump = Math.max((e.land || 0) * .8, e.impact); if (bump > 4.5) { sound.thud(bump / 16); shake = Math.max(shake, Math.min(.9, bump / 16)); const y = P[1] - .45; fx.spark(P[0] + car.Z[0] * 1.6, y, P[2] + car.Z[2] * 1.6, car.v, Math.min(60, bump * 4.5), 4 + bump * .4); fx.puff(P[0], y, P[2], 5, .5); }
-      scrapeT -= dt; if (e.scrape > 5 && scrapeT < 0) { scrapeT = .05; fx.spark(e.sx, e.sy, e.sz, car.v, 5, 4); sound.scrape(Math.min(1, e.scrape / 25)); }
+      const e = car.ev, P = car.p, sp = car.speed; if (!released && car.launched) { released = true; sling.release(); }
+      if (e.hit) { shake = 1; fx.spark(e.sx, e.sy, e.sz, car.v, 46, 10); }
+      const bump = Math.max((e.land || 0) * .8, e.impact); if (bump > 4.5) { shake = Math.max(shake, Math.min(.9, bump / 16)); const y = P[1] - .45; fx.spark(P[0] + car.Z[0] * 1.6, y, P[2] + car.Z[2] * 1.6, car.v, Math.min(60, bump * 4.5), 4 + bump * .4); fx.puff(P[0], y, P[2], 5, .5); }
+      scrapeT -= dt; if (e.scrape > 5 && scrapeT < 0) { scrapeT = .05; fx.spark(e.sx, e.sy, e.sz, car.v, 5, 4); }
       if (model.userData.rust && (smokeT += dt) > .09 && car.launched) { smokeT = 0; const b = model.position; fx.puff(b.x + car.Z[0] * 2.3, b.y + .2, b.z + car.Z[2] * 2.3, 1, .32, GREY); }
       if (model.userData.rocket && car.launched && sp > 8) { const b = model.position; fx.spark(b.x + car.Z[0] * 2.6, b.y + .9, b.z + car.Z[2] * 2.6, [-car.Z[0] * -6, 0, -car.Z[2] * -6], 1, 1); }
       fx.wind(camera, car.v, sp, dt); hud();
-      if (car.over) { if (endT === 0) { if (car.over === 'fell') sound.fall(); if (car.over === 'win') { sound.win(); celebrate(); } } endT += dt; if (endT > (car.over === 'win' ? 1.5 : car.over === 'fell' ? .35 : .25)) endRun(); } else endT = 0;
+      if (car.over) { if (endT === 0 && car.over === 'win') celebrate(); endT += dt; if (endT > (car.over === 'win' ? 1.5 : car.over === 'fell' ? .35 : .25)) endRun(); } else endT = 0;
     } else if (car.over === 'win' && tState < 6 && Math.random() < dt * 2.2) celebrate();
   }
   poseCar(dt); if (state === 'aim' || (state === 'run' && !car.launched)) { if (tState > .4 || state === 'run') holdBand(); else sling.idle(); } else sling.update(dt);
@@ -209,7 +206,7 @@ const GREY = new THREE.Color(0x8a8a8a);
 function celebrate() { const F = track.samples[Math.min(track.samples.length - 1, car.idx + 12)]; for (const s of [-1, 1]) fx.confetti(F.x + F.r[0] * 7 * s, F.y + 1, F.z + F.r[2] * 7 * s, 70, 14); }
 
 // ---- go -----------------------------------------------------------------------------------------
-buildCards(buy); sound.set(!save.mute); setSound(!save.mute);
+buildCards(buy);
 document.fonts?.load('20px Sling').catch(() => {}); loadLevel(); requestAnimationFrame(t => { last = t; tick(t); });
 // handy from the console and for the automated checks
 window.slingcar = { get state() { return state; }, get car() { return car; }, get track() { return track; }, get save() { return save; }, THREE, renderer, cheat(o) { Object.assign(save, o); store(); shownCoins = save.coins; loadLevel(); }, fire: k => { pull = k; go('aim'); back = 6.6; car.reset(back, 0); fire(); }, input, stick,

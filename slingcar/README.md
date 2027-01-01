@@ -10,14 +10,20 @@ No build step, no install. Made for a phone held upright, works on desktop too.
 | --- | --- | --- |
 | Launch | drag down, let go | hold Space, let go |
 | Steer | thumb anywhere = joystick | A D / arrows |
-| Tilt in the air | joystick up/down | W S / arrows |
+| Tilt in the air | joystick down = nose up (float further), up = nose down (drop sooner) | S W / arrows |
 | End the run | ✕ | Esc |
 
 **Upgrades.** Distance earns coins for Slingshot (launch speed), Car (keeps its speed longer,
 steers better in the air) and Income. Every 5th level changes the look: gold wheels, then a new
 car, then gold wheels again; rope, then elastic, and so on.
 
-**Maps.** Seaside 1.0 km, Canyon 1.4 km, Glacier 1.6 km, Neon City 1.9 km, Rainbow Space 2.3 km.
+**The shot.** The band fires in about a fifth of a second and throws the car up. It leaves fast, but the extra
+speed wears off in the air and on touchdown, so distance still comes from the sling level. The numbers are at
+the top of the car section in `src/physics.js`; every opening ramp must be long enough to land a level 30 shot.
+
+There is no sound.
+
+**Maps.** Seaside 1.0 km, Canyon 1.5 km, Glacier 1.7 km, Neon City 2.0 km, Rainbow Space 2.4 km.
 Finishing one resets the upgrades and starts the next with a better "bad" car. After the fifth
 they come round again, a little harder.
 

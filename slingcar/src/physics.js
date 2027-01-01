@@ -84,6 +84,10 @@ const RAY_UP = .35, RAY_LEN = RAY_UP + REST + .2;
 const BODY = [[-.62, -.05, -1.72], [.62, -.05, -1.72], [-.62, -.05, 1.72], [.62, -.05, 1.72], [-.66, .0, -.55], [.66, .0, -.55], [-.66, .0, .6], [.66, .0, .6], [-.42, .58, -.1], [.42, .58, -.1], [-.42, .55, .9], [.42, .55, .9]];
 const BR = [.3, .3, .3, .3, .3, .3, .3, .3, .22, .22, .22, .22];
 const II = [1 / 1.6, 1 / 1.7, 1 / .62];
+const BURST = [1.1, 11], RISE = [10.5, .08];  // slingshot: speed off the band (times v0, plus), upward speed (base, per v0)
+const LOB = 9;                               // extra pull down on the way back, so the shot arcs instead of hanging
+const FADE = .4;                             // seconds for the burst to wear off
+const LIFT = 7, DIVE = 11, TILT = .62, SOFT = 5;       // stick up/down in the air: float, drop, nose angle
 
 export class Car {
   constructor(track) {
@@ -100,7 +104,7 @@ export class Car {
     this.p = [0, 1, 2].map(i => [F.x, F.y, F.z][i] + F.f[i] * k + F.r[i] * side + F.u[i] * REST);
     this.setAxes(F.r, F.u, F.f.map(c => -c));
     this.v = [0, 0, 0]; this.w = [0, 0, 0]; this.t = 0; this.acc = 0; this.pull = 0; this.active = false; this.launched = false;
-    this.grounded = 0; this.airT = 0; this.best = 0; this.bestT = 0; this.slowT = 0; this.over = null; this.comp = [0, 0, 0, 0]; this.spin = 0; this.steer = 0;
+    this.grounded = 0; this.airT = 0; this.best = 0; this.bestT = 0; this.slowT = 0; this.over = null; this.comp = [0, 0, 0, 0]; this.spin = 0; this.steer = 0; this.tilt = 0; this.burst = 0;
     this.ev = { impact: 0, scrape: 0, hit: 0, sx: 0, sy: 0, sz: 0 }; this.idx = T.indexAt(-back);
     this.below = -REST; this.lat = side; this.s = -back; this.F = F;
   }
@@ -118,10 +122,20 @@ export class Car {
     this.Y = [2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w)];
     this.Z = [2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y)];
   }
-  // release the slingshot: constant shove until the car passes the posts
-  launch(back, power, aim = 0) {
-    this.active = true; this.bestT = this.t; this.pull = back; this.v0 = this.stat.v0 * power; this.pushed = 0;
+  // Let go of the slingshot. The band whips the car to the posts in a fraction of a second and throws it up.
+  // It leaves much faster than stat.v0; that extra burst fades in the air, so a snappy shot is not a longer one.
+  launch(pull, power, aim = 0) {
+    this.active = true; this.bestT = this.t; this.pull = pull; this.v0 = this.stat.v0 * power; this.pushed = 0;
+    this.out = this.v0 * BURST[0] + BURST[1] * power; this.rise = (RISE[0] + this.stat.v0 * RISE[1]) * power;
     const F = this.track.samples[this.idx]; this.dir = F.f.map((c, i) => c * Math.cos(aim) + F.r[i] * Math.sin(aim));
+  }
+  whip(dt) { // on the band: a fixed path that starts along the road and curves up
+    const k = this.pushed / this.pull, a = Math.atan2(this.rise, this.out), c = Math.cos(a * k * k), s = Math.sin(a * k * k), d = this.dir, sp = Math.hypot(this.out, this.rise) * Math.min(1, .3 + k * 5);
+    const f = [d[0] * c, s, d[2] * c], h = Math.hypot(d[0], d[2]) || 1, r = [-d[2] / h, 0, d[0] / h];
+    this.setAxes(r, [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]], f.map(q => -q));
+    for (let i = 0; i < 3; i++) { this.v[i] = f[i] * sp; this.p[i] += this.v[i] * dt; }
+    this.pushed += sp * dt; this.spin = sp / .36; this.grounded = 0;
+    if (this.pushed >= this.pull) { this.launched = this.lob = true; this.burst = this.out - this.v0; this.w = [0, 0, 0]; }
   }
   get speed() { return Math.hypot(...this.v); }
   get dist() { return clamp(this.best, 0, this.track.length); }
@@ -155,11 +169,9 @@ export class Car {
   sub(dt, input) {
     const { p, v, w, q, track, stat, ev } = this, X = this.X, Y = this.Y, Z = this.Z, hit = this.hit;
     this.t += dt;
-    if (this.pushed !== undefined && !this.launched) { // still on the band
-      const a = this.v0 * this.v0 / (2 * this.pull); for (let i = 0; i < 3; i++) v[i] += this.dir[i] * a * dt;
-      this.pushed += (v[0] * this.dir[0] + v[1] * this.dir[1] + v[2] * this.dir[2]) * dt; if (this.pushed >= this.pull) this.launched = true;
-    }
-    v[1] -= G * dt;
+    if (!this.launched) { this.whip(dt); this.idx = track.nearest(p[0], p[1], p[2], this.idx); this.F = track.samples[this.idx]; this.s = this.F.s; this.below = this.F.y - p[1]; return; }
+    if (this.burst > .05) { const d = this.burst * dt / FADE, h = Math.hypot(v[0], v[2]), k = h > d ? 1 - d / h : 0; this.burst -= d; v[0] *= k; v[2] *= k; }
+    v[1] -= (this.lob && v[1] < 0 ? G + LOB : G) * dt;
     const sp = Math.hypot(v[0], v[1], v[2]);
 
     // where are we on the course
@@ -186,9 +198,13 @@ export class Car {
     }
     this.grounded = g;
     const won = this.over === 'win', raw = won ? 0 : clamp(input.x || 0, -1, 1), sx = Math.sign(raw) * Math.pow(Math.abs(raw), 1.35), sy = clamp(input.y || 0, -1, 1); this.steer += (sx - this.steer) * Math.min(1, dt * 14); const st = this.steer;
+    const ty = g >= 2 || won ? 0 : Math.sign(sy) * clamp((Math.abs(sy) - .15) / .8, 0, 1); this.tilt += (ty - this.tilt) * Math.min(1, dt * 12); const tl = this.tilt; // + = stick down = nose up
 
     if (g >= 2) {
-      this.airT = 0; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+      const l0 = Math.hypot(nx, ny, nz) || 1, vn = (v[0] * nx + v[1] * ny + v[2] * nz) / l0; // long-travel springs: a hard drop ends in a squat, not a tumble
+      if (this.airT > .15 && vn < -SOFT) { const k = (-SOFT - vn) / l0; v[0] += nx * k; v[1] += ny * k; v[2] += nz * k; w[0] *= .4; w[1] *= .4; w[2] *= .4; }
+      this.airT = 0; if (this.lob) { this.lob = false; this.burst = Math.max(0, Math.hypot(v[0], v[2]) - this.v0); } // touchdown: speed gained by falling scrubs off, the sling level decides what is left
+      const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
       // forward/right in the road plane
       let d = -(Z[0] * nx + Z[1] * ny + Z[2] * nz), fx = -Z[0] - nx * d, fy = -Z[1] - ny * d, fz = -Z[2] - nz * d, fl = Math.hypot(fx, fy, fz) || 1; fx /= fl; fy /= fl; fz /= fl;
       const rx = fy * nz - fz * ny, ry = fz * nx - fx * nz, rz = fx * ny - fy * nx;
@@ -218,17 +234,21 @@ export class Car {
         const A = track.samples[Math.min(track.samples.length - 1, this.idx + Math.round(sp * .5))], off = (A.x - p[0]) * F.r[0] + (A.z - p[2]) * F.r[2] - side * .5;
         const b = clamp(off * 1.2, -4, 4) * (1 - Math.abs(st) * .7) * dt; v[0] += F.r[0] * b; v[2] += F.r[2] * b;
       }
+      // nose up floats on the air and costs a little speed, nose down drops
+      v[1] += (tl > 0 ? tl * LIFT * clamp(Math.hypot(v[0], v[2]) / 10, 0, 1) * clamp(1.7 - this.airT * .5, .2, 1) : tl * DIVE) * dt;
+      if (tl > 0) { const k = 1 - tl * .03 * dt; v[0] *= k; v[2] *= k; }
       const hv = Math.hypot(v[0], v[2]);
       if (hv > 2 && this.airT > .08) {
         const S = track.samples, A = S[Math.min(S.length - 1, this.idx + Math.round(hv * .45))];
         let hx = v[0] / hv, hz = v[2] / hv; const yw = st * .38, cy = Math.cos(yw), sny = Math.sin(yw); [hx, hz] = [hx * cy - hz * sny, hz * cy + hx * sny];
-        const pt = clamp(A.pitch * .8 + sy * -.7, -.9, .9), cp = Math.cos(pt), fx = hx * cp, fy = Math.sin(pt), fz = hz * cp;
+        const pt = clamp(Math.max(A.pitch * .8, Math.atan2(v[1], hv) * .8) + tl * TILT * clamp((-this.below + v[1] * .16 - .7) / 1.2, 0, 1), -.95, .95), // levels out just before touching down
+          cp = Math.cos(pt), fx = hx * cp, fy = Math.sin(pt), fz = hz * cp;
         let rx = -hz, ry = 0, rz = hx; const ro = st * .5, cr = Math.cos(ro), sr = Math.sin(ro); // lean
         const ux = ry * fz - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy - ry * fx, Rx = rx * cr - ux * sr, Ry = ry * cr - uy * sr, Rz = rz * cr - uz * sr;
         const Ux = Ry * fz - Rz * fy, Uy = Rz * fx - Rx * fz, Uz = Rx * fy - Ry * fx;
         // torque towards the wanted attitude
         const ex = (X[1] * Rz - X[2] * Ry + Y[1] * Uz - Y[2] * Uy - Z[1] * fz + Z[2] * fy) * .5, ey = (X[2] * Rx - X[0] * Rz + Y[2] * Ux - Y[0] * Uz - Z[2] * fx + Z[0] * fz) * .5, ez = (X[0] * Ry - X[1] * Rx + Y[0] * Uy - Y[1] * Ux - Z[0] * fy + Z[1] * fx) * .5;
-        const kp = 26 * dt, kd = 5.2 * dt; w[0] += ex * kp - w[0] * kd; w[1] += ey * kp - w[1] * kd; w[2] += ez * kp - w[2] * kd;
+        const kp = 42 * dt, kd = 8.5 * dt; w[0] += ex * kp - w[0] * kd; w[1] += ey * kp - w[1] * kd; w[2] += ez * kp - w[2] * kd;
       }
       this.spin *= 1 - dt * .15;
     }

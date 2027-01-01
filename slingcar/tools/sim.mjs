@@ -29,9 +29,9 @@ export function bot(car, skill = 1) {
 }
 export function run(track, st, o = {}) {
   const car = new Car(track); car.stat = st; for (const q of track.obstacles) q.cool = -1;
-  car.reset(5); car.t = o.t0 || 0; car.launch(5, 1);
-  let t = 0, max = 0, hold = { x: 0, y: 0 }, next = 0, z = 11; const log = [], rnd = () => (z = z * 16807 % 2147483647) / 2147483647 - .5;
-  while (!car.over && t < 200) { if (o.thumb && t >= next) { const b = bot(car, .8); next = t + .16; hold = { x: clamp(b.x + rnd() * .7, -1, 1), y: 0 }; } car.step(1 / 60, o.noinput ? { x: 0, y: 0 } : o.thumb ? hold : bot(car, o.skill)); t += 1 / 60; max = Math.max(max, car.speed); if (o.log && Math.round(t * 60) % 30 === 0) log.push([car.s | 0, (car.speed * 3.6) | 0, car.grounded, car.lat.toFixed(1), (-car.below).toFixed(1)].join('/')); }
+  car.reset(6.6); car.t = o.t0 || 0; car.launch(6.9, 1, o.aim || 0);
+  let t = 0, max = 0, hold = { x: 0, y: 0 }, next = 0, z = o.seed || 11; const log = [], rnd = () => (z = z * 16807 % 2147483647) / 2147483647 - .5;
+  while (!car.over && t < 200) { if (o.thumb && t >= next) { const b = bot(car, .8); next = t + .16; hold = { x: clamp(b.x + rnd() * .7, -1, 1), y: 0 }; } const i = o.noinput ? { x: 0, y: 0 } : o.thumb ? hold : bot(car, o.skill); i.y = o.tilt || 0; car.step(1 / 60, i); t += 1 / 60; max = Math.max(max, car.speed); if (o.log && Math.round(t * 60) % 30 === 0) log.push([car.s | 0, (car.speed * 3.6) | 0, car.grounded, car.lat.toFixed(1), (-car.below).toFixed(1)].join('/')); }
   return { d: car.dist, why: car.over || 'timeout', t, max, log, pos: car.p, Y: car.Y };
 }
 const isMain = process.argv[1].endsWith('sim.mjs'), pad = (x, n) => String(x).padStart(n);
@@ -46,7 +46,7 @@ if (isMain && !(+process.argv[2])) { // all maps at once, one process each, prin
   const where = d => { let k = 0; tr.marks.forEach((q, i) => { if (q <= d) k = i; }); return `#${k}${map.pieces[k][0]}+${(d - tr.marks[k]) | 0}`; };
   for (const l of [1, 4, 8, 12, 16, 20, 24, 30]) {
     tr.obstacles = []; const c = run(tr, stats(map, l, l), { log: verbose }); tr.obstacles = obs;
-    const rs = [1.9].map(t0 => run(tr, stats(map, l, l), { t0 })), th = [.7, 3.1, 5.2].map(t0 => run(tr, stats(map, l, l), { t0, thumb: true }));
+    const rs = [1.9].map(t0 => run(tr, stats(map, l, l), { t0 })), th = [.7, 3.1, 5.2].map(t0 => run(tr, stats(map, l, l), { t0, thumb: true, seed: 11 + t0 * 1e4 | 0 }));
     console.log(`L${l}`.padEnd(4), 'clear road', pad(c.d | 0, 5) + c.why[0], where(c.d).padEnd(16), 'with obstacles', rs.map(r => pad(r.d | 0, 5) + r.why[0]).join(' '), ' sloppy thumb', th.map(r => pad(r.d | 0, 5) + r.why[0]).join(' '), ` ${c.t.toFixed(0)}s top ${(c.max * 3.6) | 0}`);
     if (verbose) console.log('    ', c.log.join(' '));
   }

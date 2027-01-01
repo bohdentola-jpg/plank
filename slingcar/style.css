@@ -20,7 +20,7 @@ button:focus-visible { outline: calc(var(--u) * .8) solid #fff; outline-offset: 
 #corner { left: calc(var(--u) * 4); top: calc(var(--top) + var(--u) * 7); width: calc(var(--u) * 9); height: calc(var(--u) * 9); border-radius: 50%; background: rgba(70, 100, 122, .55); display: grid; place-items: center; z-index: 3; }
 #corner::after { content: ""; position: absolute; inset: calc(var(--u) * -2); }
 #corner svg { width: 56%; stroke: #fff; stroke-width: 2.4; fill: none; stroke-linecap: round; stroke-linejoin: round; }
-[data-state=over] #corner, [data-state=load] #corner { visibility: hidden; }
+#corner { visibility: hidden; } [data-state=aim] #corner, [data-state=run] #corner { visibility: visible; }
 
 #purse { left: 50%; top: calc(var(--top) + var(--u) * 5); transform: translateX(-50%); height: calc(var(--u) * 8.2); min-width: calc(var(--u) * 26); padding: 0 calc(var(--u) * 3.6) 0 calc(var(--u) * 12.4); background: rgba(72, 98, 114, .86); border-radius: calc(var(--u) * 4); display: flex; align-items: center; justify-content: center; }
 #purse svg { position: absolute; left: calc(var(--u) * -.2); top: 50%; width: calc(var(--u) * 11); height: calc(var(--u) * 11); transform: translateY(-56%); }

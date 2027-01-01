@@ -34,11 +34,11 @@ export function buildSling(tier, F, half = 2.75) {
     group: g,
     hold(l, r) { free = 0; a.copy(l).applyMatrix4(inv); b.copy(r).applyMatrix4(inv); this.draw(); },
     idle() { a.set(-.5, rest.y, rest.z); b.set(.5, rest.y, rest.z); this.draw(); },
-    release() { free = .001; va.set(0, 2, -26); },
+    release() { free = .001; va.set(0, 3, -48); },
     draw() { stretch(L, ties[0], a); stretch(R, ties[1], b); stretch(P, a, b); },
     update(dt) { // snaps forward and wobbles to rest
       if (!free) return; free += dt; if (free > 3) return;
-      const c = a.clone().add(b).multiplyScalar(.5), k = rest.clone().sub(c).multiplyScalar(420 * dt); va.add(k).multiplyScalar(Math.exp(-5 * dt)); c.addScaledVector(va, dt); c.z = Math.max(-2.2, Math.min(6, c.z));
+      const c = a.clone().add(b).multiplyScalar(.5), k = rest.clone().sub(c).multiplyScalar(420 * dt); va.add(k).multiplyScalar(Math.exp(-5 * dt)); c.addScaledVector(va, dt); c.z = Math.max(-3, Math.min(6, c.z));
       a.set(c.x - .5, c.y, c.z); b.set(c.x + .5, c.y, c.z); this.draw();
     },
   };

@@ -11,9 +11,9 @@ const R = RIM;
 export const MAPS = [
   {
     name: 'Seaside', theme: 'coast', cars: [0, 1, 3],
-    sling: [11.5, 33], roll: [1.7, .36], drag: [.0036, .0011], air: [7, 12],
+    sling: [10, 33], roll: [2.1, .36], drag: [.0036, .0011], air: [7, 12],
     pieces: [
-      ['start', { rim: R.pink, w: 6.6, prof: [[6, 0], [20, -15], [14, -7], [10, -1]] }],
+      ['start', { rim: R.pink, w: 6.6, prof: [[6, 0], [22, -15], [54, -6], [12, -1]] }],
       ['gap', { len: 4, drop: 3 }],
       ['road', { rim: R.orange, pitch: -5, prof: [[18, -4]] }],
       ['gap', { len: 4, drop: 3 }],
@@ -46,9 +46,9 @@ export const MAPS = [
   },
   {
     name: 'Canyon', theme: 'desert', cars: [1, 2, 4],
-    sling: [12, 35], roll: [1.65, .33], drag: [.0032, .00095], air: [7.5, 13],
+    sling: [10.5, 35], roll: [2.05, .33], drag: [.0032, .00095], air: [7.5, 13],
     pieces: [
-      ['start', { rim: R.teal, prof: [[6, 0], [24, -16], [18, -5], [10, 3]] }],
+      ['start', { rim: R.teal, prof: [[6, 0], [24, -16], [58, -6], [12, 2]] }],
       ['gap', { len: 8, drop: 4 }],
       ['road', { rim: R.sand, pitch: -6, w: 8, prof: [[26, -4], [34, -4, -20]] }],
       ['gap', { len: 6, drop: 3 }],
@@ -84,9 +84,9 @@ export const MAPS = [
   },
   {
     name: 'Glacier', theme: 'snow', cars: [2, 3, 5],
-    sling: [12.5, 37], roll: [1.6, .3], drag: [.0029, .00085], air: [8, 13],
+    sling: [11, 37], roll: [2, .3], drag: [.0029, .00085], air: [8, 13],
     pieces: [
-      ['start', { rim: R.blue, prof: [[6, 0], [26, -17], [20, -6], [12, 2]] }],
+      ['start', { rim: R.blue, prof: [[6, 0], [26, -16], [62, -6], [12, 2]] }],
       ['gap', { len: 9, drop: 4 }],
       ['halfpipe', { rim: R.ice, pitch: -6, prof: [[20, -5], [34, -5, 34], [14, 1]] }],
       ['gap', { len: 7, drop: 3 }],
@@ -121,9 +121,9 @@ export const MAPS = [
   },
   {
     name: 'Neon City', theme: 'city', cars: [3, 4, 7],
-    sling: [13, 39], roll: [1.55, .28], drag: [.0026, .00078], air: [8.5, 14],
+    sling: [11.5, 39], roll: [1.95, .28], drag: [.0026, .00078], air: [8.5, 14],
     pieces: [
-      ['start', { rim: R.hot, prof: [[6, 0], [28, -18], [22, -6], [12, 3]] }],
+      ['start', { rim: R.hot, prof: [[6, 0], [28, -16], [66, -6], [12, 3]] }],
       ['gap', { len: 10, drop: 4 }],
       ['road', { rim: R.cyan, w: 8.5, pitch: -6, prof: [[34, -5], [64, -4, -32], [14, -1]] }],
       ['gap', { len: 8, drop: 3 }],
@@ -157,9 +157,9 @@ export const MAPS = [
   },
   {
     name: 'Rainbow Space', theme: 'space', cars: [4, 6, 9], rainbow: true,
-    sling: [13.5, 41], roll: [1.5, .26], drag: [.0023, .0007], air: [9, 15],
+    sling: [12, 41], roll: [1.9, .26], drag: [.0023, .0007], air: [9, 15],
     pieces: [
-      ['start', { rim: R.gold, w: 8, prof: [[6, 0], [30, -18], [24, -6], [14, 2]] }],
+      ['start', { rim: R.gold, w: 8, prof: [[6, 0], [30, -16], [70, -6], [14, 2]] }],
       ['gap', { len: 11, drop: 4, ring: { at: .55, arms: 3, r: 8, y: 3.5, color: R.gold, speed: .5 } }],
       ['road', { rim: R.gold, w: 9, pitch: -6, prof: [[40, -5], [50, -4, 18], [50, -4, -18], [14, 0]] }],
       ['gap', { len: 7.5, drop: 4 }],
