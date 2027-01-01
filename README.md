@@ -113,3 +113,8 @@ node tools/shot.mjs "?gallery" g.png --wait 2500    # screenshot the anim galler
 
 QA URL modes: `?quick` jumps straight into a game, `?gallery` shows every animation
 clip on a grid of rigs (`&clips=run,sprint&camr=8&camy=2&ang=0.6` to frame shots).
+
+## Also in this repo
+
+**[Slingcar](slingcar/)** — a separate little game: launch a car from a slingshot, steer it down a
+floating track, upgrade, repeat. Start the server as above and open `/slingcar/`.
