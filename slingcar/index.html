@@ -12,33 +12,29 @@
 <body>
 <canvas id="view"></canvas>
 <div id="ui" data-state="load">
-  <button id="corner" aria-label="End run"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
-
   <div id="purse" class="menu"><svg viewBox="0 0 64 64"><use href="#coin"/></svg><b id="coins" class="t">0</b></div>
   <div id="banner" class="menu">
     <canvas id="carIcon" width="360" height="300"></canvas>
     <b id="carName" class="t"></b>
     <svg id="gauge" viewBox="0 0 120 104"></svg>
   </div>
-  <div id="levelTag" class="menu t"></div>
   <div id="tap" class="menu t">TAP TO START</div>
   <div id="toast" class="t"></div>
   <div id="cards" class="menu"></div>
 
+  <button id="back" class="aim t">Back</button>
   <div id="hint" class="aim"><svg viewBox="0 0 64 90"><path d="M25 8a7 7 0 0 1 14 0v28l17 5c5 1 8 5 7 11l-3 19c-1 8-7 14-15 14H32c-5 0-9-2-12-6L5 59c-3-4 2-10 7-7l13 9z" fill="#fff" stroke="#111" stroke-width="4" stroke-linejoin="round"/></svg><b class="t">PULL BACK</b></div>
 
-  <div id="dist" class="run t">0m</div>
-  <div id="bar" class="run"><i id="barBest"></i><i id="barFill"></i><b id="barPct" class="t">0%</b></div>
-  <div id="speedo" class="run"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="rgba(40,48,58,.42)"/><path class="a" d="M17.5 82.5 A46 46 0 1 1 82.5 82.5"/><path id="arc" class="b" pathLength="100" d="M17.5 82.5 A46 46 0 1 1 82.5 82.5"/></svg><b id="kmh" class="t">0</b><span class="t">km/h</span></div>
+  <div id="dist" class="run t"><svg viewBox="0 0 64 64"><use href="#coin"/></svg><b>0m</b></div>
+  <div id="bar" class="run"><i id="barFill"></i><b id="barPct" class="t">0%</b></div>
+  <div id="speedo" class="run"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="rgba(60,66,72,.25)"/><path class="a" d="M17.5 82.5 A46 46 0 1 1 82.5 82.5"/><path id="arc" class="b" pathLength="100" d="M17.5 82.5 A46 46 0 1 1 82.5 82.5"/></svg><b id="kmh" class="t">0</b><span class="t">km/h</span></div>
   <div id="stick"><i></i></div>
 
-  <div id="result" class="result">
-    <div id="resTitle" class="t"></div>
-    <div id="resBig" class="t"></div>
-    <div id="resCoins"><svg viewBox="0 0 64 64"><use href="#coin"/></svg><b class="t"></b></div>
-    <div id="resTap" class="t">TAP TO CONTINUE</div>
-  </div>
-  <div id="wipe"><b class="t"></b><span class="t"></span></div>
+  <div id="record" class="t">NEW RECORD!</div>
+  <div id="gain"><canvas width="256" height="250"></canvas><b class="x t"></b></div>
+  <div id="panel"><b id="panelTop" class="t"></b><canvas id="pile" width="300" height="280"></canvas><b id="panelSum" class="t"></b><button id="next"><span class="t">Next</span></button></div>
+  <div id="iris"></div>
+  <div id="place"><b class="t"></b><span class="t"></span></div>
 </div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <linearGradient id="cg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffe65c"/><stop offset=".45" stop-color="#ffc52e"/><stop offset=".55" stop-color="#fff09a"/><stop offset="1" stop-color="#f6a51c"/></linearGradient>

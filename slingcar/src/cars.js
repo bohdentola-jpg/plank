@@ -61,7 +61,7 @@ const ROSTER = [
   { name: 'Retro Wedge', L: 4.4, W: 1.92, body: 0xc4cad3, lower: 0x9aa1ad, wheel: 0xaeb4be, arch: .47, louvre: true, tail: 'grid', pipes: 2,
     top: [[-2.2, .5], [-2.12, .66], [-1.4, .84], [-.9, .88], [1.3, .98], [2.1, .98], [2.2, .8]], plan: [[-2.2, .84], [-2.1, .92], [2.1, .95], [2.2, .93]],
     cab: [-.95, .12, .75, 2.0, 1.3, .8, .6] },
-  { name: 'Super Car', L: 4.4, W: 1.98, body: 0x7a22c9, wheel: 0x24262d, arch: .49, flare: .07, wing: 'gt', engine: true, skirt: true, pipes: 2, round: true,
+  { name: 'Supercar', L: 4.4, W: 1.98, body: 0x7a22c9, wheel: 0x24262d, arch: .49, flare: .07, wing: 'gt', engine: true, skirt: true, pipes: 2, round: true,
     top: [[-2.2, .38], [-2.05, .56], [-1.5, .84], [-.8, .86], [1.3, .96], [1.9, .95], [2.2, .7]], plan: [[-2.2, .6], [-2.0, .84], [-1.35, .95], [0, .86], [1.3, 1.0], [1.95, .96], [2.2, .8]],
     cab: [-1.0, -.1, .55, 1.5, 1.24, .74, .52] },
   { name: 'Hyper Car', L: 4.5, W: 2.0, body: 0x15181f, stripe: [0x1fe0ff, 0, .12], lower: 0x0fb8d8, wheel: 0x1fe0ff, arch: .5, flare: .08, wing: 'big', engine: true, skirt: true, pipes: 4, round: true,
@@ -71,7 +71,17 @@ const ROSTER = [
     top: [[-2.25, .36], [-2.05, .56], [-1.5, .84], [-.8, .86], [1.3, .96], [2.0, .9], [2.25, .7]], plan: [[-2.25, .5], [-2.0, .8], [-1.35, .95], [0, .86], [1.3, .98], [2.0, .92], [2.25, .78]],
     cab: [-1.05, -.15, .5, 1.5, 1.26, .74, .5] },
 ];
+// Seaside builds one car up from nothing, like the ad: bare frame, then plain panels, then the finished Supercar.
+const SUPER = ROSTER[7], PLAIN = { ...SUPER, wing: null, engine: false, skirt: false, pipes: 0, wheel: 0x3b3d44 };
+ROSTER.push({ ...PLAIN, name: 'Bare Frame', bare: true, body: 0x7c7e85, lower: 0x74767d }, { ...PLAIN, name: 'Body Panels', body: 0x9ea2a9, lower: 0x858991 });
+export const FRAME = 10, PANELS = 11;
 export const carName = id => ROSTER[id].name;
+
+// which faces of the shell are missing on the bare frame: k = strip from the centre line (0) round to the sill (6)
+const missing = (k, z, [zf0, , , zr0]) => (k <= 2 && z > zf0 + .02 && z < zr0 - .02)                       // cabin
+  || (k === 2 && z > -1.82 && z < zf0 - .1) || (k === 1 && z > -1.5 && z < zf0 - .2)                        // bonnet
+  || (k === 2 && z > 1.56 && z < 1.98)                                                                       // engine lid
+  || ((k === 4 || k === 5) && z > -.66 && z < -.02) || (k === 5 && z > .16 && z < .78) || (k === 4 && z > .3 && z < .74); // doors, side scoops
 
 const WF = -1.32, WR = 1.32, WY = .36;
 
@@ -85,7 +95,7 @@ function bodyGeometry(S) {
   for (const w of [WF, WR]) for (let i = -4; i <= 4; i++) zs.add(w + Math.sin(i / 4 * Math.PI / 2) * ra);
   for (let z = -H; z <= H; z += .45) zs.add(z);
   const Z = [...zs].filter(z => z >= -H - .001 && z <= H + .001).sort((a, b) => a - b).filter((z, i, a) => !i || z - a[i - 1] > .03);
-  const [st, s0, s1] = S.stripe || [0, .1, .2];
+  const [st, s0, s1] = S.stripe || (S.bare ? [0, .07, .32] : [0, .1, .2]);
   const ring = z => {
     const T = lerpT(S.top, z), w = lerpT(S.plan, z), dz = Math.min(Math.abs(z - WF), Math.abs(z - WR));
     const edge = Math.max(0, 1 - (H - Math.abs(z)) / .3), b0 = sill + edge * .1;
@@ -105,20 +115,21 @@ function bodyGeometry(S) {
     if (k === 5) return low; return body;
   };
   for (let i = 0; i < Z.length - 1; i++) for (let k = 0; k < N - 1; k++) for (const s of [1, -1]) {
-    const a = rings[i][k], b = rings[i][k + 1], c = rings[i + 1][k + 1], d = rings[i + 1][k], z0 = Z[i], z1 = Z[i + 1], cz = (z0 + z1) / 2;
+    const a = rings[i][k], b = rings[i][k + 1], c = rings[i + 1][k + 1], d = rings[i + 1][k], z0 = Z[i], z1 = Z[i + 1], cz = (z0 + z1) / 2; if (S.bare && missing(k, cz, S.cab)) continue;
     F.quad([a[0] * s, a[1], z0], [b[0] * s, b[1], z0], [c[0] * s, c[1], z1], [d[0] * s, d[1], z1], col(k, cz), [0, k === 6 ? 1.2 : .45, cz]);
   }
   for (const [R, z] of [[rings[0], Z[0]], [rings[rings.length - 1], Z[Z.length - 1]]]) for (let k = 0; k < N - 1; k++) {
     const a = R[k], b = R[k + 1]; F.quad([a[0], a[1], z], [-a[0], a[1], z], [-b[0], b[1], z], [b[0], b[1], z], k >= 4 ? (S.lower ? low : body) : body, [0, .5, 0]);
   }
-  F.box(0, .38, 0, S.W - .84, .34, S.L - .5, dark);                                   // floor pan / inner arches
-  F.box(0, .25, -H + .22, S.W * .8, .1, .5, dark); F.box(0, .3, H - .2, S.W * .8, .14, .46, dark); // splitter, diffuser
+  F.box(0, S.bare ? .27 : .38, 0, S.W - .84, S.bare ? .1 : .34, S.L - .5, dark);                                   // floor pan / inner arches
+  const skid = S.bare ? body : dark; F.box(0, .25, -H + .22, S.W * .8, .1, .5, skid); F.box(0, .3, H - .2, S.W * .8, .14, .46, skid); // splitter, diffuser
   if (S.skirt) for (const s of [-1, 1]) F.box(s * (S.W / 2 - .05), .25, 0, .16, .1, 1.7, dark);
 
   // cabin ----------------------------------------------------------------
   const [zf0, zf1, zr1, zr0, yr, wb, wt] = S.cab, yb0 = lerpT(S.top, zf0) - .03, yb1 = lerpT(S.top, zr0) - .03, o = [0, 1, (zf0 + zr0) / 2], roof = S.rust ? C(0x94623c) : body;
   const A = [wb, yb0, zf0], B = [wt, yr, zf1], D = [wt, yr, zr1], E = [wb, yb1, zr0], m = (p, s) => [p[0] * s, p[1], p[2]];
   const crown = .05, rx = wt * .72;
+  if (S.bare) { bareCabin(F, S, { A, B, D, E, m, body, dark, H }); return { body: F.geometry(), lit: lit.geometry() }; }
   F.quad(A, m(A, -1), m(B, -1), B, body, o); F.quad(E, m(E, -1), m(D, -1), D, body, o);
   for (const s of [1, -1]) { F.quad(m(A, s), m(B, s), m(D, s), m(E, s), body, o); F.quad(m(B, s), [rx * s, yr + crown, zf1 + .08], [rx * s, yr + crown, zr1 - .08], m(D, s), roof, o); }
   F.quad([rx, yr + crown, zf1 + .08], [-rx, yr + crown, zf1 + .08], [-rx, yr + crown, zr1 - .08], [rx, yr + crown, zr1 - .08], roof, o);
@@ -175,6 +186,28 @@ function bodyGeometry(S) {
   return { body: F.geometry(), lit: lit.geometry(), number: S.number && { x: lerpT(S.plan, .05) + .012, y: .68 } };
 }
 
+// the frame's greenhouse and innards: nothing but bars
+function bareCabin(F, S, { A, B, D, E, m, body, dark, H }) {
+  const bar = (p, q, w, h = w, col = body) => { const v = new THREE.Vector3(q[0] - p[0], q[1] - p[1], q[2] - p[2]), l = v.length(), z = v.clone().divideScalar(l), x = Math.abs(z.y) > .9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0).cross(z).normalize(), y = z.clone().cross(x), c = [0, 1, 2].map(i => (p[i] + q[i]) / 2);
+    const P = (i, j, k) => [0, 1, 2].map(n => { const e = 'xyz'[n]; return c[n] + x[e] * i * w / 2 + y[e] * j * h / 2 + z[e] * k * l / 2; });
+    for (const s of [-1, 1]) { F.quad(P(s, -1, -1), P(s, 1, -1), P(s, 1, 1), P(s, -1, 1), col, c); F.quad(P(-1, s, -1), P(1, s, -1), P(1, s, 1), P(-1, s, 1), col, c); F.quad(P(-1, -1, s), P(1, -1, s), P(1, 1, s), P(-1, 1, s), col, c); } };
+  const mid = (p, q, t) => p.map((v, i) => v + (q[i] - v) * t), in1 = C(0x62656d), in2 = C(0x52555d);
+  for (const s of [1, -1]) {
+    bar(m(A, s), m(B, s), .11, .07); bar(m(B, s), m(D, s), .13, .08); bar(m(D, s), m(E, s), .17, .08);                       // pillars and roof rails
+    bar(mid(m(B, s), m(D, s), .45), [s * (S.cab[5] + .1), A[1] - .02, .12], .1, .07);                                          // door pillar
+    bar([s * .2, B[1] + .02, B[2]], [s * .24, D[1] + .02, D[2]], .07, .05);                                                     // roof ribs
+    bar([s * .84, .3, -.62], [s * .8, .8, -.06], .07, .05, in1); bar([s * .84, .3, .2], [s * .8, .78, .76], .07, .05, in1);    // braces in the door and scoop holes
+    bar([s * .5, .36, -1.75], [s * .5, .78, -1.0], .08, .08, in2); bar([s * .14, .8, -1.72], [s * .62, .8, -1.12], .06, .04); // bonnet braces
+    bar([s * .5, .34, 1.1], [s * .46, .82, 1.9], .08, .08, in2);
+  }
+  bar(B, m(B, -1), .09, .06); bar(D, m(D, -1), .12, .07); bar(E, m(E, -1), .09, .07); bar(A, m(A, -1), .1, .06);
+  F.box(0, D[1] + .03, D[2] - .17, S.cab[6] * 1.9, .05, .34, body);                                                                                // the one panel left on the roof
+  F.box(0, .55, -.98, 1.3, .36, .07, in2); F.box(0, .6, .8, 1.3, .5, .07, in2); F.box(0, .42, -.1, .22, .22, 1.7, in2);                           // firewalls, tunnel
+  const ty = lerpT(S.top, -H + .1), fw = lerpT(S.plan, -H + .12), by = lerpT(S.top, H - .1), bw = lerpT(S.plan, H - .1);
+  for (const s of [-1, 1]) { F.box(s * fw * .7, ty - .12, -H + .04, .36, .15, .1, dark, { y: -s * .25 }); F.box(s * bw * .7, by - .14, H - .02, .42, .17, .08, dark); } // empty lamp holes
+  F.box(0, .4, -H + .0, fw * 1.15, .15, .06, dark); F.box(0, .46, H - .01, bw * 1.0, .16, .05, dark);
+}
+
 function wheelGeometry(rim, gold) {
   const F = new Facets(), T = gold ? C(0xe0992c) : C(0x1b1c21), R = gold ? C(0xf3b544) : C(rim), H = gold ? C(0xb87519) : C(0x0f1013), n = 20, r = WY, w = .27;
   const P = (a, rr, x) => [x, Math.cos(a) * rr, Math.sin(a) * rr], o = [0, 0, 0];
@@ -203,6 +236,7 @@ function numberTexture(txt) {
 }
 
 const bodyMat = new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, shininess: 55, specular: 0x3a3a44 });
+const shellMat = bodyMat.clone(); shellMat.side = THREE.DoubleSide; shellMat.shininess = 30;
 const goldMat = new THREE.MeshPhongMaterial({ vertexColors: true, flatShading: true, shininess: 90, specular: 0xaa8040 });
 const litMat = new THREE.MeshBasicMaterial({ vertexColors: true });
 const cache = new Map(), once = (k, f) => cache.has(k) ? cache.get(k) : (cache.set(k, f()), cache.get(k));
@@ -210,7 +244,7 @@ const cache = new Map(), once = (k, f) => cache.has(k) ? cache.get(k) : (cache.s
 // group.userData.wheels = four pivots (front-left, front-right, rear-left, rear-right)
 export function buildCar(id, gold = false) {
   const S = ROSTER[id], g = new THREE.Group(), G = once('b' + id, () => bodyGeometry(S)), W = once('w' + S.wheel + gold, () => wheelGeometry(S.wheel, gold));
-  const b = new THREE.Mesh(G.body, bodyMat), l = new THREE.Mesh(G.lit, litMat); b.castShadow = true; g.add(b, l);
+  const b = new THREE.Mesh(G.body, S.bare ? shellMat : bodyMat), l = new THREE.Mesh(G.lit, litMat); b.castShadow = true; g.add(b, l);
   if (G.number) {
     const m = once('n' + S.number, () => new THREE.MeshLambertMaterial({ map: numberTexture(S.number), polygonOffset: true, polygonOffsetFactor: -2 }));
     for (const s of [-1, 1]) { const q = new THREE.Mesh(once('ng', () => new THREE.PlaneGeometry(.5, .46)), m); q.position.set(s * (G.number.x + .03), G.number.y, .1); q.rotation.set(0, s * Math.PI / 2, 0); g.add(q); }

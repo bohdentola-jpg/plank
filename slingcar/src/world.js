@@ -1,5 +1,6 @@
 // Everything that is not the track or the car: sky, ground, props, birds, light.
 import * as THREE from 'three';
+import { UNIT } from './track.js';
 
 const col = h => new THREE.Color(h);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -10,7 +11,7 @@ const noise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), a = x - i,
 const fbm = (x, y, o = 4) => { let a = .5, s = 0, n = 0; for (let i = 0; i < o; i++) { s += a * noise(x, y); n += a; a *= .5; x = x * 2.03 + 17; y = y * 2.03 + 9; } return s / n; };
 
 export const THEMES = {
-  coast: { top: 0x4aa6ea, mid: 0x9ddcf8, hor: 0xc4f0fb, low: 0xaee7f4, fog: 0xb2e9f5, near: 45, far: 660, sky: 0xeef8ff, ground: 0xbccbc4, hemi: 1.9, sun: 0xfff6e4, sunI: 1.9, road: ['#c6c9cf', '#b4b7be', '#d3d6da'], curb: ['#e8362a', '#fbfde9'], water: 0x2f93bb, wtop: 0x46a6c9 },
+  coast: { top: 0x1583cf, mid: 0x3fb4ea, hor: 0x8deefa, low: 0x8eeaf6, fog: 0x93e9f4, near: 45, far: 660, sky: 0xeef8ff, ground: 0xbccbc4, hemi: 1.9, sun: 0xfff6e4, sunI: 1.9, road: ['#b4b5bc', '#a2a3ab', '#c3c4ca'], curb: ['#d8131a', '#fbfbf0'], water: 0x1f8fb8, wtop: 0x35a5c8 },
   desert: { top: 0x3c9bd8, mid: 0xa9dbea, hor: 0xffe7bd, low: 0xf9d3a0, fog: 0xfad9ab, near: 20, far: 580, sky: 0xfff3dc, ground: 0xc79a6a, hemi: 1.95, sun: 0xfff0d0, sunI: 2.3, road: ['#cfc4b6', '#bfb2a2', '#dcd2c5'], curb: ['#1fa593', '#fff6e0'] },
   snow: { top: 0x4f93e6, mid: 0xb4dcfb, hor: 0xeaf7ff, low: 0xd3ebfa, fog: 0xd8eefb, near: 15, far: 540, sky: 0xf2f9ff, ground: 0xa9c3dc, hemi: 2.0, sun: 0xffffff, sunI: 1.9, road: ['#c3cad6', '#b2bac8', '#d4dae4'], curb: ['#2f6fe0', '#ffffff'], water: 0x3f9ec4 },
   city: { top: 0x15103f, mid: 0x54288c, hor: 0xff7fb4, low: 0x7a3a98, fog: 0x7c3f9e, near: 30, far: 620, sky: 0xcdb8ff, ground: 0x5b3a8c, hemi: 2.1, sun: 0xffd0ec, sunI: 1.5, road: ['#8f90ae', '#80819f', '#a2a3bf'], curb: ['#ff3d9a', '#eafcff'], stars: 1 },
@@ -43,7 +44,7 @@ const tiles = () => tex(canvas(256, 256, g => { // bevelled squares for the rain
 }));
 const holes = () => tex(canvas(128, 128, g => { // punched steel, holes are transparent
   g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 128); g.globalCompositeOperation = 'destination-out';
-  for (let j = -1; j < 5; j++) for (let i = -1; i < 5; i++) { g.beginPath(); g.ellipse(i * 32 + (j & 1 ? 16 : 0) + 8, j * 32 + 16, 10, 10, 0, 0, 7); g.fill(); }
+  for (let j = -1; j < 5; j++) for (let i = -1; i < 5; i++) { g.beginPath(); g.ellipse(i * 32 + (j & 1 ? 16 : 0) + 8, j * 32 + 16, 11.6, 11.6, 0, 0, 7); g.fill(); }
 }));
 const dots = () => tex(canvas(128, 128, g => { g.fillStyle = '#d2d2d2'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#fff'; for (let j = -1; j < 5; j++) for (let i = -1; i < 5; i++) { g.beginPath(); g.ellipse(i * 32 + (j & 1 ? 16 : 0) + 8, j * 32 + 16, 10, 10, 0, 0, 7); g.fill(); } }));
 const stripes = ([a, b]) => tex(canvas(4, 128, g => { g.fillStyle = a; g.fillRect(0, 0, 4, 64); g.fillStyle = b; g.fillRect(0, 64, 4, 64); }));
@@ -75,7 +76,7 @@ export function trackMeshes(track, theme) {
     if (o.type === 'fan') {
       const t = dotT.clone(); t.needsUpdate = true; t.repeat.set(o.r / 2.2, .45);
       const m = lam(o.color, gold ? null : { map: t, emissive: col(o.color).multiplyScalar(.12) });
-      for (let i = 0; i < o.arms; i++) { const a = new THREE.Group(); a.rotation.z = i / o.arms * Math.PI * 2; const b = shadow(new THREE.Mesh(gold ? new THREE.CylinderGeometry(.34, .34, o.r, 10).rotateZ(Math.PI / 2) : new THREE.BoxGeometry(o.r, .85, .42), m)); b.position.x = o.r / 2; a.add(b); if (gold && o.ring) { const s = shadow(new THREE.Mesh(new THREE.SphereGeometry(.8, 14, 10), m)); s.position.x = o.r; a.add(s); } spin.add(a); }
+      for (let i = 0; i < o.arms; i++) { const a = new THREE.Group(); a.rotation.z = i / o.arms * Math.PI * 2; const b = shadow(new THREE.Mesh(gold ? new THREE.CylinderGeometry(.34, .34, o.r, 10).rotateZ(Math.PI / 2) : new THREE.BoxGeometry(o.r, o.r > 9 ? 1.3 : .85, .5), m)); b.position.x = o.r / 2; a.add(b); if (gold && o.ring) { const s = shadow(new THREE.Mesh(new THREE.SphereGeometry(.8, 14, 10), m)); s.position.x = o.r; a.add(s); } spin.add(a); }
       spin.add(shadow(new THREE.Mesh(gold ? new THREE.SphereGeometry(.85, 16, 12) : new THREE.CylinderGeometry(.75, .75, .7, 16).rotateX(Math.PI / 2), m)));
       if (o.ring) { const r = shadow(new THREE.Mesh(gold ? new THREE.TorusGeometry(o.r + .1, .42, 10, 44) : new THREE.CylinderGeometry(o.r + .55, o.r + .55, 1.1, 44, 1, true).rotateX(Math.PI / 2), gold ? m : lam(o.color, { side: THREE.DoubleSide }))); spin.add(r); if (!gold) { const f = new THREE.RingGeometry(o.r - .1, o.r + .55, 44); for (const s of [-1, 1]) { const q = new THREE.Mesh(f, lam(o.color, { side: THREE.DoubleSide })); q.position.z = s * .55; spin.add(q); } } }
     } else if (o.type === 'sweep') {
@@ -141,7 +142,7 @@ export function buildWorld(theme, track, seed = 1) {
     snow: (x, z, q) => { const m = fbm(x / 210 + 9, z / 210), k = ss(.36, .62, m + q.side / 300 * Math.cos(q.F.s / 400)), p = 1 - Math.abs(fbm(x / 105, z / 105 + 7) * 2 - 1); return -9 + k * (12 + (q.F.y - floor) * (.2 + p * p * 1.3)); },
     city: () => 0,
   }[theme];
-  const height = (x, z, q = info(x, z)) => { const h = floor + land(x, z, q), cap = q.F.y - 20 - ss(70, 30, q.d) * 14 + Math.max(0, q.d - 75) * .55; return Math.min(h, cap); };
+  const height = (x, z, q = info(x, z)) => { const h = floor + land(x, z, q), cap = q.F.y - (theme === 'coast' ? 62 : 30) - ss(70, 30, q.d) * 14 + Math.max(0, q.d - 75) * (theme === 'coast' ? .4 : .55); return Math.min(h, cap); };
 
   const inst = (geo, mat, n, f, cast) => { // f(i, obj) places one copy, return false to skip, or a colour
     const m = new THREE.InstancedMesh(geo, mat, n); let k = 0;
@@ -155,7 +156,7 @@ export function buildWorld(theme, track, seed = 1) {
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const F of coarse) { x0 = Math.min(x0, F.x); x1 = Math.max(x1, F.x); z0 = Math.min(z0, F.z); z1 = Math.max(z1, F.z); }
     const M = 430; x0 -= M; x1 += M; z0 -= M; z1 += M;
     if (theme !== 'city') {
-      const cell = 13, nx = Math.ceil((x1 - x0) / cell), nz = Math.ceil((z1 - z0) / cell), pos = [], cl = [], idx = [], c = new THREE.Color();
+      const cell = 17, nx = Math.ceil((x1 - x0) / cell), nz = Math.ceil((z1 - z0) / cell), pos = [], cl = [], idx = [], c = new THREE.Color();
       const P = { coast: [0x8fd14a, 0xb9dd55, 0x6fbf45, 0xf0e2a6], desert: [0xe9a85e, 0xf3c07c, 0xd98c4a, 0xe9a85e], snow: [0xf4faff, 0xdcebf8, 0xa9bfd6, 0xd5e6f2] }[theme].map(col);
       for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
         const x = x0 + i * cell, z = z0 + j * cell, q = info(x, z), far = q.d > M + 60, h = far ? floor - 9 : height(x, z, q); pos.push(x, h, z);
@@ -238,7 +239,18 @@ export function buildWorld(theme, track, seed = 1) {
     G.add(new THREE.Mesh(g, glow ? new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }) : new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide })));
   }
 
-  // birds: little flocks that hang around the track and scatter when you come by
+  if (land && theme !== 'city') { // the track's shadow on the land and sea far below
+    const pos = [], idx = [], kx = .42, kz = .34; let last = -9;
+    for (let i = 0; i < S.length; i += 3) {
+      const F = S[i]; if (!F.solid) continue; const w = (F.w || 7) / 2 + 2.2, n = pos.length / 3;
+      for (const k of [-1, 0, 1]) { const x = F.x + F.r[0] * k * w, z = F.z + F.r[2] * k * w; let y = floor; for (let q = 0; q < 4; q++) y = Math.max(height(x - kx * (F.y - y), z - kz * (F.y - y)), floor); pos.push(x - kx * (F.y - y), y + 1.5, z - kz * (F.y - y)); }
+      if (i - last <= 6 && last >= 0) idx.push(n - 3, n - 2, n, n, n - 2, n + 1, n - 2, n - 1, n + 1, n + 1, n - 1, n + 2); last = i;
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: theme === 'snow' ? 0x3a5a86 : theme === 'desert' ? 0x5a2f1c : 0x123a2c, transparent: true, opacity: .42, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); m.renderOrder = 1; G.add(m);
+  }
+
+  // birds: little flocks that sit on the track and scatter when you come by
   let birds = null;
   if (theme === 'coast' || theme === 'snow' || theme === 'desert') {
     const white = new THREE.MeshLambertMaterial({ color: theme === 'desert' ? 0x6a4a3a : 0xffffff, flatShading: true, side: THREE.DoubleSide, emissive: theme === 'desert' ? 0 : 0x667788 }), N = 15;
@@ -249,16 +261,16 @@ export function buildWorld(theme, track, seed = 1) {
     const o = new THREE.Object3D(), w = new THREE.Object3D(); o.rotation.order = 'YXZ';
     birds = (dt, car) => {
       const s = car.s || 0;
-      if (Math.abs(s - next) > 900) next = s + 20;
-      if (s > next - 75) { // put five of them ahead of the car
-        const F = S[track.indexAt(Math.min(next + 10, track.endS))], k = [...list].sort((a, b) => b.out - a.out).slice(0, 5); next += 60 + R() * 50;
-        for (const b of k) { b.p.set(F.x + F.r[0] * (R() - .5) * 13, F.y + 1.5 + R() * 4.5, F.z + F.r[2] * (R() - .5) * 13 + (R() - .5) * 10); b.v.set((R() - .5) * 3, .3, (R() - .5) * 3); b.out = 0; }
+      if (Math.abs(s - next) > 900 || (s < 5 && next > 250)) next = 0;
+      if (s > next - 130) { // five of them sit down on the next stretch
+        const at = next ? next + 10 : 66 * UNIT, i = track.indexAt(Math.min(at, track.endS)), F = S[i], k = [...list].sort((a, b) => b.out - a.out).slice(0, 5); next = Math.max(s, at) + 90 + R() * 90;
+        if (F.solid) k.forEach((b, j) => { const A = S[Math.min(S.length - 1, i + Math.round(R() * 14))], q = (j / 4 - .5) * Math.min(9, (F.w || 7) * .8) + (R() - .5); b.p.set(A.x + A.r[0] * q, A.y + A.r[1] * q + .28, A.z + A.r[2] * q); b.v.set((R() - .5) * .02, 0, -.02); b.out = 0; });
       }
       list.forEach((b, i) => {
         b.t += dt; const dx = b.p.x - car.p[0], dy = b.p.y - car.p[1], dz = b.p.z - car.p[2], d = Math.hypot(dx, dy, dz);
-        if (d < 24 && !b.out) { b.v.set(dx / d * 9 + (R() - .5) * 8, 5 + R() * 6, dz / d * 7 + (R() - .5) * 8); b.out = .01; } if (b.out) b.out += dt;
-        b.p.addScaledVector(b.v, dt); const sp = b.v.length(); o.position.copy(b.p); o.scale.setScalar(1.05); o.rotation.set(clamp(b.v.y / (sp + .1), -.6, .6), Math.atan2(-b.v.x, -b.v.z), 0); o.updateMatrix(); B.setMatrixAt(i, o.matrix);
-        const f = Math.sin(b.t * (b.out ? 17 : 10)) * .8; w.matrixAutoUpdate = true; w.rotation.set(0, 0, f); w.scale.set(1, 1, 1); w.updateMatrix(); W0.setMatrixAt(i, o.matrix.clone().multiply(w.matrix)); w.scale.set(-1, 1, 1); w.rotation.set(0, 0, -f); w.updateMatrix(); W1.setMatrixAt(i, o.matrix.clone().multiply(w.matrix));
+        if (d < 15 && !b.out) { b.v.set(dx / d * 7 + (R() - .5) * 9, 5 + R() * 5, dz / d * 9 + (R() - .5) * 5); b.out = .01; } if (b.out) b.out += dt;
+        b.p.addScaledVector(b.v, dt); const sp = b.v.length(), sit = !b.out; o.position.copy(b.p); o.scale.setScalar(sit ? .62 : .85); o.rotation.set(sit ? 0 : clamp(b.v.y / (sp + .1), -.6, .6), sit ? i * 1.7 : Math.atan2(-b.v.x, -b.v.z), 0); o.updateMatrix(); B.setMatrixAt(i, o.matrix);
+        const f = sit ? 1.35 : Math.sin(b.t * 17) * .8; w.matrixAutoUpdate = true; w.rotation.set(0, 0, f); w.scale.set(1, 1, 1); w.updateMatrix(); W0.setMatrixAt(i, o.matrix.clone().multiply(w.matrix)); w.scale.set(-1, 1, 1); w.rotation.set(0, 0, -f); w.updateMatrix(); W1.setMatrixAt(i, o.matrix.clone().multiply(w.matrix));
       });
       for (const m of [B, W0, W1]) m.instanceMatrix.needsUpdate = true;
     };
@@ -268,12 +280,27 @@ export function buildWorld(theme, track, seed = 1) {
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); const c = sun.shadow.camera; c.left = c.bottom = -34; c.right = c.top = 34; c.near = 1; c.far = 160; sun.shadow.bias = -.0006; sun.shadow.normalBias = .05;
   G.add(sun, sun.target, new THREE.HemisphereLight(T.sky, T.ground, T.hemi));
   return {
-    group: G, theme: T, fog: new THREE.Fog(T.fog, T.near, T.far),
+    group: G, theme: T, fog: new THREE.Fog(T.fog, T.near * 1.6, T.far * 1.5),
     update(dt, camera, car, focus) {
       sky.position.copy(camera.position); const t = 68 / 2048; // snap so shadow edges don't crawl
       sun.target.position.set(Math.round(focus.x / t) * t, Math.round(focus.y / t) * t, Math.round(focus.z / t) * t); sun.position.copy(sun.target.position).addScaledVector(dirV, 80);
       birds?.(dt, car);
     },
   };
+}
+// a strip of light across the road at your best distance
+export function bestLine() {
+  const pos = [], col4 = [], idx = [], q = (a, b, y0, y1, z0, z1, k0, k1) => { const n = pos.length / 3; pos.push(a, y0, z0, b, y0, z0, b, y1, z1, a, y1, z1); for (const k of [k0, k0, k1, k1]) col4.push(.35, .93, 1, k); idx.push(n, n + 1, n + 2, n, n + 2, n + 3); };
+  q(-1, 1, 0, .85, 0, 0, .85, 0); q(-1, 1, .05, .05, .16, -.16, .95, .95);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col4, 4)); g.setIndex(idx);
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false })); m.visible = false; m.renderOrder = 2;
+  return { mesh: m, put(track, best) { let i = track.indexAt(best); const S = track.samples; while (i > 0 && !S[i].solid) i--; const F = S[i]; m.visible = best > 5; m.matrixAutoUpdate = false; const k = Math.min(F.w || 6, 9) / 2 + .8; m.matrix.set(F.r[0] * k, F.u[0], -F.f[0], F.x, F.r[1] * k, F.u[1], -F.f[1], F.y, F.r[2] * k, F.u[2], -F.f[2], F.z, 0, 0, 0, 1); } };
+}
+// the flag that marks where a run ended
+export function endFlag() {
+  const g = new THREE.Group(), pole = new THREE.Mesh(new THREE.CylinderGeometry(.08, .08, 2.15, 12).translate(0, 1.075, 0), new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x777777, fog: false, depthTest: false, transparent: true })), cloth = new THREE.Mesh(new THREE.BoxGeometry(.6, .5, .05).translate(-.36, 1.87, 0), new THREE.MeshLambertMaterial({ color: 0xff1a1a, emissive: 0x900808, fog: false, depthTest: false, transparent: true }));
+  cloth.renderOrder = 8; pole.renderOrder = 9; g.add(cloth, pole); // always in front: it often stands where a tunnel or wall begins
+  g.visible = false; let t = 9;
+  return { group: g, top: new THREE.Vector3(), plant(p, yaw) { g.position.copy(p); g.rotation.set(0, yaw, 0); g.visible = true; t = 0; this.top.copy(p).y += 2.15; }, hide() { g.visible = false; }, update(dt) { if (!g.visible) return; t += dt; const k = Math.min(1, t / .16), a = 1.9 * Math.exp(-6.5 * t) * Math.cos(t * 13); g.rotation.z = a; g.scale.setScalar(.2 + .8 * k); } };
 }
 export function disposeTree(g) { g.traverse(o => { o.geometry?.dispose(); for (const m of [].concat(o.material || [])) { m.map?.dispose(); m.dispose(); } o.shadow?.map?.dispose?.(); }); }

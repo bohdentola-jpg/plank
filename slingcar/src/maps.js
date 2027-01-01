@@ -4,23 +4,22 @@ import { RIM } from './track.js';
 //   start / road : prof = [[length m, pitch° at the end, turn°], ...]
 //   gap          : len, drop, side (+ = right)
 //   halfpipe, tunnel (fan: {at 0..1, arms, speed}), stairs, pads, finish
-// "sling" and "car" give what level 1 and level 30 of each upgrade are worth.
+// "sling" (speed after landing, m/s) and "roll"/"drag"/"air" give what level 1 and level 30 of each upgrade are worth.
+// "cars" are the looks you grow through (ids from cars.js); the last one is the goal on the menu banner, "kmh" its badge.
 
 const R = RIM;
 
 export const MAPS = [
   {
-    name: 'Seaside', theme: 'coast', cars: [0, 1, 3],
-    sling: [10, 33], roll: [2.1, .36], drag: [.0036, .0011], air: [7, 12],
-    pieces: [
-      ['start', { rim: R.pink, w: 6.6, prof: [[6, 0], [22, -15], [54, -6], [12, -1]] }],
-      ['gap', { len: 4, drop: 3 }],
-      ['road', { rim: R.orange, pitch: -5, prof: [[18, -4]] }],
-      ['gap', { len: 4, drop: 3 }],
-      ['halfpipe', { rim: R.yellow, len: 32, p0: -6, p1: -1, pitch: -6 }],
-      ['gap', { len: 3, drop: 1.4 }],
-      ['road', { rim: R.yellow, w: 6.4, pitch: -4, prof: [[10, 2], [12, -7], [12, -3]] }],
-      ['tunnel', { rim: R.lime, prof: [[46, -4]], fan: { at: .74, arms: 4, speed: .45 } }],
+    name: 'Seaside', theme: 'coast', cars: [10, 11, 7], kmh: 300, banner: ['#7440b4', '#bd90ee', '#c9b4f6', '#472a7c'],
+    sling: [14.4, 34], roll: [1.85, .3], drag: [.0012, .0005], air: [7, 12],
+    pieces: [ // the first 117 m are the run in the ad, metre for metre
+      ['start', { rims: [[13, R.pink], [20, R.orange]], w: 6, prof: [[5, 0], [12, -57], [16, -12], [26, -9]] }],
+      ['gap', { len: 5, drop: 2.6 }],
+      ['halfpipe', { rim: R.yellow, w: 22, depth: 3.7, lip: 3.2, pitch: -7, prof: [[8, 3], [11.6, 12]] }],
+      ['road', { rims: [[8, R.yellow], [26, R.lime]], w: 6, pitch: 12, prof: [[9, -9], [12, -10], [14, 8.5]] }],
+      ['gap', { len: 5, drop: 1 }],
+      ['tunnel', { rim: R.lime, r: 13, lip: 3, pitch: -3, prof: [[46, -4]], fan: { at: .62, arms: 4, speed: .45 } }],
       ['gap', { len: 5, drop: 3 }],
       ['road', { rim: R.purple, pitch: -6, prof: [[14, -5], [34, -5, 32], [12, -3]], ring: { at: .9, arms: 3, r: 7.5, color: R.violet, speed: .5 } }],
       ['gap', { len: 6, drop: 3 }],
@@ -36,7 +35,7 @@ export const MAPS = [
       ['gap', { len: 7, drop: 3 }],
       ['pads', { rim: [R.yellow, R.orange, R.pink, R.purple], n: 5, len: 14, gap: 5.4, drop: 2.2, side: 1.7, w: 9.6, pitch: -3 }],
       ['gap', { len: 7, drop: 3 }],
-      ['halfpipe', { rim: R.lime, len: 46, p0: -7, p1: 3, pitch: -7, w: 14, pend: [{ at: .4, color: R.red }, { at: .75, color: R.orange, ph: 1.6 }] }],
+      ['halfpipe', { rim: R.lime, len: 46, p0: -7, p1: 3, pitch: -7, w: 20, pend: [{ at: .4, color: R.red }, { at: .75, color: R.orange, ph: 1.6 }] }],
       ['gap', { len: 7, drop: 2.4 }],
       ['road', { rim: R.purple, w: 6, pitch: -5, prof: [[18, -5], [30, -4, -34], [30, -4, 34], [10, 5]] }],
       ['gap', { len: 12, drop: 3, ring: { at: .5, arms: 2, r: 8, y: 3.5, color: R.gold, speed: .5 } }],
@@ -45,10 +44,10 @@ export const MAPS = [
     ],
   },
   {
-    name: 'Canyon', theme: 'desert', cars: [1, 2, 4],
-    sling: [10.5, 35], roll: [2.05, .33], drag: [.0032, .00095], air: [7.5, 13],
+    name: 'Canyon', theme: 'desert', cars: [0, 2, 4], kmh: 320, banner: ['#d9611b', '#fbb04e', '#ffd9a0', '#8a3a0e'],
+    sling: [14.8, 36], roll: [1.8, .28], drag: [.0012, .00045], air: [7.5, 13],
     pieces: [
-      ['start', { rim: R.teal, prof: [[6, 0], [24, -16], [58, -6], [12, 2]] }],
+      ['start', { rims: [[13, R.red], [22, R.teal]], w: 6, prof: [[5, 0], [13, -56], [18, -13], [46, -8], [10, 1]] }],
       ['gap', { len: 8, drop: 4 }],
       ['road', { rim: R.sand, pitch: -6, w: 8, prof: [[26, -4], [34, -4, -20]] }],
       ['gap', { len: 6, drop: 3 }],
@@ -64,12 +63,12 @@ export const MAPS = [
       ['gap', { len: 7, drop: 3 }],
       ['road', { w: 10.5, rim: R.purple, pitch: -6, prof: [[40, -4], [20, -2]], sweep: [{ at: .4, arms: 2, speed: 1.1, color: R.yellow }, { at: .85, arms: 2, speed: -1.1, color: R.yellow }] }],
       ['gap', { len: 9, drop: 4 }],
-      ['halfpipe', { rim: R.teal, pitch: -7, w: 14, prof: [[26, -5], [36, -4, -40], [14, 4]], pend: { at: .5 } }],
+      ['halfpipe', { rim: R.teal, pitch: -7, w: 20, prof: [[26, -5], [36, -4, -40], [14, 4]], pend: { at: .5 } }],
       ['gap', { len: 9, drop: 3 }],
       ['stairs', { rim: [R.sand, R.orange, R.red], n: 9, len: 7, drop: 1, w: 9 }],
       ['road', { rim: R.orange, pitch: -3, prof: [[20, -5], [44, -4, -62], [14, -3], [44, -4, 62], [14, 5]] }],
       ['gap', { len: 15, drop: 4, ring: { at: .5, arms: 3, r: 8, y: 3.5, color: R.red, speed: .6 } }],
-      ['halfpipe', { rim: R.yellow, len: 44, p0: -6, p1: 1, pitch: -9, w: 15 }],
+      ['halfpipe', { rim: R.yellow, len: 44, p0: -6, p1: 1, pitch: -9, w: 20 }],
       ['road', { rim: R.sand, w: 5.6, pitch: -2, prof: [[30, -5], [30, -3, 24], [20, -3]], pend: [{ at: .3 }, { at: .7, ph: 1.5 }] }],
       ['gap', { len: 8, drop: 3 }],
       ['tunnel', { rim: R.red, mesh: 0x9a4a4a, beam: 0x8f3f3f, pitch: -5, prof: [[30, -4, -20], [40, -4, 20]], fan: [{ at: .3, arms: 4, speed: .5, color: 0xff6a5a }, { at: .6, arms: 3, speed: -.7, color: 0xff6a5a }, { at: .92, arms: 4, speed: .5, color: 0xff6a5a }] }],
@@ -83,10 +82,10 @@ export const MAPS = [
     ],
   },
   {
-    name: 'Glacier', theme: 'snow', cars: [2, 3, 5],
-    sling: [11, 37], roll: [2, .3], drag: [.0029, .00085], air: [8, 13],
+    name: 'Glacier', theme: 'snow', cars: [1, 3, 5], kmh: 340, banner: ['#c22a24', '#f5786a', '#ffb9ae', '#7a1715'],
+    sling: [15.2, 38], roll: [1.75, .26], drag: [.0011, .00042], air: [8, 13],
     pieces: [
-      ['start', { rim: R.blue, prof: [[6, 0], [26, -16], [62, -6], [12, 2]] }],
+      ['start', { rims: [[13, R.purple], [22, R.blue]], w: 6, prof: [[5, 0], [14, -55], [20, -14], [48, -8], [10, 1]] }],
       ['gap', { len: 9, drop: 4 }],
       ['halfpipe', { rim: R.ice, pitch: -6, prof: [[20, -5], [34, -5, 34], [14, 1]] }],
       ['gap', { len: 7, drop: 3 }],
@@ -103,7 +102,7 @@ export const MAPS = [
       ['gap', { len: 8, drop: 3 }],
       ['pads', { rim: [R.ice, R.blue, R.purple], n: 7, len: 13, gap: 6, drop: 2.2, side: 2.4, w: 9.1, pitch: -3 }],
       ['gap', { len: 8, drop: 3 }],
-      ['halfpipe', { rim: R.purple, pitch: -7, w: 14, prof: [[22, -5], [40, -4, -48], [40, -4, 48], [12, 4]], pend: [{ at: .35 }, { at: .7, ph: 1.4 }] }],
+      ['halfpipe', { rim: R.purple, pitch: -7, w: 20, prof: [[22, -5], [40, -4, -48], [40, -4, 48], [12, 4]], pend: [{ at: .35 }, { at: .7, ph: 1.4 }] }],
       ['gap', { len: 14, drop: 4, ring: { at: .5, arms: 4, r: 8, y: 3.5, color: R.ice, speed: .5 } }],
       ['road', { rim: R.ice, w: 5.4, pitch: -8, prof: [[30, -4], [34, -4, 28], [34, -4, -28], [14, 3]] }],
       ['gap', { len: 9, drop: 3 }],
@@ -114,16 +113,16 @@ export const MAPS = [
       ['gap', { len: 9, drop: 4 }],
       ['road', { rim: R.ice, pitch: -6, prof: [[22, -7], [18, 8]] }],
       ['gap', { len: 18, drop: 4, ring: { at: .5, arms: 2, r: 8.5, y: 4.5, color: R.gold, speed: .6 } }],
-      ['halfpipe', { rim: R.blue, len: 50, p0: -5, p1: 1, pitch: -9, w: 15 }],
+      ['halfpipe', { rim: R.blue, len: 50, p0: -5, p1: 1, pitch: -9, w: 20 }],
       ['road', { rim: R.ice, w: 10, pitch: -3, prof: [[30, -2], [20, 0]] }],
       ['finish', { rim: R.blue }],
     ],
   },
   {
-    name: 'Neon City', theme: 'city', cars: [3, 4, 7],
-    sling: [11.5, 39], roll: [1.95, .28], drag: [.0026, .00078], air: [8.5, 14],
+    name: 'Neon City', theme: 'city', cars: [3, 6, 8], kmh: 380, banner: ['#1583a8', '#58dcf0', '#b4f4fb', '#0c4c66'],
+    sling: [15.6, 40], roll: [1.7, .25], drag: [.001, .0004], air: [8.5, 14],
     pieces: [
-      ['start', { rim: R.hot, prof: [[6, 0], [28, -16], [66, -6], [12, 3]] }],
+      ['start', { rims: [[13, R.cyan], [22, R.hot]], w: 6, prof: [[5, 0], [14, -57], [20, -14], [52, -8], [10, 2]] }],
       ['gap', { len: 10, drop: 4 }],
       ['road', { rim: R.cyan, w: 8.5, pitch: -6, prof: [[34, -5], [64, -4, -32], [14, -1]] }],
       ['gap', { len: 8, drop: 3 }],
@@ -140,7 +139,7 @@ export const MAPS = [
       ['stairs', { rim: [R.cyan, R.blue, R.purple, R.hot], n: 11, len: 7, drop: 1.1, w: 8.5, pitch: -1 }],
       ['road', { rim: R.cyan, w: 5.2, pitch: -4, prof: [[26, -5], [32, -4, -30], [32, -4, 30], [16, 2]], pend: [{ at: .3, color: R.hot }, { at: .7, color: R.hot, ph: 1.5 }] }],
       ['gap', { len: 10, drop: 4 }],
-      ['halfpipe', { rim: R.cyan, pitch: -8, w: 14, prof: [[26, -5], [44, -4, -60], [44, -4, 60], [12, 5]], pend: [{ at: .25, color: R.yellow }, { at: .55, color: R.yellow, ph: 1 }, { at: .85, color: R.yellow, ph: 2 }] }],
+      ['halfpipe', { rim: R.cyan, pitch: -8, w: 20, prof: [[26, -5], [44, -4, -60], [44, -4, 60], [12, 5]], pend: [{ at: .25, color: R.yellow }, { at: .55, color: R.yellow, ph: 1 }, { at: .85, color: R.yellow, ph: 2 }] }],
       ['gap', { len: 15, drop: 4 }],
       ['road', { rim: R.purple, pitch: -8, prof: [[16, -8], [18, 6], [18, -10], [20, 5], [18, -8], [16, 2]] }],
       ['gap', { len: 10, drop: 4 }],
@@ -150,20 +149,20 @@ export const MAPS = [
       ['gap', { len: 9, drop: 4 }],
       ['road', { rim: R.hot, pitch: -7, prof: [[26, -5], [54, -4, 80], [22, 7]] }],
       ['gap', { len: 20, drop: 5, ring: { at: .5, arms: 3, r: 8.5, y: 4.5, color: R.yellow, speed: .7 } }],
-      ['halfpipe', { rim: R.purple, len: 54, p0: -6, p1: 1, pitch: -10, w: 15 }],
+      ['halfpipe', { rim: R.purple, len: 54, p0: -6, p1: 1, pitch: -10, w: 20 }],
       ['road', { rim: R.cyan, w: 9, pitch: -3, prof: [[30, -3], [20, 0]] }],
       ['finish', { rim: R.hot }],
     ],
   },
   {
-    name: 'Rainbow Space', theme: 'space', cars: [4, 6, 9], rainbow: true,
-    sling: [12, 41], roll: [1.9, .26], drag: [.0023, .0007], air: [9, 15],
+    name: 'Rainbow Space', theme: 'space', cars: [5, 8, 9], kmh: 420, banner: ['#c98a12', '#ffd75e', '#fff0b4', '#7d5208'], rainbow: true,
+    sling: [16, 42], roll: [1.65, .24], drag: [.0009, .00036], air: [9, 15],
     pieces: [
-      ['start', { rim: R.gold, w: 8, prof: [[6, 0], [30, -16], [70, -6], [14, 2]] }],
+      ['start', { rim: R.gold, w: 7, prof: [[5, 0], [15, -56], [22, -14], [54, -8], [12, 1]] }],
       ['gap', { len: 11, drop: 4, ring: { at: .55, arms: 3, r: 8, y: 3.5, color: R.gold, speed: .5 } }],
       ['road', { rim: R.gold, w: 9, pitch: -6, prof: [[40, -5], [50, -4, 18], [50, -4, -18], [14, 0]] }],
       ['gap', { len: 7.5, drop: 4 }],
-      ['halfpipe', { rim: R.gold, pitch: -6, w: 14, prof: [[26, -5], [44, -4, -54], [14, 4]], pend: { at: .55, color: R.gold } }],
+      ['halfpipe', { rim: R.gold, pitch: -6, w: 20, prof: [[26, -5], [44, -4, -54], [14, 4]], pend: { at: .55, color: R.gold } }],
       ['gap', { len: 12, drop: 4, ring: { at: .5, arms: 4, r: 8, y: 3.5, color: R.gold, speed: -.6 } }],
       ['stairs', { rim: [R.gold, R.white], n: 10, len: 7, drop: 1.1, w: 8.5, pitch: -1 }],
       ['road', { rim: R.gold, w: 7, pitch: -4, prof: [[20, -6], [70, -4, 130], [18, 0]], bank: 1.15 }],
@@ -176,7 +175,7 @@ export const MAPS = [
       ['gap', { len: 16, drop: 5, ring: { at: .5, arms: 3, r: 8.5, y: 4, color: R.gold, speed: .7 } }],
       ['road', { rim: R.gold, pitch: -9, prof: [[18, -9], [20, 7], [20, -11], [22, 6], [20, -9], [18, 2]] }],
       ['gap', { len: 11, drop: 4 }],
-      ['halfpipe', { rim: R.gold, pitch: -8, w: 15, prof: [[30, -5], [56, -4, 80], [56, -4, -80], [14, 6]], pend: [{ at: .25, color: R.gold }, { at: .5, color: R.gold, ph: 1 }, { at: .78, color: R.gold, ph: 2 }] }],
+      ['halfpipe', { rim: R.gold, pitch: -8, w: 20, prof: [[30, -5], [56, -4, 80], [56, -4, -80], [14, 6]], pend: [{ at: .25, color: R.gold }, { at: .5, color: R.gold, ph: 1 }, { at: .78, color: R.gold, ph: 2 }] }],
       ['gap', { len: 18, drop: 5 }],
       ['road', { rim: R.gold, w: 5.4, pitch: -8, prof: [[30, -5], [36, -4, 36], [36, -4, -36], [36, -4, 36], [16, 2]] }],
       ['gap', { len: 10, drop: 4 }],
@@ -186,7 +185,7 @@ export const MAPS = [
       ['gap', { len: 10, drop: 4 }],
       ['road', { rim: R.gold, pitch: -7, prof: [[24, -5], [80, -4, -150], [20, -4], [60, -4, 100], [22, 8]], bank: 1.15 }],
       ['gap', { len: 24, drop: 6, ring: [{ at: .5, arms: 4, r: 9, y: 5, color: R.gold, speed: .7 }][0] }],
-      ['halfpipe', { rim: R.gold, len: 58, p0: -7, p1: 0, pitch: -11, w: 16 }],
+      ['halfpipe', { rim: R.gold, len: 58, p0: -7, p1: 0, pitch: -11, w: 20 }],
       ['road', { rim: R.gold, w: 10, pitch: -4, prof: [[34, -3], [20, 0]] }],
       ['finish', { rim: R.gold }],
     ],
@@ -197,5 +196,5 @@ export const MAPS = [
 export function getMap(level) {
   const i = (level - 1) % MAPS.length, lap = Math.floor((level - 1) / MAPS.length), m = MAPS[i];
   if (!lap) return m;
-  return { ...m, cars: m.cars.map(c => Math.min(9, c + lap * 2)), roll: m.roll.map(r => r * (1 + lap * .06)) };
+  return { ...m, cars: m.cars.map(c => c > 9 ? c * 2 - 17 : Math.min(9, c + lap * 2)), roll: m.roll.map(r => r * (1 + lap * .06)) };
 }

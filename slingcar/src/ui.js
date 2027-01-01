@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { buildCar } from './cars.js';
-import { buildYSling, buildCoins } from './sling.js';
+import { buildYSling, buildCoins, buildPile } from './sling.js';
 
 export const $ = id => document.getElementById(id);
 export const fmt = n => n < 10000 ? String(Math.floor(n)) : n < 1e6 ? (n / 1e3).toFixed(n < 1e5 ? 1 : 0) + 'K' : (n / 1e6).toFixed(1) + 'M';
@@ -26,17 +26,18 @@ export function buildCards(onBuy) {
 }
 export function updateCard(k, { level, price, poor, max, extra }) {
   const c = $('card-' + k), q = s => c.querySelector(s); q('.n').textContent = level; q('.c b').textContent = max ? 'MAX' : fmt(price); c.classList.toggle('poor', poor && !max); c.classList.toggle('max', max);
-  c.querySelectorAll('.pips i').forEach((e, i) => e.classList.toggle('on', max || i < level % 5)); if (extra) q('.x').textContent = extra;
+  c.querySelectorAll('.pips i').forEach((e, i) => e.classList.toggle('on', max || i <= (level - 1) % 5)); if (extra) q('.x').textContent = extra;
 }
 export function play(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
 export const toast = s => { $('toast').textContent = s; play($('toast'), 'go'); };
 
-export function updatePictures({ carId, gold, slingTier, incomeTier }) {
+export function updatePictures({ goal, gold, slingTier, incomeTier }) {
   const turn = (o, y, p = 0) => { const g = new THREE.Group(); o.rotation.y = y; g.add(o); g.rotation.x = p; return g; };
-  picture(`c${carId}${gold}`, $('pic-car'), () => turn(buildCar(carId, gold), Math.PI + .72), { from: [0, 3.3, 11.5], at: [0, .68, 0], fov: 23, bg: ['#5f93ad', '#8dbccf', '#bfe0e6'], shadow: [.5, .7, .86, .26] });
-  picture(`b${carId}${gold}`, $('carIcon'), () => turn(buildCar(carId, gold), Math.PI - .62), { from: [0, 4.6, 11.5], at: [0, .72, 0], fov: 21 });
-  picture('s' + slingTier, $('pic-sling'), () => turn(buildYSling(slingTier), .5), { from: [0, 1.2, 9], at: [.12, .05, 0], fov: 25, bg: ['#dca935', '#f0c04a', '#f8dc74'], shadow: [.44, .9, .6, .14] });
-  picture('i' + incomeTier, $('pic-income'), () => buildCoins(incomeTier), { from: [0, 2.6, 8], at: [.1, .95, 0], fov: 28, bg: ['#5f83a0', '#86a6ba', '#aac3cf'], shadow: [.53, .78, .8, .22] });
+  picture('b' + goal, $('carIcon'), () => turn(buildCar(goal), Math.PI - .62), { from: [0, 4.6, 11.5], at: [0, .72, 0], fov: 21 });
+  picture('c' + gold, $('pic-car'), () => turn(buildCar(5, gold), Math.PI + .72), { from: [0, 3.9, 11.5], at: [0, .62, 0], fov: 19.5, bg: ['#5f93ad', '#8dbccf', '#bfe0e6'], shadow: [.5, .7, .86, .26] });
+  picture('s' + slingTier, $('pic-sling'), () => turn(buildYSling(slingTier), .5), { from: [0, 1.2, 9], at: [.12, .05, 0], fov: 22.5, bg: ['#dca935', '#f0c04a', '#f8dc74'], shadow: [.44, .9, .6, .14] });
+  picture('i' + incomeTier, $('pic-income'), () => buildCoins(incomeTier), { from: [0, 2.6, 8], at: [.1, 1.0, 0], fov: 28, bg: ['#1f7557', '#2b8c68', '#3aa97f'], shadow: [.53, .8, .7, .16] });
+  picture('pile', $('pile'), buildPile, { from: [0, 3.4, 8.4], at: [-.05, .95, 0], fov: 25 });
 }
 
 export function drawGauge(v) {
@@ -46,12 +47,23 @@ export function drawGauge(v) {
   $('gauge').innerHTML = s + `<text x="60" y="69" text-anchor="middle" font-size="31" fill="#0b0b0d">${v}</text><text x="60" y="89" text-anchor="middle" font-size="18" fill="#0b0b0d">km/h</text>`;
 }
 
-// coins fly from the result into the purse
-export function flyCoins(from, n, done) {
-  const A = from.getBoundingClientRect(), B = document.querySelector('#purse svg').getBoundingClientRect(), box = ui.getBoundingClientRect(); let left = n;
+// ---- payout: coins hang in the air around the flag, then fly into the purse --------
+const discs = [], spot = e => { const a = e.getBoundingClientRect(), b = ui.getBoundingClientRect(); return [a.left - b.left + a.width / 2, a.top + a.height / 2]; };
+export function burstCoins(x, y, n = 12) {
+  clearCoins(); const u = ui.clientWidth / 100;
   for (let i = 0; i < n; i++) {
-    const e = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); e.setAttribute('viewBox', '0 0 64 64'); e.classList.add('fly'); e.innerHTML = '<use href="#coin"/>'; ui.append(e);
-    const x = A.left - box.left, y = A.top, mx = x + (Math.random() - .5) * 130, my = y + (Math.random() - .3) * 110, tx = B.left - box.left, ty = B.top, T = (a, b) => `translate(${a}px,${b}px)`;
-    e.animate([{ transform: T(x, y) + ' scale(.6)' }, { transform: T(mx, my) + ' scale(1.1)', offset: .35, easing: 'ease-in' }, { transform: T(tx, ty) + ' scale(1)' }], { duration: 560 + i * 34, easing: 'ease-out' }).onfinish = () => { e.remove(); done(--left, i); };
+    const e = document.createElement('i'), a = (i + .5) / n * 6.283 + (i % 3 - 1) * .2, r = (17 + (i * 7 % 5) * 2.6) * u, tx = x + Math.cos(a) * r * 1.25, ty = y + Math.sin(a) * r * .72; e.className = 'disc'; e.innerHTML = '<i></i>'; e.firstChild.style.animationDelay = -i * .17 + 's'; ui.append(e); discs.push({ e, x: tx, y: ty });
+    e.animate([{ transform: `translate(${x}px,${y}px) scale(.2)` }, { transform: `translate(${tx}px,${ty}px) scale(1)` }], { duration: 420, easing: 'cubic-bezier(.2,1.5,.5,1)', fill: 'forwards' });
   }
+}
+export function clearCoins() { for (const d of discs) d.e.remove(); discs.length = 0; }
+export function flyCoins(done) { // done(how many still on their way)
+  const [x, y] = spot(document.querySelector('#purse svg')), all = discs.splice(0); let left = all.length;
+  all.forEach((d, i) => { d.e.animate([{ transform: `translate(${d.x}px,${d.y}px)` }, { transform: `translate(${x}px,${y}px) scale(.8)` }], { duration: 380 + i * 26, easing: 'cubic-bezier(.5,0,.8,.6)', fill: 'forwards' }).onfinish = () => { d.e.remove(); done(--left); }; });
+}
+
+// ---- the round black wipe ------------------------------------------------------------
+export async function iris(between) {
+  const e = $('iris'), big = Math.ceil(Math.hypot(innerWidth, innerHeight) + 20) + 'px', go = (a, b, easing) => e.animate([{ width: a, height: a }, { width: b, height: b }], { duration: 380, easing, fill: 'forwards' }).finished.catch(() => {});
+  e.style.visibility = 'visible'; await go(big, '0px', 'ease-in'); await between(); await go('0px', big, 'ease-out'); e.style.visibility = '';
 }

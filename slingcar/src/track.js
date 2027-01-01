@@ -5,12 +5,16 @@
 //   obstacles, decor – things main.js animates
 // No three.js in here so the balance simulator can run it in plain Node.
 
+// A "metre" on the counter is 1.75 car-scale units, as in the ad (which is why everything there looks so fast).
+// Lengths, gaps and drops in maps.js are counter metres; widths, heights of walls and the cars themselves are units.
+export const UNIT = 1.75;
+
 const DEG = Math.PI / 180;
 const smooth = t => t * t * (3 - 2 * t);
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 export const RIM = {
-  pink: 0xee5597, orange: 0xf7a92f, yellow: 0xffe04d, lime: 0xc3f964, green: 0x4fd07a,
+  pink: 0xdd2874, orange: 0xf7a92f, yellow: 0xffe04d, lime: 0xc3f964, green: 0x4fd07a,
   purple: 0x9a7bf0, violet: 0xc77bea, cyan: 0x53d6f2, blue: 0x4f8df5, red: 0xf2564a,
   white: 0xf6f8ff, gold: 0xe9b64c, sand: 0xf0b978, teal: 0x2fc7ad, ice: 0x9fdcff, hot: 0xff3fa4,
 };
@@ -54,13 +58,13 @@ export class Track {
     this.buckets = { road: new Bucket(), curb: new Bucket(), paint: new Bucket(), mesh: new Bucket() };
     this.P = []; this.N = [];
     this.obstacles = []; this.decor = [];
-    this.cur = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, s: 0 };
+    this.cur = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, s: 0, a: 0 }; // s = metres over the ground (the score), a = metres of road surface (textures)
     this.rainbow = !!map.rainbow;
     this.startS = 0; this.finishS = 0;
     this.marks = [];
     for (const p of map.pieces) { this.marks.push(this.cur.s); this[p[0]](p[1] || {}); }
     const last = this.samples[this.samples.length - 1];
-    this.length = this.finishS - this.startS;
+    this.length = this.finishS - this.startS; this.metres = this.length / UNIT;
     this.endS = last.s;
     this.P = new Float32Array(this.P); this.N = new Float32Array(this.N);
   }
@@ -70,17 +74,17 @@ export class Track {
   _frames(prof, o = {}) {
     const c = this.cur, out = [];
     let pitch = o.pitch !== undefined ? o.pitch * DEG : c.pitch;
-    const push = (bank) => { const F = frame(c.x, c.y, c.z, c.yaw, pitch, bank); F.s = c.s; F.w = o.w || 7; out.push(F); };
+    const push = (bank) => { const F = frame(c.x, c.y, c.z, c.yaw, pitch, bank); F.s = c.s; F.a = c.a; F.w = o.w || 7; out.push(F); };
     push(0);
     for (const [len0, p1d, turn = 0] of prof) {
-      const len = Math.max(len0, Math.abs(turn) / (this.map.bend || .8)); // never tighter than this many degrees per metre
+      const len = UNIT * Math.max(len0, Math.abs(turn) / (this.map.bend || .8)); // never tighter than this many degrees per metre
       const n = Math.max(1, Math.round(len)), ds = len / n, p0 = pitch, p1 = p1d * DEG, y0 = c.yaw;
-      const bk = clamp(turn / len * 11 * (o.bank ?? 1), -32, 32) * DEG;
+      const bk = clamp(turn / len * 19 * (o.bank ?? 1), -32, 32) * DEG;
       for (let i = 1; i <= n; i++) {
         const t = i / n, tm = (i - .5) / n;
         const pm = p0 + (p1 - p0) * smooth(tm), ym = y0 + turn * DEG * smooth(tm);
         c.x += -Math.sin(ym) * Math.cos(pm) * ds; c.y += Math.sin(pm) * ds; c.z += -Math.cos(ym) * Math.cos(pm) * ds;
-        c.s += ds; pitch = p0 + (p1 - p0) * smooth(t); c.yaw = y0 + turn * DEG * smooth(t);
+        c.s += ds * Math.cos(pm); c.a += ds; pitch = p0 + (p1 - p0) * smooth(t); c.yaw = y0 + turn * DEG * smooth(t);
         push(bk * Math.sin(Math.PI * t) ** 1.0);
       }
     }
@@ -154,26 +158,32 @@ export class Track {
 
   // ---- pieces ------------------------------------------------------------
   start(o) { // flat apron behind the slingshot, then the drop
-    const rim = o.rim;
-    const c = this.cur; c.z = 34; c.s = -34;
-    this.road({ rim, w: o.w || 7, prof: [[34, 0], ...o.prof] });
+    const c = this.cur; c.z = 34; c.s = c.a = -34; // deck behind the posts
+    this.road({ rim: o.rim, rims: o.rims, w: o.w || 7, prof: [[34 / UNIT, 0], ...o.prof] }); this.openS = c.s;
   }
 
   road(o) {
     const w = o.w || 7, rim = o.rim ?? RIM.pink, fr = this._frames(o.prof, { ...o, w });
     if (o.ring) this._ring(fr, o.ring);
-    this._roadMesh(fr, w, rim);
+    this._roadMesh(fr, w, rim, o.rims);
     if (o.sweep) for (const k of [].concat(o.sweep)) this._sweeper(fr, k, w);
     if (o.pend) for (const k of [].concat(o.pend)) this._pend(fr, k, w);
     return fr;
   }
 
-  _roadMesh(full, w, rim) {
-    const fr = this._thin(full), h = w / 2, l = .13, k = .62, a = h + l, b = a + k, X = b + .95, T = -1.35;
+  // rims: [[metres from the start line or piece start, colour], ...] fades from one colour to the next
+  _blend(rims, s0) {
+    const K = rims.map(([s, c]) => [s * UNIT + s0, hex(c)]);
+    return (pt, F) => { let i = 0; while (i < K.length - 2 && F.s > K[i + 1][0]) i++; const [a, A] = K[i], [b, B] = K[i + 1], t = clamp((F.s - a) / (b - a), 0, 1); return A.map((v, j) => v + (B[j] - v) * t); };
+  }
+
+  _roadMesh(full, w, rim, rims) {
+    const colorFn = rims && this._blend(rims, full[0].s < 0 ? 0 : full[0].s), endRim = rims ? rims[rims.length - 1][1] : rim; if (rims) rim = rims[0][1];
+    const fr = this._thin(full, rims ? 3 : 6), h = w / 2, l = .13, k = .62, a = h + l, b = a + k, X = b + .95, T = -1.35;
     const cols = this.rainbow ? 10 : 2, road = [];
     for (let i = 0; i <= cols; i++) road.push([-h + w * i / cols, 0]);
-    this._sweep(fr, road, { bucket: 'road', uv: (p, F) => [p[0] / 7, F.s / 7], colorFn: this._roadColor(w) });
-    const stripe = (p, F, j, e) => [e, F.s / 5];
+    this._sweep(fr, road, { bucket: 'road', uv: (p, F) => [p[0] / 7, F.a / 7], colorFn: this._roadColor(w) });
+    const stripe = (p, F, j, e) => [e, F.a / 8.5];
     if (this.rainbow) {
       this._sweep(fr, [[-b, 0], [-h, 0]], { color: 0xfff3d0 }); this._sweep(fr, [[h, 0], [b, 0]], { color: 0xfff3d0 });
     } else {
@@ -181,22 +191,22 @@ export class Track {
       this._sweep(fr, [[-b, 0], [-a, 0]], { bucket: 'curb', uv: stripe }); this._sweep(fr, [[a, 0], [b, 0]], { bucket: 'curb', uv: stripe });
     }
     const R = [[b, 0], [b + .5, -.05], [b + .8, -.24], [X, -.6], [X, T]], Lf = R.map(p => [-p[0], p[1]]).reverse();
-    this._sweep(fr, R, { color: rim, smoothN: true }); this._sweep(fr, Lf, { color: rim, smoothN: true });
+    this._sweep(fr, R, { color: rim, colorFn, smoothN: true }); this._sweep(fr, Lf, { color: rim, colorFn, smoothN: true });
     this._sweep(fr, [[X, T], [-X, T]], { color: this.rainbow ? 0x3a3470 : 0x7f93a5 });
     const top = [[-X, -.6], [-b - .5, -.05], [-b, 0], [b, 0], [b + .5, -.05], [X, -.6]];
     this._sweep(fr, [[-X, T], ...top, [X, T], [-X, T]], { bucket: null, collide: true });
-    this._cap(fr[0], top, T, rim, true); this._cap(fr[fr.length - 1], top, T, rim, false);
+    this._cap(fr[0], top, T, rim, true); this._cap(fr[fr.length - 1], top, T, endRim, false);
   }
 
   halfpipe(o) {
-    const len = o.len || 34, W = (o.w || 13) / 2, D = o.depth || 3.6, f = W * .34, rim = o.rim ?? RIM.yellow;
+    const len = o.len || 34, W = (o.w || 18) / 2, D = o.depth || 5, f = W * .34, rim = o.rim ?? RIM.yellow;
     const full = this._frames(o.prof || [[len / 2, o.p0 ?? -4], [len / 2, o.p1 ?? 2]], { ...o, w: W * 2 }), fr = this._thin(full, 4);
-    const inner = [], n = 9, e = 1.7, T = -1.6;
+    const inner = [], n = 9, e = o.lip || 2.4, T = -2.4;
     for (let i = n; i >= 1; i--) { const t = i / n * Math.PI / 2; inner.push([-(f + (W - f) * Math.sin(t)), D * (1 - Math.cos(t))]); }
     inner.push([-f, 0], [0, 0], [f, 0]);
     for (let i = 1; i <= n; i++) { const t = i / n * Math.PI / 2; inner.push([f + (W - f) * Math.sin(t), D * (1 - Math.cos(t))]); }
     let arc = 0; const au = inner.map((p, i) => { if (i) arc += Math.hypot(p[0] - inner[i - 1][0], p[1] - inner[i - 1][1]); return arc / 7; });
-    this._sweep(fr, inner, { bucket: 'road', smoothN: true, collide: true, uv: (p, F, j, e2) => [au[j + e2], F.s / 7], colorFn: this._roadColor(W * 2) });
+    this._sweep(fr, inner, { bucket: 'road', smoothN: true, collide: true, uv: (p, F, j, e2) => [au[j + e2], F.a / 7], colorFn: this._roadColor(W * 2) || (() => [.98, .96, .84]) }); // concrete, a shade warmer than the road
     for (const s of [-1, 1]) {
       const pts = s > 0 ? [[W, D], [W + e, D], [W + e, T]] : [[-W - e, T], [-W - e, D], [-W, D]];
       this._sweep(fr, pts, { color: rim, collide: true });
@@ -209,13 +219,13 @@ export class Track {
   }
 
   tunnel(o) {
-    const R = o.r || 6.6, rim = o.rim ?? RIM.lime, N = 28, e = 1.0;
+    const R = o.r || 9.5, rim = o.rim ?? RIM.lime, N = 28, e = o.lip || 1.6;
     if (this.samples[this.samples.length - 1]?.solid) this.cur.y -= .9; // straight off a road: sit lower, or the round mouth is a wall to anyone off centre
-    const full = this._frames(o.prof, { ...o, w: R * 1.5 }), fr = this._thin(full, 4);
+    const full = this._frames(o.prof, { ...o, w: R * 1.3 }), fr = this._thin(full, 4);
     const circ = (r, k = N) => { const a = []; for (let i = 0; i <= k; i++) { const t = -Math.PI / 2 - i / k * Math.PI * 2; a.push([Math.cos(t) * r, R + Math.sin(t) * r]); } return a; };
     // inside goes counter-clockwise so the normals face in
     const inner = circ(R).reverse();
-    this._sweep(fr, inner, { bucket: 'mesh', color: o.mesh || 0x3f9a63, smoothN: true, collide: true, uv: (p, F, j, k) => [(j + k) / N * Math.round(R * 2 * Math.PI / 1.5), F.s / 1.5] });
+    this._sweep(fr, inner, { bucket: 'mesh', color: o.mesh || 0x58d850, smoothN: true, collide: true, uv: (p, F, j, k) => [(j + k) / N * Math.round(R * 2 * Math.PI / 4.6), F.a / 4.6] });
     // lengthwise beams
     for (let b = 0; b < 4; b++) {
       const t = b * Math.PI / 2 + Math.PI / 4 * 0, c = Math.cos(t), s = Math.sin(t), q = [-s, c], B = (x, y) => [c * (R + y) + q[0] * x, R + s * (R + y) + q[1] * x];
@@ -238,8 +248,8 @@ export class Track {
     };
     const M = full.length - 1, pick = i => full[clamp(Math.round(i), 0, M)];
     band(full[0], pick(1), e, rim, true); band(pick(M - 1), full[M], e, rim, true);
-    const nb = Math.max(1, Math.round(M / 11));
-    for (let i = 1; i < nb; i++) { const k = Math.round(M * i / nb); band(pick(k), pick(k + 1), .18, rim, false); }
+    const nb = Math.max(1, Math.round(M / 24));
+    for (let i = 1; i < nb; i++) { const k = Math.round(M * i / nb); band(pick(k), pick(k + 2), .22, rim, false); }
     for (const k of [].concat(o.fan || [])) {
       const F = pick(k.at * M);
       this.obstacles.push({ type: 'fan', F, c: at(F, 0, R), r: R - .12, arms: k.arms || 4, w: k.speed ?? .7, ph: k.ph || 0, color: k.color || 0x35c56f, s: F.s });
@@ -262,14 +272,14 @@ export class Track {
   }
 
   gap(o) { // empty air: moves the cursor without building anything
-    const c = this.cur, len = o.len, n = Math.max(1, Math.round(len)), drop = o.drop || 0, side = o.side || 0;
+    const c = this.cur, len = o.len * UNIT, n = Math.max(1, Math.round(len)), drop = (o.drop || 0) * UNIT, side = o.side || 0;
     const x0 = c.x, y0 = c.y, z0 = c.z, yaw = c.yaw, s0 = c.s, fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
     const fr = [];
     for (let i = 1; i < n; i++) {
       const t = i / n, F = frame(x0 + fx * len * t + rx * side * smooth(t), y0 - drop * t * t, z0 + fz * len * t + rz * side * smooth(t), yaw, 0);
-      F.s = s0 + len * t; F.solid = false; fr.push(F); this.samples.push(F);
+      F.s = s0 + len * t; F.a = c.a + len * t; F.solid = false; fr.push(F); this.samples.push(F);
     }
-    c.x = x0 + fx * len + rx * side; c.y = y0 - drop; c.z = z0 + fz * len + rz * side; c.s = s0 + len; c.pitch = (o.pitch || 0) * DEG;
+    c.x = x0 + fx * len + rx * side; c.y = y0 - drop; c.z = z0 + fz * len + rz * side; c.s = s0 + len; c.a += len; c.pitch = (o.pitch || 0) * DEG;
     if (o.turn) c.yaw += o.turn * DEG;
     if (o.ring) this._ring(fr, o.ring);
   }
@@ -277,7 +287,7 @@ export class Track {
   stairs(o) {
     for (let i = 0; i < o.n; i++) {
       this.road({ rim: [].concat(o.rim)[i % [].concat(o.rim).length], w: o.w || 8, prof: [[o.len || 6, o.pitch || 0]], pitch: o.pitch || 0 });
-      if (i < o.n - 1) { this.cur.y -= o.drop || .7; }
+      if (i < o.n - 1) { this.cur.y -= (o.drop || .7) * UNIT; }
     }
   }
 
@@ -291,7 +301,7 @@ export class Track {
 
   finish(o) {
     const fr = this.road({ rim: o.rim ?? RIM.pink, w: 15, prof: [[14, 0], [44, 0], [14, 14]], pitch: 0 });
-    const F = fr[14]; this.finishS = F.s; this.finishF = F;
+    const F = fr[Math.round(14 * UNIT)]; this.finishS = F.s; this.finishF = F;
     // chequered strip
     const B = this.buckets.paint, n = F.u;
     for (let r = 0; r < 3; r++) for (let i = 0; i < 12; i++) {
@@ -302,10 +312,10 @@ export class Track {
   }
 
   // ---- queries -----------------------------------------------------------
-  nearest(x, y, z, i) {
+  nearest(x, y, z, i, wy = .35) { // wy: how much height counts
     const S = this.samples; let b = i, bd = 1e9;
     for (let k = Math.max(0, i - 6), e = Math.min(S.length - 1, i + 28); k <= e; k++) {
-      const F = S[k], dx = x - F.x, dy = (y - F.y) * .35, dz = z - F.z, d = dx * dx + dy * dy + dz * dz;
+      const F = S[k], dx = x - F.x, dy = (y - F.y) * wy, dz = z - F.z, d = dx * dx + dy * dy + dz * dz;
       if (d < bd) { bd = d; b = k; }
     }
     return b;

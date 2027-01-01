@@ -1,7 +1,9 @@
 // One rigid car against a static triangle soup, plus a few moving bars.
 // Fixed 240 Hz steps, no rendering code, deterministic for a given input.
 
-const STEP = 1 / 240, G = 15;
+import { UNIT } from './track.js';
+
+const STEP = 1 / 240, G = 10 * UNIT, SAG = G / 192;   // SAG: how far the springs sink under the car's own weight
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 export class Collider {
@@ -84,10 +86,10 @@ const RAY_UP = .35, RAY_LEN = RAY_UP + REST + .2;
 const BODY = [[-.62, -.05, -1.72], [.62, -.05, -1.72], [-.62, -.05, 1.72], [.62, -.05, 1.72], [-.66, .0, -.55], [.66, .0, -.55], [-.66, .0, .6], [.66, .0, .6], [-.42, .58, -.1], [.42, .58, -.1], [-.42, .55, .9], [.42, .55, .9]];
 const BR = [.3, .3, .3, .3, .3, .3, .3, .3, .22, .22, .22, .22];
 const II = [1 / 1.6, 1 / 1.7, 1 / .62];
-const BURST = [1.1, 11], RISE = [10.5, .08];  // slingshot: speed off the band (times v0, plus), upward speed (base, per v0)
-const LOB = 9;                               // extra pull down on the way back, so the shot arcs instead of hanging
-const FADE = .4;                             // seconds for the burst to wear off
-const LIFT = 7, DIVE = 11, TILT = .62, SOFT = 5;       // stick up/down in the air: float, drop, nose angle
+// The shot, copied from the recording: the band takes BAND seconds to throw the car at SHOT[0] + SHOT[1] * v0 m/s, almost flat,
+// and it keeps that speed until it lands. Landing scrubs it down to v0, which is what the sling level is really worth.
+const BAND = .17, SHOT = [11.2 * UNIT, .77], RISE = 2.2 * UNIT, KEEP = .2, FADE = .3;
+const LIFT = 5 * UNIT, DIVE = 8 * UNIT, TILT = .62, SOFT = 5;        // stick up/down in the air: float, drop, nose angle; hardest landing the springs feel
 
 export class Car {
   constructor(track) {
@@ -104,7 +106,7 @@ export class Car {
     this.p = [0, 1, 2].map(i => [F.x, F.y, F.z][i] + F.f[i] * k + F.r[i] * side + F.u[i] * REST);
     this.setAxes(F.r, F.u, F.f.map(c => -c));
     this.v = [0, 0, 0]; this.w = [0, 0, 0]; this.t = 0; this.acc = 0; this.pull = 0; this.active = false; this.launched = false;
-    this.grounded = 0; this.airT = 0; this.best = 0; this.bestT = 0; this.slowT = 0; this.over = null; this.comp = [0, 0, 0, 0]; this.spin = 0; this.steer = 0; this.tilt = 0; this.burst = 0;
+    this.grounded = 0; this.airT = 0; this.best = 0; this.bestT = 0; this.slowT = 0; this.over = null; this.comp = [0, 0, 0, 0]; this.spin = 0; this.steer = 0; this.tilt = 0; this.burst = 0; this.lob = false; this.landT = 0; this.tumble = false;
     this.ev = { impact: 0, scrape: 0, hit: 0, sx: 0, sy: 0, sz: 0 }; this.idx = T.indexAt(-back);
     this.below = -REST; this.lat = side; this.s = -back; this.F = F;
   }
@@ -122,23 +124,35 @@ export class Car {
     this.Y = [2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w)];
     this.Z = [2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y)];
   }
-  // Let go of the slingshot. The band whips the car to the posts in a fraction of a second and throws it up.
-  // It leaves much faster than stat.v0; that extra burst fades in the air, so a snappy shot is not a longer one.
+  // Let go of the slingshot.
   launch(pull, power, aim = 0) {
-    this.active = true; this.bestT = this.t; this.pull = pull; this.v0 = this.stat.v0 * power; this.pushed = 0;
-    this.out = this.v0 * BURST[0] + BURST[1] * power; this.rise = (RISE[0] + this.stat.v0 * RISE[1]) * power;
-    const F = this.track.samples[this.idx]; this.dir = F.f.map((c, i) => c * Math.cos(aim) + F.r[i] * Math.sin(aim));
+    this.active = true; this.bestT = this.t; this.pull = pull; this.v0 = this.stat.v0 * power; this.pushed = 0; this.bandT = 0;
+    const F = this.track.samples[this.idx]; this.dir = F.f.map((c, i) => c * Math.cos(aim) + F.r[i] * Math.sin(aim)); this.rise = RISE * power;
+    const Q = this.track.samples[this.track.indexAt(0)]; this.out = this.safeShot((SHOT[0] + SHOT[1] * this.stat.v0) * power, Q.y, this.rise, 0);
   }
-  whip(dt) { // on the band: a fixed path that starts along the road and curves up
-    const k = this.pushed / this.pull, a = Math.atan2(this.rise, this.out), c = Math.cos(a * k * k), s = Math.sin(a * k * k), d = this.dir, sp = Math.hypot(this.out, this.rise) * Math.min(1, .3 + k * 5);
-    const f = [d[0] * c, s, d[2] * c], h = Math.hypot(d[0], d[2]) || 1, r = [-d[2] / h, 0, d[0] / h];
+  whip(dt) { // on the band: shoots along the deck and lifts a touch at the posts
+    this.bandT = Math.min(BAND, this.bandT + dt); const u = this.bandT / BAND, L = this.pull, m1 = this.out * BAND / L, a = Math.atan2(this.rise, this.out) * u * u * u, d = this.dir, was = this.pushed;
+    this.pushed = L * ((u * u * u - 2 * u * u + u) * .7 + u * u * (3 - 2 * u) + (u * u * u - u * u) * m1);
+    const go = this.pushed - was, c = Math.cos(a), f = [d[0] * c, Math.sin(a), d[2] * c], h = Math.hypot(d[0], d[2]) || 1, r = [-d[2] / h, 0, d[0] / h];
     this.setAxes(r, [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]], f.map(q => -q));
-    for (let i = 0; i < 3; i++) { this.v[i] = f[i] * sp; this.p[i] += this.v[i] * dt; }
-    this.pushed += sp * dt; this.spin = sp / .36; this.grounded = 0;
-    if (this.pushed >= this.pull) { this.launched = this.lob = true; this.burst = this.out - this.v0; this.w = [0, 0, 0]; }
+    for (let i = 0; i < 3; i++) { this.v[i] = f[i] * go / dt; this.p[i] += f[i] * go; }
+    this.spin = go / dt / .36; this.grounded = 0;
+    if (u >= 1) { this.launched = this.lob = true; this.lobT = 0; this.v = [d[0] * this.out, this.rise, d[2] * this.out]; this.w = [0, 0, 0]; }
+  }
+  // Ground speed that brings a falling car down on road, not in a hole: hv itself, or the nearest speed that works.
+  safeShot(hv, y, vy, s) {
+    const S = this.track.samples, end = S.length - 1, ROOM = 4 * UNIT, EDGE = 3.6 * UNIT; let j = this.track.indexAt(s);
+    for (; j < end; j++) { const t = (S[j].s - s) / hv; if (t > 0 && y + vy * t - G / 2 * t * t <= S[j].y) break; }
+    const at = S[j].s; let a = j, b = j; // first hole within ROOM of the landing
+    while (b < end && S[b].solid && S[b].s < at + EDGE) b++; while (a > 0 && S[a].solid && S[a].s > at - ROOM) a--;
+    if (S[a].solid && S[b].solid) return hv;
+    let q = S[b].solid ? a : b, r = q; while (q > 0 && !S[q].solid) q--; while (r < end && !S[r].solid) r++; // solid ground either side of it
+    const lo = S[q].s - EDGE - .1, hi = S[r].s + ROOM + .1, go = at < lo + (hi - lo) * .35 ? lo : hi, F = S[this.track.indexAt(go)]; // when in doubt, over the hole
+    return go > s + 1 ? (go - s) * G / (vy + Math.sqrt(Math.max(0, vy * vy + 2 * G * (y - F.y)))) : hv;
   }
   get speed() { return Math.hypot(...this.v); }
-  get dist() { return clamp(this.best, 0, this.track.length); }
+  get kmh() { return this.speed * 3.6 / UNIT; } // what the dial shows
+  get dist() { return clamp(this.best, 0, this.track.length) / UNIT; }
 
   impulse(rx, ry, rz, jx, jy, jz) {
     const v = this.v, w = this.w, X = this.X, Y = this.Y, Z = this.Z;
@@ -170,31 +184,32 @@ export class Car {
     const { p, v, w, q, track, stat, ev } = this, X = this.X, Y = this.Y, Z = this.Z, hit = this.hit;
     this.t += dt;
     if (!this.launched) { this.whip(dt); this.idx = track.nearest(p[0], p[1], p[2], this.idx); this.F = track.samples[this.idx]; this.s = this.F.s; this.below = this.F.y - p[1]; return; }
-    if (this.burst > .05) { const d = this.burst * dt / FADE, h = Math.hypot(v[0], v[2]), k = h > d ? 1 - d / h : 0; this.burst -= d; v[0] *= k; v[2] *= k; }
-    v[1] -= (this.lob && v[1] < 0 ? G + LOB : G) * dt;
+    if (this.burst > .05) { const d = Math.min(this.burst, this.scrub * dt / FADE), h = this.speed, k = h > d ? 1 - d / h : 0; this.burst -= d; v[0] *= k; v[1] *= k; v[2] *= k; }
+    v[1] -= G * dt;
     const sp = Math.hypot(v[0], v[1], v[2]);
 
     // where are we on the course
-    if ((this.n = (this.n | 0) + 1) % 4 === 0) this.idx = track.nearest(p[0], p[1], p[2], this.idx); const F = track.samples[this.idx];
-    const along = (p[0] - F.x) * F.f[0] + (p[2] - F.z) * F.f[2], s = F.s + clamp(along, -1, 1);
+    if ((this.n = (this.n | 0) + 1) % 4 === 0) this.idx = track.nearest(p[0], p[1], p[2], this.idx, this.lob ? 0 : .35); const F = track.samples[this.idx];
+    const along = ((p[0] - F.x) * F.f[0] + (p[2] - F.z) * F.f[2]) / Math.hypot(F.f[0], F.f[2]), s = F.s + clamp(along, -1, 1);
     this.lat = (p[0] - F.x) * F.r[0] + (p[1] - F.y) * F.r[1] + (p[2] - F.z) * F.r[2]; this.s = s; this.F = F;
     this.below = F.y - p[1];
 
     // wheels ------------------------------------------------------------
-    let g = 0, nx = 0, ny = 0, nz = 0;
-    for (let i = 0; i < 4; i++) {
+    let g = 0, nx = 0, ny = 0, nz = 0, front = 0;
+    if (this.lob) this.lobT += dt; // the first moment off the band is always flight, even though the deck is right there
+    if (!this.lob || this.lobT > .3) for (let i = 0; i < 4; i++) {
       const lx = WHEELS[i][0], lz = WHEELS[i][1];
       const ox = X[0] * lx + Z[0] * lz + Y[0] * RAY_UP, oy = X[1] * lx + Z[1] * lz + Y[1] * RAY_UP, oz = X[2] * lx + Z[2] * lz + Y[2] * RAY_UP;
       if (!this.col.ray(this.list, p[0] + ox, p[1] + oy, p[2] + oz, -Y[0], -Y[1], -Y[2], RAY_LEN, hit)) { this.comp[i] += (-.16 - this.comp[i]) * .05; continue; }
       const up = hit.nx * Y[0] + hit.ny * Y[1] + hit.nz * Y[2]; if (up < .35) continue;
-      const c = RAY_LEN - .2 - hit.t + .078, rx = ox - Y[0] * hit.t, ry = oy - Y[1] * hit.t, rz = oz - Y[2] * hit.t;
-      this.comp[i] = clamp(c - .078, -.16, .22);
+      const c = RAY_LEN - .2 - hit.t + SAG, rx = ox - Y[0] * hit.t, ry = oy - Y[1] * hit.t, rz = oz - Y[2] * hit.t;
+      this.comp[i] = clamp(c - SAG, -.16, .22);
       if (c < 0) continue;
       const vn = (v[0] + w[1] * rz - w[2] * ry) * hit.nx + (v[1] + w[2] * rx - w[0] * rz) * hit.ny + (v[2] + w[0] * ry - w[1] * rx) * hit.nz;
       if (-vn > 5 && this.airT > .15) { ev.land = Math.max(ev.land, -vn); }
       const f = Math.max(0, 48 * c + (c > .24 ? 170 * (c - .24) : 0) - (vn < 0 ? 4.2 : 3.2) * vn) * dt;
       this.impulse(rx, ry, rz, hit.nx * f, hit.ny * f, hit.nz * f);
-      g++; nx += hit.nx; ny += hit.ny; nz += hit.nz;
+      g++; if (i < 2) front++; nx += hit.nx; ny += hit.ny; nz += hit.nz;
     }
     this.grounded = g;
     const won = this.over === 'win', raw = won ? 0 : clamp(input.x || 0, -1, 1), sx = Math.sign(raw) * Math.pow(Math.abs(raw), 1.35), sy = clamp(input.y || 0, -1, 1); this.steer += (sx - this.steer) * Math.min(1, dt * 14); const st = this.steer;
@@ -203,7 +218,10 @@ export class Car {
     if (g >= 2) {
       const l0 = Math.hypot(nx, ny, nz) || 1, vn = (v[0] * nx + v[1] * ny + v[2] * nz) / l0; // long-travel springs: a hard drop ends in a squat, not a tumble
       if (this.airT > .15 && vn < -SOFT) { const k = (-SOFT - vn) / l0; v[0] += nx * k; v[1] += ny * k; v[2] += nz * k; w[0] *= .4; w[1] *= .4; w[2] *= .4; }
-      this.airT = 0; if (this.lob) { this.lob = false; this.burst = Math.max(0, Math.hypot(v[0], v[2]) - this.v0); } // touchdown: speed gained by falling scrubs off, the sling level decides what is left
+      if (!front || this.landT > 0) { this.landT -= dt; const k = X[0] * w[0] + X[1] * w[1] + X[2] * w[2], q = k * Math.min(1, dt * 14); w[0] -= X[0] * q; w[1] -= X[1] * q; w[2] -= X[2] * q; } // no pitching over an edge or after a big landing
+      this.airT = 0; if (this.lob) { // touchdown: most of the extra goes at once, the rest while the tyres bite
+        this.lob = false; this.landT = .4; const h = this.speed, x = Math.max(0, h - this.v0), k = (this.v0 + x * KEEP) / h; if (x) { v[0] *= k; v[1] *= k; v[2] *= k; } this.burst = this.scrub = x * KEEP;
+      } else if (s < track.openS && sp > this.v0 && !(this.burst > .05)) { const k = Math.max(this.v0, sp - 50 * dt) / sp; v[0] *= k; v[1] *= k; v[2] *= k; } // a weak shot rolls down the first drop but gains nothing from it
       const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
       // forward/right in the road plane
       let d = -(Z[0] * nx + Z[1] * ny + Z[2] * nz), fx = -Z[0] - nx * d, fy = -Z[1] - ny * d, fz = -Z[2] - nz * d, fl = Math.hypot(fx, fy, fz) || 1; fx /= fl; fy /= fl; fz /= fl;
@@ -211,37 +229,44 @@ export class Car {
       const vf = v[0] * fx + v[1] * fy + v[2] * fz, vr = v[0] * rx + v[1] * ry + v[2] * rz, back = vf < -.5 ? -1 : 1;
       // steering: yaw rate, limited by a comfortable cornering force
       const err = Math.asin(clamp(F.f[0] * rx + F.f[1] * ry + F.f[2] * rz, -1, 1)); // + = track goes right of our nose
-      const want = (st * Math.min(1.9, 26 / Math.max(6, Math.abs(vf))) * clamp(Math.abs(vf) / 4, 0, 1) + (1 - Math.abs(st) * .85) * clamp(err * 2, -.55, .55)) * -1 * back;
+      const want = (st * Math.min(1.9, 46 / Math.max(6, Math.abs(vf))) * clamp(Math.abs(vf) / 4, 0, 1) + (1 - Math.abs(st) * .85) * clamp(err * 2, -.55, .55)) * -1 * back;
       const wn = w[0] * nx + w[1] * ny + w[2] * nz, k = (want - wn) * Math.min(1, dt * 13); w[0] += nx * k; w[1] += ny * k; w[2] += nz * k;
       // tyres turn sideways motion into forward motion
       const keep = vr * Math.min(1, dt * 7.5), before = Math.hypot(vf, vr), after = Math.hypot(vf, vr - keep);
       v[0] -= rx * keep; v[1] -= ry * keep; v[2] -= rz * keep;
       const gain = Math.sign(vf) * (before - after) * .9; v[0] += fx * gain; v[1] += fy * gain; v[2] += fz * gain;
       // the only thing slowing us down: rolling resistance
-      const dec = Math.min((won ? 20 : stat.roll) * (this.launched ? 1 : 0) * dt, Math.abs(vf)) * Math.sign(vf); v[0] -= fx * dec; v[1] -= fy * dec; v[2] -= fz * dec;
+      const dec = Math.min((won ? 30 : stat.roll) * (this.launched ? 1 : 0) * dt, Math.abs(vf)) * Math.sign(vf); v[0] -= fx * dec; v[1] -= fy * dec; v[2] -= fz * dec;
+      if (!front && vf < 3 && !won) { v[0] += fx * 5 * dt; v[2] += fz * 5 * dt; } // nose over the edge: tip, don't balance
       // curbs nudge you back on, they don't stop you
-      const edge = Math.abs(this.lat) - (F.w / 2 - .6); if (edge > 0 && edge < 2.2 && F.solid) { const k = -Math.sign(this.lat) * Math.min(1, edge) * 11 * dt; v[0] += F.r[0] * k; v[2] += F.r[2] * k; }
+      const edge = Math.abs(this.lat) - (F.w / 2 - .6); if (edge > 0 && edge < 2.2 && F.solid) { const k = -Math.sign(this.lat) * Math.min(1, edge) * 19 * dt; v[0] += F.r[0] * k; v[2] += F.r[2] * k; }
       // a little downforce so crests don't launch you by accident
-      const df = Math.min(9, sp * sp * .011) * dt; v[0] -= nx * df; v[1] -= ny * df; v[2] -= nz * df;
+      const df = Math.min(15, sp * sp * .0063) * dt; v[0] -= nx * df; v[1] -= ny * df; v[2] -= nz * df;
       w[0] *= 1 - dt * .6; w[1] *= 1 - dt * .6; w[2] *= 1 - dt * .6;
       this.spin = vf / .36;
     } else {
       this.airT += dt;
       // air control: drift sideways, lean into it, nose follows the flight path
-      const side = v[0] * F.r[0] + v[2] * F.r[2], a = st * stat.air;
-      if (this.launched && side * st < 13) { v[0] += F.r[0] * a * dt; v[2] += F.r[2] * a * dt; }
+      const side = v[0] * F.r[0] + v[2] * F.r[2], a = st * stat.air * (this.lob ? .55 : 1);
+      if (this.launched && side * st < 20) { v[0] += F.r[0] * a * dt; v[2] += F.r[2] * a * dt; }
       if (this.launched) { // a light breeze towards the track ahead, so a clean jump mostly lands
         const A = track.samples[Math.min(track.samples.length - 1, this.idx + Math.round(sp * .5))], off = (A.x - p[0]) * F.r[0] + (A.z - p[2]) * F.r[2] - side * .5;
-        const b = clamp(off * 1.2, -4, 4) * (1 - Math.abs(st) * .7) * dt; v[0] += F.r[0] * b; v[2] += F.r[2] * b;
+        const b = clamp(off * 1.2, -7, 7) * (1 - Math.abs(st) * .7) * dt; v[0] += F.r[0] * b; v[2] += F.r[2] * b;
+      }
+      if (!F.solid && !this.lob && !this.tumble && (this.n & 3) === 0) { // just about to clip the far edge: help the car over it
+        let b = this.idx; const S = track.samples; while (b < S.length - 1 && !S[b].solid && b < this.idx + 12) b++; const h = Math.hypot(v[0], v[2]), t = (S[b].s - s) / h;
+        if (S[b].solid && h > 12 && t > .01) { const miss = S[b].y + REST + .12 - (p[1] + v[1] * t - G / 2 * t * t); if (miss > 0 && miss < 1.1) v[1] += Math.min(miss / t, 200 * dt); }
       }
       // nose up floats on the air and costs a little speed, nose down drops
-      v[1] += (tl > 0 ? tl * LIFT * clamp(Math.hypot(v[0], v[2]) / 10, 0, 1) * clamp(1.7 - this.airT * .5, .2, 1) : tl * DIVE) * dt;
+      v[1] += (tl > 0 ? tl * LIFT * clamp(Math.hypot(v[0], v[2]) / 17, 0, 1) * clamp(1.7 - this.airT * .5, .2, 1) : tl * DIVE) * (this.lob ? .3 : 1) * dt;
+      if (this.lob && this.n % 16 === 0 && p[1] > F.y) { const h = Math.hypot(v[0], v[2]), d = clamp(this.safeShot(h, p[1] - REST, v[1], s) - h, -1.8, 1.8), k = (h + d) / h; v[0] *= k; v[2] *= k; } // floating or diving moves the landing, never into the first hole
       if (tl > 0) { const k = 1 - tl * .03 * dt; v[0] *= k; v[2] *= k; }
       const hv = Math.hypot(v[0], v[2]);
-      if (hv > 2 && this.airT > .08) {
+      if (this.below > 1.4 && !this.tumble && v[1] < -3) { this.tumble = true; const d = this.lat > 0 ? 1 : -1; for (let i = 0; i < 3; i++) w[i] += -X[i] * .9 - Z[i] * 1.3 * d; } // missed it: no more control, just fall
+      if (hv > 2 && this.airT > .08 && !this.tumble) {
         const S = track.samples, A = S[Math.min(S.length - 1, this.idx + Math.round(hv * .45))];
         let hx = v[0] / hv, hz = v[2] / hv; const yw = st * .38, cy = Math.cos(yw), sny = Math.sin(yw); [hx, hz] = [hx * cy - hz * sny, hz * cy + hx * sny];
-        const pt = clamp(Math.max(A.pitch * .8, Math.atan2(v[1], hv) * .8) + tl * TILT * clamp((-this.below + v[1] * .16 - .7) / 1.2, 0, 1), -.95, .95), // levels out just before touching down
+        const path = Math.atan2(v[1], hv), pt = clamp((this.lob ? F.pitch + (path * .95 - F.pitch) * clamp((-this.below + v[1] * .2 - .7) / 3, 0, 1) : Math.max(A.pitch * .8, path * .8)) + (this.lob && tl > 0 ? tl * (.45 - path) : tl * TILT) * clamp((-this.below + v[1] * .16 - .7) / 1.2, 0, 1), -.95, .95), // levels out just before touching down
           cp = Math.cos(pt), fx = hx * cp, fy = Math.sin(pt), fz = hz * cp;
         let rx = -hz, ry = 0, rz = hx; const ro = st * .5, cr = Math.cos(ro), sr = Math.sin(ro); // lean
         const ux = ry * fz - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy - ry * fx, Rx = rx * cr - ux * sr, Ry = ry * cr - uy * sr, Rz = rz * cr - uz * sr;
@@ -253,7 +278,7 @@ export class Car {
       this.spin *= 1 - dt * .15;
     }
     // air drag
-    const dr = 1 - Math.min(.5, stat.drag * sp * dt); v[0] *= dr; v[1] *= dr; v[2] *= dr;
+    const dr = this.lob ? 1 : 1 - Math.min(.5, stat.drag * sp * dt); v[0] *= dr; v[1] *= dr; v[2] *= dr;
 
     // bodywork ------------------------------------------------------------
     for (let i = 0; i < BODY.length; i++) {
@@ -281,7 +306,7 @@ export class Car {
           const ex = x - c[0] - dx * h, ey = y - c[1] - dy * h, ez = z - c[2] - dz * h, r = c[6] + BR[i];
           if (ex * ex + ey * ey + ez * ez > r * r) continue;
           // arcade hit: lose a chunk of speed, get shoved the way the bar moves, never a dead stop
-          const sg = Math.sign(c[8]) || 1, sv = .8; v[0] = v[0] * sv + c[7][0] * sg * 4.5; v[2] = v[2] * sv + c[7][2] * sg * 4.5; v[1] = Math.max(v[1] * sv, 0) + 3.2;
+          const sg = Math.sign(c[8]) || 1, sv = .8; v[0] = v[0] * sv + c[7][0] * sg * 4.5; v[2] = v[2] * sv + c[7][2] * sg * 4.5; v[1] = Math.max(v[1] * sv, 0) + 4.2;
           const sd = this.lat > 0 ? 1 : -1; w[0] += F.f[0] * 1.6 * sd; w[1] += sg * 1.5; w[2] += F.f[2] * 1.6 * sd;
           o.cool = this.t + .9; o.kick = this.t; ev.hit = sp; ev.sx = x - ex; ev.sy = y - ey; ev.sz = z - ez; done = true;
         }
@@ -297,11 +322,11 @@ export class Car {
     const ql = Math.hypot(q[0], q[1], q[2], q[3]); q[0] /= ql; q[1] /= ql; q[2] /= ql; q[3] /= ql; this.axes();
 
     // scoring and run end ---------------------------------------------------
-    if (this.below < 4 && Math.abs(this.lat) < 30 && s > this.best) { if (s > this.best + .6) this.bestT = this.t; if (s > this.best + .6 || s > track.finishS) this.best = s; }
+    if (this.below < 7 && Math.abs(this.lat) < 30 && s > this.best) { if (s > this.best + .6) this.bestT = this.t; if (s > this.best + .6 || s > track.finishS) this.best = s; }
     if (!this.over && this.launched) {
-      this.slowT = sp < .9 ? this.slowT + dt : 0;
+      this.slowT = sp < 1.2 ? this.slowT + dt : 0;
       if (s >= track.finishS && this.below < 3) this.over = 'win';
-      else if (this.below > 15 || Math.abs(this.lat) > 60) this.over = 'fell';
+      else if (this.below > 8.5 || Math.abs(this.lat) > 60) this.over = 'fell';
       else if (this.slowT > .45 || this.t - this.bestT > 2.6) this.over = 'stopped';
     }
   }

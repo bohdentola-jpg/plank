@@ -3,7 +3,7 @@ import * as THREE from 'three';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export const SLINGS = [
-  { post: 0x8a6a48, top: 0x6d5236, band: 0xb09468, thick: .07, r: .24, h: 1.25, lean: .09 },          // sticks and old rope
+  { post: 0xb98d45, top: 0x9a7436, band: 0xf7f5ee, thick: .11, r: .27, h: 1.45, card: 0x35c79a },      // the one in the recording: wood and white rubber
   { post: 0xcfb078, top: 0xc09a5c, band: 0x62f3fb, thick: .13, r: .34, h: 1.5 },                      // the elastic one from the ad
   { post: 0xd9473a, top: 0xffffff, band: 0x3df0b0, thick: .15, r: .38, h: 1.6, cap: 1 },
   { post: 0x8e99a8, top: 0xdfe5ee, band: 0xffa02e, thick: .17, r: .4, h: 1.7, cap: 1, metal: 1 },
@@ -16,7 +16,7 @@ const mat = (c, S, g) => S.glow && g ? new THREE.MeshBasicMaterial({ color: c })
 const up = V(0, 1, 0), d = V(0, 0, 0);
 const stretch = (m, a, b) => { d.subVectors(b, a); const l = d.length() || .001; m.position.copy(a).addScaledVector(d, .5); m.quaternion.setFromUnitVectors(up, d.multiplyScalar(1 / l)); m.scale.set(1, l, 1); };
 
-// posts stand either side of F; call update(left, right) with the car's rear corners in world space
+// posts stand either side of F; call hold(left, right) with the car's rear corners in world space
 export function buildSling(tier, F, half = 2.75) {
   const S = SLINGS[Math.min(tier, SLINGS.length - 1)], g = new THREE.Group(), wood = mat(S.post, S), top = mat(S.top, S, 1), band = mat(S.band, S, 1);
   const inv = new THREE.Matrix4(), M = new THREE.Matrix4().set(F.r[0], F.u[0], -F.f[0], F.x, F.r[1], F.u[1], -F.f[1], F.y, F.r[2], F.u[2], -F.f[2], F.z, 0, 0, 0, 1);
@@ -28,24 +28,28 @@ export function buildSling(tier, F, half = 2.75) {
     const y = S.h * .74; for (let i = 0; i < 2; i++) { const t = sh(new THREE.Mesh(new THREE.TorusGeometry(S.r + S.thick * .55, S.thick * .8, 8, 20).rotateX(Math.PI / 2), band)); t.position.set(s * half, y + (i - .5) * S.thick * 1.3, 0); }
     ties.push(V(s * (half - S.r * .6), y, S.r * .4));
   }
-  const geo = new THREE.CylinderGeometry(S.thick, S.thick, 1, 10), L = sh(new THREE.Mesh(geo, band)), R = sh(new THREE.Mesh(geo, band)), P = sh(new THREE.Mesh(new THREE.CylinderGeometry(S.thick * 1.25, S.thick * 1.25, 1, 10), band));
-  const a = V(-.7, .6, 1), b = V(.7, .6, 1), va = V(0, 0, 0), rest = V(0, S.h * .74, .35); let free = 0;
+  // the band is a chain of short tubes, so it can bend: straight to the car while pulled, a bow when it snaps through
+  const N = 16, geo = new THREE.CylinderGeometry(S.thick, S.thick, 1, 10), ball = new THREE.SphereGeometry(S.thick, 10, 8), seg = Array.from({ length: N }, () => sh(new THREE.Mesh(geo, band))), joint = Array.from({ length: N - 1 }, () => sh(new THREE.Mesh(ball, band)));
+  const pts = Array.from({ length: N + 1 }, () => V(0, 0, 0)), a = V(0, 0, 0), b = V(0, 0, 0), y0 = S.h * .74; let free = 0;
+  const line = (i0, i1, p, q) => { for (let i = i0; i <= i1; i++) pts[i].lerpVectors(p, q, (i - i0) / (i1 - i0)); };
+  const draw = () => { for (let i = 0; i < N; i++) { stretch(seg[i], pts[i], pts[i + 1]); if (i) joint[i - 1].position.copy(pts[i]); } };
+  const mats = [wood, top, band]; for (const m of mats) m.userData.solid = !m.transparent;
   return {
     group: g,
-    hold(l, r) { free = 0; a.copy(l).applyMatrix4(inv); b.copy(r).applyMatrix4(inv); this.draw(); },
-    idle() { a.set(-.5, rest.y, rest.z); b.set(.5, rest.y, rest.z); this.draw(); },
-    release() { free = .001; va.set(0, 3, -48); },
-    draw() { stretch(L, ties[0], a); stretch(R, ties[1], b); stretch(P, a, b); },
-    update(dt) { // snaps forward and wobbles to rest
-      if (!free) return; free += dt; if (free > 3) return;
-      const c = a.clone().add(b).multiplyScalar(.5), k = rest.clone().sub(c).multiplyScalar(420 * dt); va.add(k).multiplyScalar(Math.exp(-5 * dt)); c.addScaledVector(va, dt); c.z = Math.max(-3, Math.min(6, c.z));
-      a.set(c.x - .5, c.y, c.z); b.set(c.x + .5, c.y, c.z); this.draw();
+    hold(l, r) { free = 0; a.copy(l).applyMatrix4(inv); b.copy(r).applyMatrix4(inv); line(0, 6, ties[0], a); line(6, 10, a, b); line(10, N, b, ties[1]); draw(); },
+    bow(z, y) { for (let i = 0; i <= N; i++) { const t = i / N, k = 4 * t * (1 - t); pts[i].lerpVectors(ties[0], ties[1], t); pts[i].z += k * z; pts[i].y += k * y; } draw(); },
+    idle() { free = 0; this.bow(.5, -.12); },
+    release() { free = .001; },
+    fade(k) { g.visible = k > .01; for (const m of mats) { m.transparent = k < .99; m.opacity = k; } },
+    update(dt) { // shoots through, bows forward and up, sags back
+      if (!free) return; free += dt; if (free > 2.5) return; const q = Math.exp(-5.5 * free);
+      this.bow(-2.1 * Math.sin(free * 11 + .25) * q, .55 * Math.sin(free * 11) * q - .12);
     },
   };
 }
 
 export function buildYSling(tier) { // hand-held version for the card picture
-  const S = SLINGS[Math.min(tier, SLINGS.length - 1)], g = new THREE.Group(), wood = mat(S.post, S), band = mat(S.band, S, 1), leather = new THREE.MeshLambertMaterial({ color: 0x6b3a22 });
+  const S = SLINGS[Math.min(tier, SLINGS.length - 1)], g = new THREE.Group(), wood = mat(S.post, S), band = mat(S.card || S.band, S, 1), leather = new THREE.MeshLambertMaterial({ color: 0x6b3a22 });
   const tube = (pts, r, m) => { const q = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => V(...p))), 28, r, 12), m); g.add(q); return q; }, ball = (p, r, m) => { const q = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), m); q.position.set(...p); g.add(q); };
   tube([[0, -1.35, 0], [0, -.7, 0], [0, -.05, 0]], .3, wood); ball([0, -1.35, 0], .36, wood); ball([0, -1.1, 0], .33, wood); ball([0, -.05, 0], .31, wood);
   for (const s of [-1, 1]) {
@@ -59,11 +63,18 @@ export function buildYSling(tier) { // hand-held version for the card picture
 }
 
 export function buildCoins(tier) { // card picture for income: taller, shinier stacks
-  const g = new THREE.Group(), c = [[0xb8713c, 0x8a4c22], [0xc98a3c, 0x9a5f22], [0xb9c2cf, 0x8791a1], [0xe2e8f1, 0xa9b4c4], [0xf7b92c, 0xc9851a], [0xffd24a, 0xe09a1c], [0xfff0a0, 0xffc43a]][Math.min(tier, 6)];
+  const g = new THREE.Group(), c = [[0xffc21f, 0xe79a10], [0xffbe2b, 0xe8930f], [0xffcb3a, 0xf19b18], [0xffd84e, 0xf7a91f], [0xe6eef8, 0xaebcd2], [0xa4f0ff, 0x4fc4e6], [0xffb0ec, 0xe85fc4]][Math.min(tier, 6)];
   const m = new THREE.MeshPhongMaterial({ color: c[0], shininess: 80, specular: 0x998866 }), e = new THREE.MeshPhongMaterial({ color: c[1], shininess: 60, specular: 0x776655 }), rim = new THREE.CylinderGeometry(.72, .72, .17, 28), face = new THREE.CylinderGeometry(.55, .55, .19, 28);
   const coin = (x, y, z, rx = 0, rz = 0) => { const q = new THREE.Group(); q.add(new THREE.Mesh(rim, m), new THREE.Mesh(face, e)); q.position.set(x, y, z); q.rotation.set(rx, 0, rz); g.add(q); };
   let s = 3; const R = () => (s = (s * 16807) % 2147483647) / 2147483647 - .5;
   const stack = (x, z, n) => { for (let i = 0; i < n; i++) coin(x + R() * .09, i * .18, z + R() * .09); };
+  if (!tier) { const q = new THREE.Group(); q.add(new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.25, .3, 40), m), new THREE.Mesh(new THREE.CylinderGeometry(.98, .98, .32, 40), e), new THREE.Mesh(new THREE.BoxGeometry(.2, .36, .95), m)); q.rotation.set(Math.PI / 2, 0, 0); q.rotateX(-.06); q.position.set(0, 1.12, 0); const t = new THREE.Group(); t.add(q); t.rotation.set(0, -.5, .06); g.add(t); return g; }
   stack(0, 0, 8 + Math.min(tier, 5)); if (tier > 0) stack(-1.15, -.7, 3 + tier * 2); if (tier > 2) stack(1.2, -.8, tier * 2);
   coin(1.05, .33, .75, .75, -.35); coin(-.95, 0, .9); coin(1.3, 0, -.1); return g;
+}
+
+export function buildPile() { // the payout panel: a fat stack with one coin leaning on it
+  const g = new THREE.Group(), m = new THREE.MeshPhongMaterial({ color: 0xffb81c, shininess: 80, specular: 0x998866 }), e = new THREE.MeshPhongMaterial({ color: 0xf08a12, shininess: 60, specular: 0x776655 }), rim = new THREE.CylinderGeometry(.95, .95, .3, 32), face = new THREE.CylinderGeometry(.68, .68, .32, 32);
+  const coin = (x, y, z, rx = 0, rz = 0) => { const q = new THREE.Group(); q.add(new THREE.Mesh(rim, m), new THREE.Mesh(face, e)); q.position.set(x, y, z); q.rotation.set(rx, 0, rz); g.add(q); };
+  for (let i = 0; i < 6; i++) coin(.35 + (i % 2) * .06, i * .33, 0); coin(-.75, .78, 1.1, 1.25, .18); return g;
 }
