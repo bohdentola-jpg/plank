@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Goal Ball</title>
+<meta name="claude:search" content="Goal Ball is a 3D ball-rolling football game played by swiping. You roll your ball around a floating, roped arena against a computer opponent and knock the giant star ball into the red goal; first to three wins. Pick from twenty balls (football, soccer, basketball, lava, disco) or design your own shape, pattern, colours and number. An arcade sports game in the style of rolling-ball mobile games, like one-on-one car soccer with balls.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#9c9c9c">
+<link rel="stylesheet" href="styles.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
+</head>
+<body data-screen="loading">
+<canvas id="view" aria-label="Goal Ball arena"></canvas>
+
+<div id="loading"><b>GOAL BALL</b><span>Inflating balls…</span></div>
+
+<!-- In-match display -->
+<div id="hud" class="game-only">
+  <button id="pause" class="round" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.6"/><rect x="13.5" y="5" width="4" height="14" rx="1.6"/></svg></button>
+  <div class="board">
+    <div class="pill blue"><span id="name-you">YOU</span></div>
+    <div class="digits"><b id="score-you">0</b><i></i><b id="score-cpu">0</b></div>
+    <div class="pill red"><span id="name-cpu">CPU</span></div>
+  </div>
+  <div id="verdict"></div>
+  <div id="call" aria-live="polite"></div>
+  <div id="hint"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M26 58c-6-5-12-14-15-19-2-4 3-7 6-4l6 6V14c0-6 8-6 8 0v15c8 0 20 2 21 9 1 8-2 14-5 20z"/></svg><span id="hint-text">Swipe again and again to roll</span></div>
+</div>
+
+<!-- Home -->
+<main id="home">
+  <header>
+    <h1>GOAL BALL</h1>
+    <div class="who">
+      <label class="pill blue"><span class="sr">Your name</span><input id="name" maxlength="12" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Your name"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19z"/></svg></label>
+      <span id="record"></span>
+    </div>
+  </header>
+  <section class="dock">
+    <div class="pick">
+      <button id="prev" class="round" aria-label="Previous ball"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" class="ln"/></svg></button>
+      <h2 id="ball-name">Football</h2>
+      <button id="next" class="round" aria-label="Next ball"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" class="ln"/></svg></button>
+    </div>
+    <div id="shelf" class="strip" role="listbox" aria-label="Balls"></div>
+    <div class="row">
+      <button id="customize" class="btn blue">Customize</button>
+      <div class="seg" id="level" role="radiogroup" aria-label="CPU difficulty"></div>
+    </div>
+    <button id="play" class="btn gold big">PLAY</button>
+  </section>
+</main>
+
+<!-- Ball workshop -->
+<section id="workshop" aria-label="Design your ball">
+  <div class="dock">
+    <div class="row head">
+      <button id="shuffle" class="btn blue">Surprise me</button>
+      <button id="done" class="btn gold">Done</button>
+    </div>
+    <div class="scroll">
+      <div class="two">
+        <div><h3>Shape</h3><div class="seg" id="shape" role="radiogroup" aria-label="Shape"></div></div>
+        <div><h3>Number</h3><div class="num"><button id="num-down" class="round" aria-label="Lower number"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12" class="ln"/></svg></button><input id="num" inputmode="numeric" maxlength="2" placeholder="–" aria-label="Ball number, blank for none" autocomplete="off"><button id="num-up" class="round" aria-label="Raise number"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12" class="ln"/></svg></button></div></div>
+      </div>
+      <h3>Pattern</h3>
+      <div id="patterns" class="strip" role="listbox" aria-label="Pattern"></div>
+      <h3>Colours</h3>
+      <div class="colours"><div id="slots"></div><div id="palette"></div></div>
+      <h3>Finish</h3>
+      <div class="seg" id="finish" role="radiogroup" aria-label="Finish"></div>
+      <button id="delete" class="btn plain">Delete this ball</button>
+    </div>
+  </div>
+</section>
+
+<!-- Pause + result -->
+<div id="paused" class="veil" role="dialog" aria-label="Paused">
+  <div class="banner blue">PAUSED</div>
+  <div class="stack">
+    <button id="resume" class="btn gold big">RESUME</button>
+    <button id="restart" class="btn blue">Restart match</button>
+    <button id="sound" class="btn blue">Sound: on</button>
+    <button id="quit" class="btn blue">Change ball</button>
+  </div>
+</div>
+<div id="result" class="veil" role="dialog" aria-label="Match result">
+  <div class="banner" id="result-title">YOU WIN !</div>
+  <div class="stack rays">
+    <p id="result-note"></p>
+    <button id="again" class="btn gold big">PLAY AGAIN</button>
+    <button id="change" class="btn plain">Change ball</button>
+  </div>
+</div>
+
+<noscript>Goal Ball needs JavaScript.</noscript>
+<script>
+// If 3D graphics can't start, say so instead of loading forever.
+addEventListener('error', () => {
+  if (document.body.dataset.screen === 'loading') document.querySelector('#loading span').textContent = 'Could not start 3D graphics here. Try another browser or device.';
+}, true);
+</script>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

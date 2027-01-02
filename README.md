@@ -103,6 +103,11 @@ Everything is generated in code — no art assets, no model files:
 The sim runs on its own clock (pause-safe), and quality auto-scales down
 (shadows/pixel ratio/bench players) if the machine can't hold frame rate.
 
+## Also in this repo
+
+[**Goal Ball**](goalball/README.md): a separate swipe-to-roll arena game with custom
+balls. Run `serve.py` and open `/goalball/`.
+
 ## Dev
 
 ```bash
