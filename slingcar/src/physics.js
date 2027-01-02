@@ -89,6 +89,8 @@ const II = [1 / 1.6, 1 / 1.7, 1 / .62];
 // The shot, copied from the recording: the band takes BAND seconds to throw the car at SHOT[0] + SHOT[1] * v0 m/s, almost flat,
 // and it keeps that speed until it lands. Landing scrubs it down to v0, which is what the sling level is really worth.
 const BAND = .17, SHOT = [11.2 * UNIT, .77], RISE = 2.2 * UNIT, KEEP = .2, FADE = .3;
+export const PACE = 1.2;             // the whole drive runs this much faster than the recording
+const GRASS = 9;                    // extra rolling resistance off the road
 const LIFT = 5 * UNIT, DIVE = 8 * UNIT, TILT = .62, SOFT = 5;        // stick up/down in the air: float, drop, nose angle; hardest landing the springs feel
 
 export class Car {
@@ -151,7 +153,7 @@ export class Car {
     return go > s + 1 ? (go - s) * G / (vy + Math.sqrt(Math.max(0, vy * vy + 2 * G * (y - F.y)))) : hv;
   }
   get speed() { return Math.hypot(...this.v); }
-  get kmh() { return this.speed * 3.6 / UNIT; } // what the dial shows
+  get kmh() { return this.speed * 3.6 * PACE / UNIT; } // what the dial shows
   get dist() { return clamp(this.best, 0, this.track.length) / UNIT; }
 
   impulse(rx, ry, rz, jx, jy, jz) {
@@ -170,7 +172,7 @@ export class Car {
   step(dt, input) {
     const e = this.ev; e.impact = e.scrape = e.hit = e.land = 0;
     if (!this.active) { this.t += dt; return; }
-    this.acc += Math.min(dt, .1);
+    this.acc += Math.min(dt, .1) * PACE;
     const p = this.p;
     if (this.acc >= STEP) this.col.gather(p[0], p[1], p[2], 3 + this.speed * .05 + 1, this.list);
     let n = 0;
@@ -236,8 +238,10 @@ export class Car {
       v[0] -= rx * keep; v[1] -= ry * keep; v[2] -= rz * keep;
       const gain = Math.sign(vf) * (before - after) * .9; v[0] += fx * gain; v[1] += fy * gain; v[2] += fz * gain;
       // the only thing slowing us down: rolling resistance
-      const dec = Math.min((won ? 30 : stat.roll) * (this.launched ? 1 : 0) * dt, Math.abs(vf)) * Math.sign(vf); v[0] -= fx * dec; v[1] -= fy * dec; v[2] -= fz * dec;
+      const dec = Math.min((won ? 30 : stat.roll + (this.off ? GRASS : 0)) * (this.launched ? 1 : 0) * dt, Math.abs(vf)) * Math.sign(vf); v[0] -= fx * dec; v[1] -= fy * dec; v[2] -= fz * dec;
       if (!front && vf < 3 && !won) { v[0] += fx * 5 * dt; v[2] += fz * 5 * dt; } // nose over the edge: tip, don't balance
+      this.off = !!track.land && Math.abs(this.lat) > F.w / 2 + 1;
+      if (this.off && Math.abs(this.lat) > 13) { const k = -Math.sign(this.lat) * (10 + (Math.abs(this.lat) - 13) * 2.4) * dt; v[0] += F.r[0] * k; v[2] += F.r[2] * k; } // the hills lead you back to the road, more and more
       // curbs nudge you back on, they don't stop you
       const edge = Math.abs(this.lat) - (F.w / 2 - .6); if (edge > 0 && edge < 2.2 && F.solid) { const k = -Math.sign(this.lat) * Math.min(1, edge) * 19 * dt; v[0] += F.r[0] * k; v[2] += F.r[2] * k; }
       // a little downforce so crests don't launch you by accident

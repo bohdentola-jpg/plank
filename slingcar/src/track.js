@@ -5,6 +5,8 @@
 //   obstacles, decor – things main.js animates
 // No three.js in here so the balance simulator can run it in plain Node.
 
+import { Land, edge } from './land.js';
+
 // A "metre" on the counter is 1.75 car-scale units, as in the ad (which is why everything there looks so fast).
 // Lengths, gaps and drops in maps.js are counter metres; widths, heights of walls and the cars themselves are units.
 export const UNIT = 1.75;
@@ -66,6 +68,7 @@ export class Track {
     const last = this.samples[this.samples.length - 1];
     this.length = this.finishS - this.startS; this.metres = this.length / UNIT;
     this.endS = last.s;
+    this.land = map.land ? new Land(this, map.land) : null;
     this.P = new Float32Array(this.P); this.N = new Float32Array(this.N);
   }
 
@@ -178,6 +181,7 @@ export class Track {
   }
 
   _roadMesh(full, w, rim, rims) {
+    if (this.map.land) return this._lane(full, w);
     const colorFn = rims && this._blend(rims, full[0].s < 0 ? 0 : full[0].s), endRim = rims ? rims[rims.length - 1][1] : rim; if (rims) rim = rims[0][1];
     const fr = this._thin(full, rims ? 3 : 6), h = w / 2, l = .13, k = .62, a = h + l, b = a + k, X = b + .95, T = -1.35;
     const cols = this.rainbow ? 10 : 2, road = [];
@@ -269,6 +273,19 @@ export class Track {
   _pend(fr, k, w) { // swinging ball
     const F = fr[clamp(Math.round(k.at * (fr.length - 1)), 0, fr.length - 1)], L = k.len || 9;
     this.obstacles.push({ type: 'pend', F, c: at(F, 0, L + 1.5), len: L, r: k.r || 1.25, amp: k.amp || .75, w: k.speed ?? 1.7, ph: k.ph || 0, color: k.color || RIM.red, span: w / 2 + 2.6, s: F.s });
+  }
+
+  // a road lying on the ground: no rims, no underside except at the edge of a river
+  _lane(full, w) {
+    const fr = this._thin(full, 5), h = w / 2, a = h + .13, b = edge(w), stripe = (p, F, j, e) => [e, F.a / 8.5], T = -1.3;
+    this._sweep(fr, [[-h, 0], [0, 0], [h, 0]], { bucket: 'road', uv: (p, F) => [p[0] / 7, F.a / 7] });
+    this._sweep(fr, [[-a, 0], [-h, 0]], { color: 0xffffff }); this._sweep(fr, [[h, 0], [a, 0]], { color: 0xffffff });
+    this._sweep(fr, [[-b, 0], [-a, 0]], { bucket: 'curb', uv: stripe }); this._sweep(fr, [[a, 0], [b, 0]], { bucket: 'curb', uv: stripe });
+    this._sweep(fr, [[b, 0], [b, T]], { color: 0x8c7a66 }); this._sweep(fr, [[-b, T], [-b, 0]], { color: 0x8c7a66 });
+    this._sweep(fr, [[-b, 0], [b, 0]], { bucket: null, collide: true });
+    for (const [F, front] of [[fr[0], true], [fr[fr.length - 1], false]]) this._cap(F, [[-b, 0], [b, 0]], T, 0x8c7a66, front);
+    const B = this.buckets.paint, c = [1, 1, 1]; // dashes down the middle
+    for (let i = 4; i + 3 < full.length; i += 9) { const q = [[full[i], -.09], [full[i], .09], [full[i + 3], .09], [full[i + 3], -.09]].map(([F, x]) => B.v(at(F, x, .03), F.u, c, 0, 0)); B.quad(...q); }
   }
 
   gap(o) { // empty air: moves the cursor without building anything

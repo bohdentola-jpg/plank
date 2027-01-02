@@ -26,11 +26,11 @@ let ratio = Math.min(devicePixelRatio || 1, 2), map, track, car, world, deck, sl
 function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); camera.aspect = w / h; }
 addEventListener('resize', resize); resize();
 
-const carTier = () => tier(save.car), carId = () => map.cars[Math.min(map.cars.length - 1, carTier() >> 1)], isGold = () => carTier() % 2 === 1 || carTier() >= map.cars.length * 2;
+const LOOKS = [[0, false], [0, true], [1, true], [2, false], [2, true]], look5 = () => LOOKS[Math.min(4, tier(save.car))], carId = () => map.cars[look5()[0]], isGold = () => look5()[1]; // a new look every 5 levels: gold wheels, second car, goal car, gold wheels again
 
 function loadLevel() {
   if (levelGroup) { scene.remove(levelGroup); disposeTree(levelGroup); }
-  map = getMap(save.level); track = new Track(map); car = new Car(track); levelGroup = new THREE.Group(); scene.add(levelGroup);
+  map = getMap(save.level); track = new Track(map); save.best = Math.min(save.best, Math.floor(track.metres)); car = new Car(track); levelGroup = new THREE.Group(); scene.add(levelGroup);
   world = buildWorld(map.theme, track, save.level); deck = trackMeshes(track, map.theme); levelGroup.add(world.group, deck.group); scene.fog = world.fog;
   sling = model = null; dress(); toMenu(true);
 }
@@ -60,12 +60,12 @@ function toMenu(cut) {
 function buy(k) {
   if (state !== 'menu' || busy) return; const price = cost(k, save[k], save.level), el = $('card-' + k);
   if (save[k] >= MAX || save.coins < price) { play(el, 'nope'); return; }
-  const was = tier(save[k]); save.coins -= price; shownCoins = save.coins; save[k]++; store(); dress(); play(el, 'pop');
+  const was = tier(save[k]), old = carId(), wheels = isGold(); save.coins -= price; shownCoins = save.coins; save[k]++; store(); dress(); play(el, 'pop');
   const P = model.position;
   if (k === 'sling') { slingFlash = 1; sling.idle(); for (const s of [-1, 1]) fx.plus(s * 2.75, .7, .2, 9, 1.1); fx.flash(1.6, 1.2, -2.2); } else { hop = 1; fx.plus(P.x, P.y + .5, P.z, 10, 1.5); fx.flash(P.x, P.y + 1, P.z, .6); }
   if (tier(save[k]) > was) { // every fifth level: new look
     fx.confetti(P.x, P.y + 1, P.z, 110, 9); if (k === 'car') spinMenu = 1;
-    toast(k === 'car' ? (isGold() ? 'GOLD WHEELS!' : carName(carId()).toUpperCase() + '!') : k === 'sling' ? 'NEW SLINGSHOT!' : 'MORE MONEY!');
+    toast(k === 'car' ? (carId() !== old ? carName(carId()).toUpperCase() + '!' : isGold() !== wheels ? 'GOLD WHEELS!' : 'FASTER CAR!') : k === 'sling' ? 'NEW SLINGSHOT!' : 'MORE MONEY!');
   }
   refresh();
 }
@@ -138,8 +138,8 @@ function next() {
 const wait = ms => new Promise(r => setTimeout(r, ms));
 function onScreen(v) { v.project(camera); return { x: (v.x * .5 + .5) * innerWidth - $('ui').getBoundingClientRect().left, y: (-v.y * .5 + .5) * innerHeight }; }
 // where the flag goes: beside the car if it stopped on the road, hanging in the air where it dropped out of sight if it fell
-function groundSpot() { const F = car.F, P = car.p, s = car.lat > 0 ? -1 : 1; return { base: new THREE.Vector3(P[0] + F.r[0] * 1.7 * s, F.y, P[2] + F.r[2] * 1.7 * s), yaw: cam.yaw, fell: false }; }
-function airSpot() { const F = car.F, h = Math.hypot(car.v[0], car.v[2]) || 1, a = Math.min(h * .7, 6) / h; return { base: new THREE.Vector3(car.p[0] + car.v[0] * a, Math.min(F.y, car.p[1]) - 5, car.p[2] + car.v[2] * a), yaw: cam.yaw, fell: true, t: 0 }; }
+function groundSpot() { const F = car.F, P = car.p, s = car.lat > 0 ? -1 : 1; return { base: new THREE.Vector3(P[0] + F.r[0] * 1.7 * s, car.off ? P[1] - REST : F.y, P[2] + F.r[2] * 1.7 * s), yaw: cam.yaw, fell: false }; }
+function airSpot() { const F = car.F, h = Math.hypot(car.v[0], car.v[2]) || 1, a = Math.min(h * .7, 6) / h; return { base: new THREE.Vector3(car.p[0] + car.v[0] * a, Math.min(F.y, car.p[1]) - (track.land ? 2.5 : 5), car.p[2] + car.v[2] * a), yaw: cam.yaw, fell: true, t: 0, h: track.land ? 6.2 : 1.85, pi: track.land ? .62 : .235 }; } // over a river the camera stays above the banks
 
 // ---- camera -----------------------------------------------------------------------------
 // az, el, d: where it hangs around its target; pi: how far it looks down. Portrait numbers are read off the recording.
@@ -165,7 +165,7 @@ function moveCamera(dt) {
   cam.push = cam.snap ? 0 : mix(cam.push || 0, push, 1 - Math.exp(-dt * 11)); eye.x -= Math.sin(yaw) * cam.push; eye.z -= Math.cos(yaw) * cam.push;
   if (!running) { held.p.copy(eye); held.yaw = yaw; held.pi = pi; }
   else if (tLaunch < .62) { const q = ease(clamp((tLaunch - .3) / .32, 0, 1)); eye.lerpVectors(held.p, eye, q); pi = mix(held.pi, pi, q); } // stands still for a moment, so you see the car shoot away
-  if (endAt?.fell) { endAt.t += dt; const q = ease(clamp(endAt.t / 1.1, 0, 1)), b = endAt.base, y = endAt.yaw; eye.lerp(look.set(b.x + Math.sin(y) * 7.5, b.y + 1.85, b.z + Math.cos(y) * 7.5), q); pi = mix(pi, .235, q); yaw = mix(yaw, y, q); }
+  if (endAt?.fell) { endAt.t += dt; const q = ease(clamp(endAt.t / 1.1, 0, 1)), b = endAt.base, y = endAt.yaw; eye.lerp(look.set(b.x + Math.sin(y) * 7.5, b.y + endAt.h, b.z + Math.cos(y) * 7.5), q); pi = mix(pi, endAt.pi, q); yaw = mix(yaw, y, q); }
   camera.position.copy(eye); if (shake > .01 && !calm) { const q = shake * .16; camera.position.x += (Math.random() - .5) * q; camera.position.y += (Math.random() - .5) * q; } shake *= Math.exp(-dt * 6);
   camera.fov = cam.fov; camera.updateProjectionMatrix(); camera.quaternion.setFromEuler(eul.set(-pi, yaw, 0)); cam.snap = false;
 }
@@ -212,7 +212,9 @@ function tick(ms) {
   } else {
     input.x = stick.x + (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0); input.y = stick.y + (keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0);
     if (state === 'over') input.x = input.y = 0;
+    const river = track.land && !track.land.o.dry && !car.F.solid && track.land.gaps.find(g => car.s > g.s0 && car.s < g.s1), dry = river && car.p[1] > river.y;
     if (car.below < 60) car.step(dt, input); // stop simulating once it's long gone
+    if (dry && car.p[1] <= river.y) { const [x, , z] = car.p; for (let i = 0; i < 9; i++) fx.puff(x + Math.cos(i * .7) * 1.3, river.y + .3, z + Math.sin(i * .7) * 1.3, 2, .6); } // splash
     if (state === 'run') {
       const e = car.ev, P = car.p, sp = car.speed; if (!released && car.launched) { released = true; sling.release(); setState('run'); }
       if (car.tumble && !endAt) endAt = airSpot();
