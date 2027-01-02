@@ -11,6 +11,9 @@ export const SLINGS = [
   { post: 0x3a2a78, top: 0x7cf3ff, band: 0xb56bff, thick: .2, r: .44, h: 1.9, cap: 1, glow: 1 },
   { post: 0xf4f6ff, top: 0xffe14a, band: 0xffe14a, thick: .22, r: .46, h: 2.0, cap: 1, glow: 1, metal: 1 },
 ];
+// past the last one the best four come round again in other colours
+const turned = (c, h) => { const q = new THREE.Color(c), t = {}; q.getHSL(t); return q.setHSL((t.h + h) % 1, t.s, t.l).getHex(); };
+const look = tier => { const n = SLINGS.length; if (tier < n) return SLINGS[tier]; const S = SLINGS[n - 4 + (tier - n) % 4], h = .21 * (1 + tier - n); return { ...S, post: turned(S.post, h), top: turned(S.top, h), band: turned(S.band, h) }; };
 const mat = (c, S, g) => S.glow && g ? new THREE.MeshBasicMaterial({ color: c }) : S.metal ? new THREE.MeshPhongMaterial({ color: c, shininess: 90, specular: 0x999999 }) : new THREE.MeshLambertMaterial({ color: c });
 
 const up = V(0, 1, 0), d = V(0, 0, 0);
@@ -18,7 +21,7 @@ const stretch = (m, a, b) => { d.subVectors(b, a); const l = d.length() || .001;
 
 // posts stand either side of F; call hold(left, right) with the car's rear corners in world space
 export function buildSling(tier, F, half = 2.75) {
-  const S = SLINGS[Math.min(tier, SLINGS.length - 1)], g = new THREE.Group(), wood = mat(S.post, S), top = mat(S.top, S, 1), band = mat(S.band, S, 1);
+  const S = look(tier), g = new THREE.Group(), wood = mat(S.post, S), top = mat(S.top, S, 1), band = mat(S.band, S, 1);
   const inv = new THREE.Matrix4(), M = new THREE.Matrix4().set(F.r[0], F.u[0], -F.f[0], F.x, F.r[1], F.u[1], -F.f[1], F.y, F.r[2], F.u[2], -F.f[2], F.z, 0, 0, 0, 1);
   g.matrixAutoUpdate = false; g.matrix.copy(M); inv.copy(M).invert();
   const sh = m => { m.castShadow = true; g.add(m); return m; }, ties = [];
@@ -49,7 +52,7 @@ export function buildSling(tier, F, half = 2.75) {
 }
 
 export function buildYSling(tier) { // hand-held version for the card picture
-  const S = SLINGS[Math.min(tier, SLINGS.length - 1)], g = new THREE.Group(), wood = mat(S.post, S), band = mat(S.card || S.band, S, 1), leather = new THREE.MeshLambertMaterial({ color: 0x6b3a22 });
+  const S = look(tier), g = new THREE.Group(), wood = mat(S.post, S), band = mat(S.card || S.band, S, 1), leather = new THREE.MeshLambertMaterial({ color: 0x6b3a22 });
   const tube = (pts, r, m) => { const q = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => V(...p))), 28, r, 12), m); g.add(q); return q; }, ball = (p, r, m) => { const q = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), m); q.position.set(...p); g.add(q); };
   tube([[0, -1.35, 0], [0, -.7, 0], [0, -.05, 0]], .3, wood); ball([0, -1.35, 0], .36, wood); ball([0, -1.1, 0], .33, wood); ball([0, -.05, 0], .31, wood);
   for (const s of [-1, 1]) {
@@ -63,13 +66,13 @@ export function buildYSling(tier) { // hand-held version for the card picture
 }
 
 export function buildCoins(tier) { // card picture for income: taller, shinier stacks
-  const g = new THREE.Group(), c = [[0xffc21f, 0xe79a10], [0xffbe2b, 0xe8930f], [0xffcb3a, 0xf19b18], [0xffd84e, 0xf7a91f], [0xe6eef8, 0xaebcd2], [0xa4f0ff, 0x4fc4e6], [0xffb0ec, 0xe85fc4]][Math.min(tier, 6)];
+  const g = new THREE.Group(), c = [[0xffc21f, 0xe79a10], [0xffbe2b, 0xe8930f], [0xffcb3a, 0xf19b18], [0xffd84e, 0xf7a91f], [0xe6eef8, 0xaebcd2], [0xa4f0ff, 0x4fc4e6], [0xffb0ec, 0xe85fc4]][Math.min(tier, 6)].map(k => tier > 6 ? turned(k, .17 * (tier - 6)) : k);
   const m = new THREE.MeshPhongMaterial({ color: c[0], shininess: 80, specular: 0x998866 }), e = new THREE.MeshPhongMaterial({ color: c[1], shininess: 60, specular: 0x776655 }), rim = new THREE.CylinderGeometry(.72, .72, .17, 28), face = new THREE.CylinderGeometry(.55, .55, .19, 28);
   const coin = (x, y, z, rx = 0, rz = 0) => { const q = new THREE.Group(); q.add(new THREE.Mesh(rim, m), new THREE.Mesh(face, e)); q.position.set(x, y, z); q.rotation.set(rx, 0, rz); g.add(q); };
   let s = 3; const R = () => (s = (s * 16807) % 2147483647) / 2147483647 - .5;
   const stack = (x, z, n) => { for (let i = 0; i < n; i++) coin(x + R() * .09, i * .18, z + R() * .09); };
   if (!tier) { const q = new THREE.Group(); q.add(new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.25, .3, 40), m), new THREE.Mesh(new THREE.CylinderGeometry(.98, .98, .32, 40), e), new THREE.Mesh(new THREE.BoxGeometry(.2, .36, .95), m)); q.rotation.set(Math.PI / 2, 0, 0); q.rotateX(-.06); q.position.set(0, 1.12, 0); const t = new THREE.Group(); t.add(q); t.rotation.set(0, -.5, .06); g.add(t); return g; }
-  stack(0, 0, 8 + Math.min(tier, 5)); if (tier > 0) stack(-1.15, -.7, 3 + tier * 2); if (tier > 2) stack(1.2, -.8, tier * 2);
+  stack(0, 0, 8 + Math.min(tier, 5)); if (tier > 0) stack(-1.15, -.7, 3 + Math.min(tier, 6) * 2); if (tier > 2) stack(1.2, -.8, Math.min(tier, 6) * 2);
   coin(1.05, .33, .75, .75, -.35); coin(-.95, 0, .9); coin(1.3, 0, -.1); return g;
 }
 

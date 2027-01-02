@@ -10,6 +10,7 @@ export const THEMES = {
   hills: { top: 0x2b93e0, mid: 0x74c4f2, hor: 0xc9eefb, low: 0xc4ecf6, fog: 0xc2eaf6, near: 60, far: 560, sky: 0xf2fbff, ground: 0x9fc27a, hemi: 1.85, sun: 0xfff4da, sunI: 2.1, road: ['#a9abb3', '#999ba4', '#b8bac1'], curb: ['#d8131a', '#fbfbf0'], water: 0x2f9fd0 },
   forest: { top: 0x4a8fc8, mid: 0xa9d0de, hor: 0xffe9c4, low: 0xf6dfb4, fog: 0xf3dfb8, near: 50, far: 500, sky: 0xfff6e6, ground: 0xb09a5c, hemi: 1.8, sun: 0xffe3b0, sunI: 2.3, road: ['#a5a1a0', '#949090', '#b6b1ae'], curb: ['#d9641c', '#fff6e0'], water: 0x2f86a8 },
   desert: { top: 0x3c9bd8, mid: 0xa9dbea, hor: 0xffe7bd, low: 0xf9d3a0, fog: 0xfad9ab, near: 20, far: 580, sky: 0xfff3dc, ground: 0xc79a6a, hemi: 1.95, sun: 0xfff0d0, sunI: 2.3, road: ['#cfc4b6', '#bfb2a2', '#dcd2c5'], curb: ['#1fa593', '#fff6e0'] },
+  blossom: { top: 0x4aa3ea, mid: 0xa4d8f7, hor: 0xffe6f0, low: 0xfbdcea, fog: 0xf7dfec, near: 55, far: 540, sky: 0xfff4fa, ground: 0xa9c487, hemi: 1.9, sun: 0xfff0e2, sunI: 2.0, road: ['#aeaab6', '#9e9aa8', '#bdb9c4'], curb: ['#ef5f9a', '#fffafc'], water: 0x3fa9cf },
   snow: { top: 0x4f93e6, mid: 0xb4dcfb, hor: 0xeaf7ff, low: 0xd3ebfa, fog: 0xd8eefb, near: 15, far: 540, sky: 0xf2f9ff, ground: 0xa9c3dc, hemi: 2.0, sun: 0xffffff, sunI: 1.9, road: ['#c3cad6', '#b2bac8', '#d4dae4'], curb: ['#2f6fe0', '#ffffff'], water: 0x3f9ec4 },
   city: { top: 0x15103f, mid: 0x54288c, hor: 0xff7fb4, low: 0x7a3a98, fog: 0x7c3f9e, near: 30, far: 620, sky: 0xcdb8ff, ground: 0x5b3a8c, hemi: 2.1, sun: 0xffd0ec, sunI: 1.5, road: ['#8f90ae', '#80819f', '#a2a3bf'], curb: ['#ff3d9a', '#eafcff'], stars: 1 },
   space: { top: 0x0a1036, mid: 0x1a2a6a, hor: 0x2f4f9a, low: 0x4aa0c0, fog: 0x1c2a63, near: 120, far: 1000, sky: 0xdfe4ff, ground: 0x8f86d8, hemi: 2.3, sun: 0xffffff, sunI: 1.7, road: ['#ffffff', '#ffffff', '#ffffff'], curb: ['#ffd76a', '#fff6d8'], stars: 1, nebula: 1 },
@@ -135,15 +136,21 @@ export function buildWorld(theme, track, seed = 1) {
   // ground height, always kept well clear of the track
   const land = {
     coast: (x, z, q) => { const rel = q.F.y - floor, m = fbm(x / 230 + 3, z / 230), bias = -q.side / 190 * Math.cos(q.F.s / 380), k = ss(.34, .74, m + bias), hill = fbm(x / 120, z / 120 + 40); return -9 + k * (18 + rel * (.25 + hill * .95)); },
+    desert: (x, z, q) => (q.F.y - floor) * .45 + fbm(x / 130, z / 130) * 46 + Math.abs(Math.sin(x / 31 + fbm(x / 60, z / 60) * 5)) * 7,
+    snow: (x, z, q) => { const m = fbm(x / 210 + 9, z / 210), k = ss(.36, .62, m + q.side / 300 * Math.cos(q.F.s / 400)), p = 1 - Math.abs(fbm(x / 105, z / 105 + 7) * 2 - 1); return -9 + k * (12 + (q.F.y - floor) * (.2 + p * p * 1.3)); },
     city: () => 0,
   }[track.land ? '' : theme];
-  const height = (x, z, q = info(x, z)) => { const h = floor + land(x, z, q), cap = q.F.y - 62 - ss(70, 30, q.d) * 14 + Math.max(0, q.d - 75) * .4; return Math.min(h, cap); };
+  const height = (x, z, q = info(x, z)) => { const h = floor + land(x, z, q), cap = q.F.y - (theme === 'coast' ? 62 : 30) - ss(70, 30, q.d) * 14 + Math.max(0, q.d - 75) * (theme === 'coast' ? .4 : .55); return Math.min(h, cap); };
 
-  const inst = (geo, mat, n, f, cast) => { // f(i, obj) places one copy, return false to skip, or a colour
-    const m = new THREE.InstancedMesh(geo, mat, n); let k = 0;
-    for (let i = 0; i < n; i++) { flat.position.set(0, 0, 0); flat.rotation.set(0, 0, 0); flat.scale.set(1, 1, 1); const r = f(i, flat); if (r === false) continue; flat.updateMatrix(); m.setMatrixAt(k, flat.matrix); if (r && r.isColor) m.setColorAt(k, r); k++; }
-    m.count = k; m.frustumCulled = false; m.castShadow = !!cast; G.add(m); return m;
+  // f(i, obj) places one copy, return false to skip, or a colour. Copies are kept in sections along the road, and only the
+  // sections near the car get drawn, so a long map costs no more than a short one.
+  const SECTION = 400, sections = [], many = clamp(track.metres / 1300, 1, 4);
+  const inst = (geo, mat, n, f, cast) => {
+    const bins = new Map();
+    for (let i = 0; i < n; i++) { flat.position.set(0, 0, 0); flat.rotation.set(0, 0, 0); flat.scale.set(1, 1, 1); const r = f(i, flat); if (r === false) continue; flat.updateMatrix(); const k = Math.floor(info(flat.position.x, flat.position.z).F.s / SECTION); if (!bins.has(k)) bins.set(k, []); bins.get(k).push([flat.matrix.clone(), r && r.isColor ? r : null]); }
+    for (const [k, list] of bins) { const m = new THREE.InstancedMesh(geo, mat, list.length); list.forEach(([a, c], i) => { m.setMatrixAt(i, a); if (c) m.setColorAt(i, c); }); m.frustumCulled = false; m.castShadow = !!cast; G.add(m); sections.push([m, k * SECTION]); }
   };
+  const near = s => { for (const [m, a] of sections) m.visible = a + SECTION > s - 260 && a < s + T.far * 1.5 + 60; };
   const spot = (near, far) => { const F = S[Math.floor(R() * S.length)], s = (R() < .5 ? -1 : 1) * (near + R() * R() * (far - near)), a = (R() - .5) * 60; return [F.x + F.r[0] * s + F.f[0] * a, F.z + F.r[2] * s + F.f[2] * a]; };
   const L = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, ...o });
 
@@ -152,11 +159,11 @@ export function buildWorld(theme, track, seed = 1) {
     const M = 430; x0 -= M; x1 += M; z0 -= M; z1 += M;
     if (theme !== 'city') {
       const cell = 17, nx = Math.ceil((x1 - x0) / cell), nz = Math.ceil((z1 - z0) / cell), pos = [], cl = [], idx = [], c = new THREE.Color();
-      const P = [0x8fd14a, 0xb9dd55, 0x6fbf45, 0xf0e2a6].map(col);
+      const P = { coast: [0x8fd14a, 0xb9dd55, 0x6fbf45, 0xf0e2a6], desert: [0xe9a85e, 0xf3c07c, 0xd98c4a, 0xe9a85e], snow: [0xf4faff, 0xdcebf8, 0xa9bfd6, 0xd5e6f2] }[theme].map(col);
       for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
         const x = x0 + i * cell, z = z0 + j * cell, q = info(x, z), far = q.d > M + 60, h = far ? floor - 9 : height(x, z, q); pos.push(x, h, z);
         const n = fbm(x / 46, z / 46, 3), up = h - floor; c.copy(P[0]).lerp(P[1], ss(.4, .65, n)); c.lerp(P[2], ss(.55, .3, n) * .8);
-        c.lerp(P[3], ss(5, 1.5, up));
+        if (theme === 'coast') c.lerp(P[3], ss(5, 1.5, up)); if (theme === 'snow') c.lerp(P[2], ss(.5, .7, noise(x / 17, z / 17)) * ss(10, 50, up) * .8); if (theme === 'desert') c.lerp(P[2], ss(.5, .9, Math.abs(Math.sin(h / 5))) * .35);
         cl.push(c.r, c.g, c.b);
         if (i < nx && j < nz && !(far && q.d > M + 100)) { const a = j * (nx + 1) + i, b = a + 1, d = a + nx + 1, e = d + 1; idx.push(a, d, b, b, d, e); }
       }
@@ -168,19 +175,33 @@ export function buildWorld(theme, track, seed = 1) {
     if (theme === 'coast') {
       const cone = new THREE.ConeGeometry(.42, 1.25, 6).translate(0, .78, 0), ball = new THREE.IcosahedronGeometry(.5, 1).translate(0, .62, 0);
       const tree = (i, o) => { const [x, z] = spot(26, 250), h = height(x, z); if (h < floor + 6 || fbm(x / 60 + 5, z / 60, 2) < .42) return false; const s = 6 + R() * 6; o.position.set(x, h - .5, z); o.scale.set(s, s * (.9 + R() * .4), s); return col(0x3f9a4a).lerp(col(0x7cc24d), R()); };
-      inst(cone, L(0xffffff), 1100, tree); inst(ball, L(0xffffff), 700, tree);
+      inst(cone, L(0xffffff), 1100 * many, tree); inst(ball, L(0xffffff), 700 * many, tree);
       const house = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0), roof = new THREE.ConeGeometry(.86, .6, 4).rotateY(Math.PI / 4).translate(0, 1.3, 0), H = [];
-      for (let i = 0; i < 900 && H.length < 90; i++) { const [x, z] = spot(40, 260), h = height(x, z); if (h > floor + 2 && h < floor + 15) H.push([x, h, z, R() * 3, 7 + R() * 5]); }
+      for (let i = 0; i < 900 * many && H.length < 90 * many; i++) { const [x, z] = spot(40, 260), h = height(x, z); if (h > floor + 2 && h < floor + 15) H.push([x, h, z, R() * 3, 7 + R() * 5]); }
       const put = (i, o) => { const [x, y, z, r, s] = H[i]; o.position.set(x, y - .5, z); o.rotation.y = r; o.scale.set(s, s * .8, s * 1.2); };
       if (H.length) { inst(house, L(0xfffaf0), H.length, put); inst(roof, L(0xffffff), H.length, (i, o) => { put(i, o); return col([0xe8735a, 0x5aa6d8, 0xf0b94a][i % 3]); }); }
       ribbon(0xc9ced2, 7, 64);
+    }
+    if (theme === 'desert') {
+      const blob = (n, seg) => { const g = new THREE.CylinderGeometry(.74, 1, 1, seg, 7).translate(0, .5, 0), p = g.attributes.position, c = [], A = [0xc4562e, 0xe08a4c, 0xb04a2a, 0xeaa468].map(col); for (let i = 0; i < p.count; i++) { const y = p.getY(i), a = Math.atan2(p.getZ(i), p.getX(i)), r = Math.hypot(p.getX(i), p.getZ(i)), k = r > .01 ? 1 + (noise(Math.cos(a) * 2 + n * 9 + 5, Math.sin(a) * 2 + y * 1.5 + 5) - .5) * .5 : 1; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); const q = A[Math.floor(y * 7.01) % 4]; c.push(q.r, q.g, q.b); } g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return g; };
+      for (let v = 0; v < 3; v++) inst(blob(v, 11), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 34 * many, (i, o) => { const [x, z] = spot(70, 300), q = info(x, z), w = 14 + R() * 26; if (q.d < w + 34) return false; const y = height(x, z, q) - 6, h = Math.min(30 + R() * 110, q.F.y - y + 30 + q.d * .15); o.position.set(x, y, z); o.scale.set(w, h, w * (.7 + R() * .6)); o.rotation.y = R() * 6; });
+      const cg = merge([[new THREE.CylinderGeometry(.16, .18, 1.4, 7), 0, .7, 0], [new THREE.CylinderGeometry(.1, .1, .5, 6).rotateZ(Math.PI / 2), .3, .65, 0], [new THREE.CylinderGeometry(.1, .1, .5, 6), .52, .88, 0], [new THREE.CylinderGeometry(.1, .1, .4, 6).rotateZ(Math.PI / 2), -.28, .45, 0], [new THREE.CylinderGeometry(.1, .1, .5, 6), -.46, .68, 0]]);
+      inst(cg, L(0xffffff), 420 * many, (i, o) => { const [x, z] = spot(24, 200); const s = 5 + R() * 5; o.position.set(x, height(x, z) - .4, z); o.scale.setScalar(s); o.rotation.y = R() * 6; return col(0x3f9a5c).lerp(col(0x7fb35a), R()); });
+      inst(new THREE.IcosahedronGeometry(1, 0), L(0xffffff), 260 * many, (i, o) => { const [x, z] = spot(20, 220), s = 1.5 + R() * 5; o.position.set(x, height(x, z), z); o.scale.set(s, s * .7, s); o.rotation.set(R() * 3, R() * 3, 0); return col(0xd8804c).lerp(col(0xf0b47a), R()); });
+      ribbon(0x8d7a6c, 7, 58);
+    }
+    if (theme === 'snow') {
+      const pine = merge([[new THREE.ConeGeometry(.5, .8, 7), 0, .6, 0, 0x3a7f78], [new THREE.ConeGeometry(.4, .7, 7), 0, 1.0, 0, 0x5f9f9a], [new THREE.ConeGeometry(.28, .6, 7), 0, 1.4, 0, 0xf4fbff]]);
+      inst(pine, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 1300 * many, (i, o) => { const [x, z] = spot(26, 250), h = height(x, z); if (h < floor + 5 || fbm(x / 60 + 5, z / 60, 2) < .4) return false; const s = 6 + R() * 6; o.position.set(x, h - .5, z); o.scale.setScalar(s); });
+      inst(new THREE.CylinderGeometry(1, 1.1, 1, 7), L(0xffffff), 260 * many, (i, o) => { const [x, z] = spot(10, 260); if (height(x, z) > floor - 3) return false; const s = 4 + R() * 16; o.position.set(x, floor + .3, z); o.scale.set(s, 1.6 + R() * 1.5, s * (.6 + R() * .6)); o.rotation.y = R() * 6; return col(0xffffff).lerp(col(0xbfe4f7), R()); });
+      inst(new THREE.ConeGeometry(1, 1, 5).translate(0, .4, 0), L(0xffffff), 40 * many, (i, o) => { const [x, z] = spot(50, 280); if (height(x, z) > floor - 3) return false; const s = 10 + R() * 18; o.position.set(x, floor, z); o.scale.set(s, s * (.8 + R() * .9), s * .8); o.rotation.set((R() - .5) * .3, R() * 6, (R() - .5) * .3); return col(0xe8f6ff).lerp(col(0x9fd4f2), R()); });
     }
     if (theme === 'city') {
       const win = tex(canvas(128, 256, (g, w, h) => { g.fillStyle = '#2a1c58'; g.fillRect(0, 0, w, h); const q = rng(99); for (let y = 0; y < 16; y++) for (let x = 0; x < 8; x++) { const r = q(); g.fillStyle = r < .38 ? '#3a2a70' : r < .6 ? '#ffd98a' : r < .74 ? '#ff8ad0' : r < .88 ? '#7fe9ff' : '#fff3d6'; g.globalAlpha = r < .38 ? 1 : .55 + q() * .45; g.fillRect(x * 16 + 3, y * 16 + 3, 10, 9); g.globalAlpha = 1; } }));
       const pos = [], uv = [], cl = [], idx = [], neon = [0xff4fb0, 0x38e1ff, 0xb78bff, 0xffd24a].map(col);
       const quad = (a, b, c, d, u, v, k) => { const n = pos.length / 3; pos.push(...a, ...b, ...c, ...d); uv.push(0, 0, u, 0, u, v, 0, v); for (let i = 0; i < 4; i++) cl.push(k.r, k.g, k.b); idx.push(n, n + 1, n + 2, n, n + 2, n + 3); };
       const boxes = [], tint = new THREE.Color();
-      for (let i = 0; i < 640; i++) {
+      for (let i = 0; i < 640 * many; i++) {
         const [x, z] = spot(38, 330), q = info(x, z), w = 12 + R() * 18, d = 12 + R() * 18; if (q.d < Math.max(w, d) * .75 + 26) continue;
         const top = Math.min(q.F.y - 30 + R() * 50 + Math.max(0, q.d - 60) * .35, floor + 190), h = top - floor; if (h < 15) continue; tint.setHSL(.72 + R() * .12, .4, .55 + R() * .3);
         const X = x - w / 2, Z = z - d / 2, a = floor, b = top, U = w / 20, W = d / 20, V = h / 40;
@@ -196,14 +217,15 @@ export function buildWorld(theme, track, seed = 1) {
       for (const [c, off] of [[0xff6ad0, 34], [0x49e3ff, -40]]) ribbon(c, 5, off, true);
     }
   }
-  if (track.land) country({ theme, T, track, G, R, inst, merge, mat: L, texture: (w, h, f) => tex(canvas(w, h, f)) });
+  if (track.land) country({ theme, T, track, G, R, inst, merge, many, mat: L, texture: (w, h, f) => tex(canvas(w, h, f)) });
   if (theme === 'space') {
     for (let v = 0; v < 3; v++) {
       const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = .72 + noise(x * 1.6 + v * 7 + 9, y * 1.6 + z * 1.3 + 9) * .62; p.setXYZ(i, x * k, y * k * .85, z * k); } g.computeVertexNormals();
-      inst(g, L(0xffffff), 150, (i, o) => { const F = S[Math.floor(R() * S.length)], a = R() * 6.28, d = 20 + R() * R() * 190, s = 1 + R() * R() * 9; if (d < s + 17) return false; o.position.set(F.x + F.r[0] * Math.cos(a) * d, F.y + Math.sin(a) * d * .8 - 4, F.z + F.r[2] * Math.cos(a) * d); o.scale.setScalar(s); o.rotation.set(R() * 6, R() * 6, R() * 6); return col(0xe9e6f2).lerp(col([0xf0c6e4, 0xbfc9f2, 0xd9d4de][i % 3]), R()); });
+      inst(g, L(0xffffff), 150 * many, (i, o) => { const F = S[Math.floor(R() * S.length)], a = R() * 6.28, d = 20 + R() * R() * 190, s = 1 + R() * R() * 9; if (d < s + (F.s < 260 ? 45 : 17)) return false; o.position.set(F.x + F.r[0] * Math.cos(a) * d, F.y + Math.sin(a) * d * .8 - 4, F.z + F.r[2] * Math.cos(a) * d); o.scale.setScalar(s); o.rotation.set(R() * 6, R() * 6, R() * 6); return col(0xe9e6f2).lerp(col([0xf0c6e4, 0xbfc9f2, 0xd9d4de][i % 3]), R()); });
     }
-    const E = S[S.length - 1], mid = S[Math.floor(S.length / 2)];
-    for (const [F, sx, y, r, c, rc] of [[S[0], -330, 60, 90, 0xff9a62, 0xffd9a0], [mid, 340, 40, 120, 0x5ad1c8, 0], [E, -260, 90, 110, 0xb77bff, 0xffc4f0]]) {
+    const kinds = [[60, 90, 0xff9a62, 0xffd9a0], [40, 120, 0x5ad1c8, 0], [90, 110, 0xb77bff, 0xffc4f0]], n = Math.max(3, Math.round(S.length / 1400));
+    for (let i = 0; i < n; i++) {
+      const F = S[Math.round(i / (n - 1) * (S.length - 1))], sx = i % 2 ? 330 : -300, [y, r, c, rc] = kinds[i % 3];
       const p = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 20), new THREE.MeshLambertMaterial({ color: c, fog: false })); G.add(p);
       for (let out = sx, k = 0; k < 40; k++, out += Math.sign(sx) * 25) { p.position.set(F.x + F.r[0] * out + F.f[0] * 480, F.y + y, F.z + F.r[2] * out + F.f[2] * 480); if (!coarse.some(q => Math.hypot(q.x - p.position.x, q.y - p.position.y, q.z - p.position.z) < r * (rc ? 1.95 : 1) + 130)) break; } // never in the way of the road
       if (rc) { const q = new THREE.Mesh(new THREE.RingGeometry(r * 1.35, r * 1.95, 48), new THREE.MeshBasicMaterial({ color: rc, side: THREE.DoubleSide, transparent: true, opacity: .65, fog: false })); q.position.copy(p.position); q.rotation.set(1.25, .35, 0); G.add(q); }
@@ -230,12 +252,12 @@ export function buildWorld(theme, track, seed = 1) {
       if (i - last <= 6 && last >= 0) idx.push(n - 3, n - 2, n, n, n - 2, n + 1, n - 2, n - 1, n + 1, n + 1, n - 1, n + 2); last = i;
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
-    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x123a2c, transparent: true, opacity: .42, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); m.renderOrder = 1; G.add(m);
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: theme === 'snow' ? 0x3a5a86 : theme === 'desert' ? 0x5a2f1c : 0x123a2c, transparent: true, opacity: .42, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); m.renderOrder = 1; G.add(m);
   }
 
   // birds: little flocks that sit on the track and scatter when you come by
   let birds = null;
-  if (theme === 'coast' || track.land) {
+  if (theme !== 'city' && theme !== 'space') {
     const white = new THREE.MeshLambertMaterial({ color: theme === 'desert' ? 0x6a4a3a : 0xffffff, flatShading: true, side: THREE.DoubleSide, emissive: theme === 'desert' ? 0 : 0x667788 }), N = 15;
     const body = new THREE.ConeGeometry(.16, 1.1, 5).rotateX(-Math.PI / 2), wg = new THREE.BufferGeometry();
     wg.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, -.28, 0, 0, .25, .75, .05, -.12, .75, .05, -.12, 0, 0, .25, .72, .05, .22, .75, .05, -.12, .72, .05, .22, 1.35, 0, .3], 3)); wg.computeVertexNormals();
@@ -267,7 +289,7 @@ export function buildWorld(theme, track, seed = 1) {
     update(dt, camera, car, focus) {
       sky.position.copy(camera.position); const t = 68 / 2048; // snap so shadow edges don't crawl
       sun.target.position.set(Math.round(focus.x / t) * t, Math.round(focus.y / t) * t, Math.round(focus.z / t) * t); sun.position.copy(sun.target.position).addScaledVector(dirV, 80);
-      birds?.(dt, car);
+      near(car.s || 0); birds?.(dt, car);
     },
   };
 }

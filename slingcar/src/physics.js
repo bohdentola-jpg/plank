@@ -89,6 +89,7 @@ const II = [1 / 1.6, 1 / 1.7, 1 / .62];
 // The shot, copied from the recording: the band takes BAND seconds to throw the car at SHOT[0] + SHOT[1] * v0 m/s, almost flat,
 // and it keeps that speed until it lands. Landing scrubs it down to v0, which is what the sling level is really worth.
 const BAND = .17, SHOT = [11.2 * UNIT, .77], RISE = 2.2 * UNIT, KEEP = .2, FADE = .3;
+const shot = v0 => Math.max(SHOT[0] + SHOT[1] * v0, v0 * 1.03); // a very strong sling still throws as fast as it promises
 export const PACE = 1.2;             // the whole drive runs this much faster than the recording
 const GRASS = 9;                    // extra rolling resistance off the road
 const LIFT = 5 * UNIT, DIVE = 8 * UNIT, TILT = .62, SOFT = 5;        // stick up/down in the air: float, drop, nose angle; hardest landing the springs feel
@@ -99,7 +100,7 @@ export class Car {
     this.p = [0, 0, 0]; this.q = [0, 0, 0, 1]; this.v = [0, 0, 0]; this.w = [0, 0, 0];
     this.X = [1, 0, 0]; this.Y = [0, 1, 0]; this.Z = [0, 0, 1];
     this.list = []; this.hit = {}; this.caps = [];
-    this.stat = { v0: 12, roll: 1.5, drag: .0006, air: 8 };
+    this.stat = { v0: 12, roll: 1.5, drag: .0006, air: 8, grip: 46 };
     this.reset();
   }
   reset(back = 0, side = 0) {
@@ -108,7 +109,7 @@ export class Car {
     this.p = [0, 1, 2].map(i => [F.x, F.y, F.z][i] + F.f[i] * k + F.r[i] * side + F.u[i] * REST);
     this.setAxes(F.r, F.u, F.f.map(c => -c));
     this.v = [0, 0, 0]; this.w = [0, 0, 0]; this.t = 0; this.acc = 0; this.pull = 0; this.active = false; this.launched = false;
-    this.grounded = 0; this.airT = 0; this.best = 0; this.bestT = 0; this.slowT = 0; this.over = null; this.comp = [0, 0, 0, 0]; this.spin = 0; this.steer = 0; this.tilt = 0; this.burst = 0; this.lob = false; this.landT = 0; this.tumble = false;
+    this.grounded = 0; this.airT = 0; this.holes = 0; this.best = 0; this.bestT = 0; this.slowT = 0; this.over = null; this.comp = [0, 0, 0, 0]; this.spin = 0; this.steer = 0; this.tilt = 0; this.burst = 0; this.lob = false; this.landT = 0; this.tumble = false;
     this.ev = { impact: 0, scrape: 0, hit: 0, sx: 0, sy: 0, sz: 0 }; this.idx = T.indexAt(-back);
     this.below = -REST; this.lat = side; this.s = -back; this.F = F;
   }
@@ -130,7 +131,7 @@ export class Car {
   launch(pull, power, aim = 0) {
     this.active = true; this.bestT = this.t; this.pull = pull; this.v0 = this.stat.v0 * power; this.pushed = 0; this.bandT = 0;
     const F = this.track.samples[this.idx]; this.dir = F.f.map((c, i) => c * Math.cos(aim) + F.r[i] * Math.sin(aim)); this.rise = RISE * power;
-    const Q = this.track.samples[this.track.indexAt(0)]; this.out = this.safeShot((SHOT[0] + SHOT[1] * this.stat.v0) * power, Q.y, this.rise, 0);
+    const Q = this.track.samples[this.track.indexAt(0)]; this.out = this.safeShot(shot(this.stat.v0) * power, Q.y, this.rise, 0);
   }
   whip(dt) { // on the band: shoots along the deck and lifts a touch at the posts
     this.bandT = Math.min(BAND, this.bandT + dt); const u = this.bandT / BAND, L = this.pull, m1 = this.out * BAND / L, a = Math.atan2(this.rise, this.out) * u * u * u, d = this.dir, was = this.pushed;
@@ -221,7 +222,7 @@ export class Car {
       const l0 = Math.hypot(nx, ny, nz) || 1, vn = (v[0] * nx + v[1] * ny + v[2] * nz) / l0; // long-travel springs: a hard drop ends in a squat, not a tumble
       if (this.airT > .15 && vn < -SOFT) { const k = (-SOFT - vn) / l0; v[0] += nx * k; v[1] += ny * k; v[2] += nz * k; w[0] *= .4; w[1] *= .4; w[2] *= .4; }
       if (!front || this.landT > 0) { this.landT -= dt; const k = X[0] * w[0] + X[1] * w[1] + X[2] * w[2], q = k * Math.min(1, dt * 14); w[0] -= X[0] * q; w[1] -= X[1] * q; w[2] -= X[2] * q; } // no pitching over an edge or after a big landing
-      this.airT = 0; if (this.lob) { // touchdown: most of the extra goes at once, the rest while the tyres bite
+      this.airT = 0; this.holes = 0; if (this.lob) { // touchdown: most of the extra goes at once, the rest while the tyres bite
         this.lob = false; this.landT = .4; const h = this.speed, x = Math.max(0, h - this.v0), k = (this.v0 + x * KEEP) / h; if (x) { v[0] *= k; v[1] *= k; v[2] *= k; } this.burst = this.scrub = x * KEEP;
       } else if (s < track.openS && sp > this.v0 && !(this.burst > .05)) { const k = Math.max(this.v0, sp - 50 * dt) / sp; v[0] *= k; v[1] *= k; v[2] *= k; } // a weak shot rolls down the first drop but gains nothing from it
       const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
@@ -231,7 +232,8 @@ export class Car {
       const vf = v[0] * fx + v[1] * fy + v[2] * fz, vr = v[0] * rx + v[1] * ry + v[2] * rz, back = vf < -.5 ? -1 : 1;
       // steering: yaw rate, limited by a comfortable cornering force
       const err = Math.asin(clamp(F.f[0] * rx + F.f[1] * ry + F.f[2] * rz, -1, 1)); // + = track goes right of our nose
-      const want = (st * Math.min(1.9, 46 / Math.max(6, Math.abs(vf))) * clamp(Math.abs(vf) / 4, 0, 1) + (1 - Math.abs(st) * .85) * clamp(err * 2, -.55, .55)) * -1 * back;
+      const N = track.samples[Math.min(track.samples.length - 1, this.idx + 8)], curve = Math.abs(N.f[0] * F.f[2] - N.f[2] * F.f[0]) / Math.max(1, N.s - F.s); // a car too fast for a bend still gets round it
+      const want = (st * Math.min(1.9, Math.max(stat.grip / Math.max(6, Math.abs(vf)), 2 * curve * Math.abs(vf))) * clamp(Math.abs(vf) / 4, 0, 1) + (1 - Math.abs(st) * .85) * clamp(err * 2, -.55, .55)) * -1 * back;
       const wn = w[0] * nx + w[1] * ny + w[2] * nz, k = (want - wn) * Math.min(1, dt * 13); w[0] += nx * k; w[1] += ny * k; w[2] += nz * k;
       // tyres turn sideways motion into forward motion
       const keep = vr * Math.min(1, dt * 7.5), before = Math.hypot(vf, vr), after = Math.hypot(vf, vr - keep);
@@ -257,9 +259,11 @@ export class Car {
         const A = track.samples[Math.min(track.samples.length - 1, this.idx + Math.round(sp * .5))], off = (A.x - p[0]) * F.r[0] + (A.z - p[2]) * F.r[2] - side * .5;
         const b = clamp(off * 1.2, -7, 7) * (1 - Math.abs(st) * .7) * dt; v[0] += F.r[0] * b; v[2] += F.r[2] * b;
       }
-      if (!F.solid && !this.lob && !this.tumble && (this.n & 3) === 0) { // just about to clip the far edge: help the car over it
-        let b = this.idx; const S = track.samples; while (b < S.length - 1 && !S[b].solid && b < this.idx + 12) b++; const h = Math.hypot(v[0], v[2]), t = (S[b].s - s) / h;
-        if (S[b].solid && h > 12 && t > .01) { const miss = S[b].y + REST + .12 - (p[1] + v[1] * t - G / 2 * t * t); if (miss > 0 && miss < 1.1) v[1] += Math.min(miss / t, 200 * dt); }
+      if (!F.solid) { if (!(this.holes & 1)) this.holes++; } else if (this.holes & 1) this.holes++; // 2 = flew on over the landing
+      if (!F.solid && !this.lob && !this.tumble && (this.n & 3) === 0) { // just about to clip the far edge: help the car over it. Much more so if it was so fast that it flew clean over the landing and into the next hole
+        const far = this.holes > 2;
+        let b = this.idx; const S = track.samples; while (b < S.length - 1 && !S[b].solid && b < this.idx + (far ? 60 : 12)) b++; const h = Math.hypot(v[0], v[2]), t = (S[b].s - s) / h;
+        if (S[b].solid && h > 12 && t > .01) { const miss = S[b].y + REST + .12 - (p[1] + v[1] * t - G / 2 * t * t); if (miss > 0 && miss < (far ? 5 : 1.1)) v[1] += Math.min(miss / t, 200 * dt); }
       }
       // nose up floats on the air and costs a little speed, nose down drops
       v[1] += (tl > 0 ? tl * LIFT * clamp(Math.hypot(v[0], v[2]) / 17, 0, 1) * clamp(1.7 - this.airT * .5, .2, 1) : tl * DIVE) * (this.lob ? .3 : 1) * dt;
@@ -310,7 +314,7 @@ export class Car {
           const ex = x - c[0] - dx * h, ey = y - c[1] - dy * h, ez = z - c[2] - dz * h, r = c[6] + BR[i];
           if (ex * ex + ey * ey + ez * ez > r * r) continue;
           // arcade hit: lose a chunk of speed, get shoved the way the bar moves, never a dead stop
-          const sg = Math.sign(c[8]) || 1, sv = .8; v[0] = v[0] * sv + c[7][0] * sg * 4.5; v[2] = v[2] * sv + c[7][2] * sg * 4.5; v[1] = Math.max(v[1] * sv, 0) + 4.2;
+          const sg = Math.sign(c[8]) || 1, sv = track.bump, shove = 1.8 + 13.5 * (1 - sv); v[0] = v[0] * sv + c[7][0] * sg * shove; v[2] = v[2] * sv + c[7][2] * sg * shove; v[1] = Math.max(v[1] * sv, 0) + 4.2;
           const sd = this.lat > 0 ? 1 : -1; w[0] += F.f[0] * 1.6 * sd; w[1] += sg * 1.5; w[2] += F.f[2] * 1.6 * sd;
           o.cool = this.t + .9; o.kick = this.t; ev.hit = sp; ev.sx = x - ex; ev.sy = y - ey; ev.sz = z - ez; done = true;
         }

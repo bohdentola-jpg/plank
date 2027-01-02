@@ -8,10 +8,11 @@ const LOOK = { // ground: light, lighter, darker, steep slopes, river banks, bes
   hills: { c: [0x86d048, 0xaee35c, 0x5fb63c, 0xa58b5c, 0xe9d99c, 0xb9c46a], dot: '#4f9f33' },
   forest: { c: [0xa9b643, 0xd2b649, 0x8a9a38, 0x94714a, 0xd9c48a, 0xc0a65a], dot: '#8a6a25' },
   desert: { c: [0xeeb06a, 0xf6c988, 0xdb9350, 0xb9633a, 0xe3a566, 0xe2b37c], dot: '#c47f43' },
+  blossom: { c: [0x8fd468, 0xbbe57f, 0x67bf52, 0xa98f72, 0xeedfbe, 0xd9d39a], dot: '#58a845' },
   snow: { c: [0xf6fbff, 0xe6f1fb, 0xc8dbee, 0x8fa5be, 0xd5e6f2, 0xdfe9f4], dot: '#c3d8ec' },
 };
 
-export function country({ theme, T, track, G, R, inst, merge, mat, texture }) {
+export function country({ theme, T, track, G, R, inst, merge, many, mat, texture }) {
   const land = track.land, look = LOOK[theme], P = look.c.map(col), line = land.line, n = land.pos.length / 3;
 
   // ---- the ground itself
@@ -47,19 +48,19 @@ export function country({ theme, T, track, G, R, inst, merge, mat, texture }) {
   const wood = (p, k) => fbm(p.x / 70 + 5, p.z / 70, 2) > k, big = () => .75 + R() * .6, turn = o => { o.rotation.y = R() * 6.28; };
   const place = (o, p, s, sy = s) => { o.position.set(p.x, p.y - .25, p.z); o.scale.set(s, sy, s); turn(o); };
   const grow = (geo, near, far, count, size, k, tint) => { // the ones close to the road throw shadows
-    for (const [a, b, share, cast] of [[near, near + 26, .3, true], [near + 26, far, .7, false]]) inst(geo, mat(0xffffff, { vertexColors: true }), Math.round(count * share), (i, o) => { const p = spot(a, b); if (!p || !wood(p, k)) return false; const s = size * big(); place(o, p, s, s * (.9 + R() * .35)); return tint(); }, cast);
+    for (const [a, b, share, cast] of [[near, near + 26, .3, true], [near + 26, far, .7, false]]) inst(geo, mat(0xffffff, { vertexColors: true }), Math.round(count * share * many), (i, o) => { const p = spot(a, b); if (!p || !wood(p, k)) return false; const s = size * big(); place(o, p, s, s * (.9 + R() * .35)); return tint(); }, cast);
   };
   const mixc = (a, b) => () => col(a).lerp(col(b), R()), pick = (...list) => () => col(list[Math.floor(R() * list.length)]);
   const trunk = (r, h, k = 0x8a5a36) => [new THREE.CylinderGeometry(r * .8, r, h, 5), 0, h / 2, 0, k];
   const round = merge([trunk(.09, .5), [new THREE.IcosahedronGeometry(.46, 1).scale(1, .92, 1), 0, .88, 0, 0xffffff], [new THREE.IcosahedronGeometry(.32, 0), .24, .68, .12, 0xe6eed6], [new THREE.IcosahedronGeometry(.3, 0), -.25, .74, -.08, 0xf2f7e4]]);
   const pine = (tip = 0xffffff, k = 0xdfeadd) => merge([trunk(.08, .4), [new THREE.ConeGeometry(.5, .72, 7), 0, .62, 0, k], [new THREE.ConeGeometry(.4, .64, 7), 0, .98, 0, k], [new THREE.ConeGeometry(.28, .58, 7), 0, 1.34, 0, tip]]);
   const bush = merge([[new THREE.IcosahedronGeometry(.5, 1).scale(1, .8, 1), 0, .3, 0, 0xffffff], [new THREE.IcosahedronGeometry(.36, 0), .42, .2, .15, 0xe2ecd4]]);
-  const rock = new THREE.IcosahedronGeometry(1, 0), rocks = (count, a, b, near = 11) => inst(rock, mat(0xffffff), count, (i, o) => { const p = spot(near, 190); if (!p) return false; const s = .5 + R() * R() * 3.4 * (p.d > 24 ? 1.6 : .7); o.position.set(p.x, p.y, p.z); o.scale.set(s, s * .7, s); o.rotation.set(R() * 3, R() * 3, 0); return col(a).lerp(col(b), R()); }, true);
+  const rock = new THREE.IcosahedronGeometry(1, 0), rocks = (count, a, b, near = 11) => inst(rock, mat(0xffffff), count * many, (i, o) => { const p = spot(near, 190); if (!p) return false; const s = .5 + R() * R() * 3.4 * (p.d > 24 ? 1.6 : .7); o.position.set(p.x, p.y, p.z); o.scale.set(s, s * .7, s); o.rotation.set(R() * 3, R() * 3, 0); return col(a).lerp(col(b), R()); }, true);
   const tuft = merge([[new THREE.ConeGeometry(.09, .7, 3), 0, .3, 0, 0xffffff], [new THREE.ConeGeometry(.08, .55, 3).rotateZ(.45), -.16, .24, .05, 0xe8f0d8], [new THREE.ConeGeometry(.08, .55, 3).rotateZ(-.45), .16, .24, -.05, 0xe8f0d8]]);
-  const tufts = (count, a, b) => inst(tuft, mat(0xffffff, { vertexColors: true }), count, (i, o) => { const p = spot(6.2, 34); if (!p) return false; place(o, p, 1 + R() * 1.1); o.position.y = p.y; return col(a).lerp(col(b), R()); });
-  const flowers = (count, ...list) => inst(new THREE.IcosahedronGeometry(.2, 0).translate(0, .3, 0), mat(0xffffff), count, (i, o) => { const p = spot(6.4, 40); if (!p || noise(p.x / 9, p.z / 9) < .52) return false; place(o, p, .8 + R() * .7); o.position.y = p.y; return col(list[Math.floor(noise(p.x / 14 + 50, p.z / 14) * 3.999 * list.length / 4)]); });
+  const tufts = (count, a, b) => inst(tuft, mat(0xffffff, { vertexColors: true }), count * many, (i, o) => { const p = spot(6.2, 34); if (!p) return false; place(o, p, 1 + R() * 1.1); o.position.y = p.y; return col(a).lerp(col(b), R()); });
+  const flowers = (count, ...list) => inst(new THREE.IcosahedronGeometry(.2, 0).translate(0, .3, 0), mat(0xffffff), count * many, (i, o) => { const p = spot(6.4, 40); if (!p || noise(p.x / 9, p.z / 9) < .52) return false; place(o, p, .8 + R() * .7); o.position.y = p.y; return col(list[Math.floor(noise(p.x / 14 + 50, p.z / 14) * 3.999 * list.length / 4)]); });
   const houses = (count, walls, roofs) => {
-    const H = []; for (let i = 0; i < count * 12 && H.length < count; i++) { const p = spot(30, 150); if (!p || H.some(h => Math.hypot(h.x - p.x, h.z - p.z) < 20)) continue; const s = 7 + R() * 4, h = .5, flat = Math.max(...[[h, h], [-h, h], [h, -h], [-h, -h]].map(([a, b]) => Math.abs(land.height(p.x + a * s * 1.3, p.z + b * s * 1.3) - p.y))); if (flat < 3) H.push({ ...p, s, r: R() * 6.28 }); }
+    count *= many; const H = []; for (let i = 0; i < count * 12 && H.length < count; i++) { const p = spot(30, 150); if (!p || H.some(h => Math.hypot(h.x - p.x, h.z - p.z) < 20)) continue; const s = 7 + R() * 4, h = .5, flat = Math.max(...[[h, h], [-h, h], [h, -h], [-h, -h]].map(([a, b]) => Math.abs(land.height(p.x + a * s * 1.3, p.z + b * s * 1.3) - p.y))); if (flat < 3) H.push({ ...p, s, r: R() * 6.28 }); }
     if (!H.length) return; const put = (i, o) => { const h = H[i]; o.position.set(h.x, h.y - 2.4, h.z); o.rotation.y = h.r; o.scale.set(h.s * 1.25, h.s, h.s); };
     const gable = new THREE.BufferGeometry(); gable.setAttribute('position', new THREE.Float32BufferAttribute([-.58, .95, .6, .58, .95, .6, .58, 1.5, 0, -.58, .95, .6, .58, 1.5, 0, -.58, 1.5, 0, .58, .95, -.6, -.58, .95, -.6, -.58, 1.5, 0, .58, .95, -.6, -.58, 1.5, 0, .58, 1.5, 0, .58, .95, .6, .58, .95, -.6, .58, 1.5, 0, -.58, .95, -.6, -.58, .95, .6, -.58, 1.5, 0], 3)); gable.computeVertexNormals();
     const pane = 0x6d9fc4, body = merge([[new THREE.BoxGeometry(1, 1, 1), 0, .5, 0, 0xffffff], [new THREE.BoxGeometry(.18, .42, .02), 0, .46, .505, 0x8a5a36], [new THREE.BoxGeometry(.18, .2, .02), -.3, .62, .505, pane], [new THREE.BoxGeometry(.18, .2, .02), .3, .62, .505, pane], [new THREE.BoxGeometry(.18, .2, .02), -.3, .62, -.505, pane], [new THREE.BoxGeometry(.18, .2, .02), .3, .62, -.505, pane]]);
@@ -77,7 +78,13 @@ export function country({ theme, T, track, G, R, inst, merge, mat, texture }) {
     grow(round, 17, 330, 900, 7.5, .46, mixc(0x3f9f3f, 0x8ccf4a)); grow(pine(), 20, 330, 520, 8.5, .5, mixc(0x2f8a4a, 0x57a84a));
     grow(bush, 12, 90, 240, 2.6, .36, mixc(0x4fae3f, 0x93d04f)); rocks(90, 0xb9b4a6, 0xd9d4c4); tufts(900, 0x58ab38, 0xa6df58); flowers(900, 0xffffff, 0xffe14d, 0xff7fb0, 0xfff3c0);
     houses(26, [0xfffaf0, 0xfff1d8, 0xf3e6d2], [0xe2604a, 0xd98a3f, 0x5a93c4]); fence(5.5, 0xffffff);
-    const bale = new THREE.CylinderGeometry(1, 1, 1.5, 12).rotateZ(Math.PI / 2); inst(bale, mat(0xffffff), 50, (i, o) => { const p = spot(16, 90); if (!p || wood(p, .5)) return false; place(o, p, 1.35); o.position.y = p.y + 1.1; return col(0xf0cf6a).lerp(col(0xd9ac48), R()); }, true);
+    const bale = new THREE.CylinderGeometry(1, 1, 1.5, 12).rotateZ(Math.PI / 2); inst(bale, mat(0xffffff), 50 * many, (i, o) => { const p = spot(16, 90); if (!p || wood(p, .5)) return false; place(o, p, 1.35); o.position.y = p.y + 1.1; return col(0xf0cf6a).lerp(col(0xd9ac48), R()); }, true);
+  }
+  if (theme === 'blossom') {
+    const pink = pick(0xffa9cb, 0xff8cb8, 0xffc4da, 0xffe3ee, 0xf78fc0);
+    grow(round, 15, 320, 1300, 8, .36, pink); grow(pine(), 24, 330, 380, 9.5, .54, mixc(0x3f9a5c, 0x6fb85a));
+    grow(bush, 11, 90, 280, 2.4, .34, pick(0xff9cc4, 0x6fc24f, 0xffd0e2)); rocks(110, 0xb5b2b4, 0xded9dc); tufts(900, 0x62b548, 0xaee06a); flowers(1300, 0xffffff, 0xff8ab8, 0xffc6dd, 0xc79bff);
+    houses(22, [0xfffaf4, 0xfdeee6], [0x4a5f8c, 0x3f7f86, 0xc9566b]); fence(5.5, 0xd8584a);
   }
   if (theme === 'forest') {
     const leaf = pick(0xe8792c, 0xf0a52e, 0xd2492f, 0xf4c341, 0xb9c23e, 0xe2622a);
@@ -89,15 +96,15 @@ export function country({ theme, T, track, G, R, inst, merge, mat, texture }) {
     for (let v = 0; v < 3; v++) { // banded red mesas, well away from the road
       const b = new THREE.CylinderGeometry(.74, 1, 1, 11, 7).translate(0, .5, 0), p = b.attributes.position, k4 = [0xc4562e, 0xe08a4c, 0xb04a2a, 0xeaa468].map(col), cc = [];
       for (let i = 0; i < p.count; i++) { const y = p.getY(i), a = Math.atan2(p.getZ(i), p.getX(i)), r = Math.hypot(p.getX(i), p.getZ(i)), k = r > .01 ? 1 + (noise(Math.cos(a) * 2 + v * 9 + 5, Math.sin(a) * 2 + y * 1.5 + 5) - .5) * .5 : 1; p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); const q = k4[Math.floor(y * 7.01) % 4]; cc.push(q.r, q.g, q.b); } b.setAttribute('color', new THREE.Float32BufferAttribute(cc, 3));
-      inst(b, mat(0xffffff, { vertexColors: true }), 46, (i, o) => { const w = 12 + R() * 26, p = spot(w + 34, 330); if (!p) return false; const h = 16 + R() * 34 + p.d * .22; o.position.set(p.x, p.y - 8, p.z); o.scale.set(w, h, w * (.7 + R() * .6)); turn(o); });
+      inst(b, mat(0xffffff, { vertexColors: true }), 46 * many, (i, o) => { const w = 12 + R() * 26, p = spot(w + 34, 330); if (!p) return false; const h = 16 + R() * 34 + p.d * .22; o.position.set(p.x, p.y - 8, p.z); o.scale.set(w, h, w * (.7 + R() * .6)); turn(o); });
     }
     const cactus = merge([[new THREE.CylinderGeometry(.16, .18, 1.4, 7), 0, .7, 0], [new THREE.CylinderGeometry(.1, .1, .5, 6).rotateZ(Math.PI / 2), .3, .65, 0], [new THREE.CylinderGeometry(.1, .1, .5, 6), .52, .88, 0], [new THREE.CylinderGeometry(.1, .1, .4, 6).rotateZ(Math.PI / 2), -.28, .45, 0], [new THREE.CylinderGeometry(.1, .1, .5, 6), -.46, .68, 0]]);
-    inst(cactus, mat(0xffffff), 260, (i, o) => { const p = spot(14, 170); if (!p) return false; place(o, p, 3.4 + R() * 2.6); return col(0x3f9a5c).lerp(col(0x7fb35a), R()); }, true);
+    inst(cactus, mat(0xffffff), 260 * many, (i, o) => { const p = spot(14, 170); if (!p) return false; place(o, p, 3.4 + R() * 2.6); return col(0x3f9a5c).lerp(col(0x7fb35a), R()); }, true);
     rocks(320, 0xd8804c, 0xf0b47a, 10); grow(bush, 9, 80, 200, 1.7, .3, mixc(0xa8a04a, 0x8a9a4e)); tufts(500, 0xc9a24c, 0xe6c873);
   }
   if (theme === 'snow') {
     grow(pine(0xffffff, 0x6fa79b), 17, 330, 1300, 9, .4, mixc(0xcfe4e2, 0xffffff)); rocks(160, 0xdbe7f2, 0xa9bdd2); grow(bush, 11, 90, 200, 2, .36, mixc(0xffffff, 0xdcecf8));
-    inst(new THREE.ConeGeometry(1, 1, 5).translate(0, .4, 0), mat(0xffffff), 46, (i, o) => { const p = spot(60, 320); if (!p) return false; const s = 6 + R() * 14; o.position.set(p.x, p.y - 2, p.z); o.scale.set(s, s * (.9 + R() * .9), s * .8); o.rotation.set((R() - .5) * .3, R() * 6, (R() - .5) * .3); return col(0xe8f6ff).lerp(col(0x9fd4f2), R()); });
+    inst(new THREE.ConeGeometry(1, 1, 5).translate(0, .4, 0), mat(0xffffff), 46 * many, (i, o) => { const p = spot(60, 320); if (!p) return false; const s = 6 + R() * 14; o.position.set(p.x, p.y - 2, p.z); o.scale.set(s, s * (.9 + R() * .9), s * .8); o.rotation.set((R() - .5) * .3, R() * 6, (R() - .5) * .3); return col(0xe8f6ff).lerp(col(0x9fd4f2), R()); });
     houses(12, [0xa8744a, 0x94623c], [0xf8fcff]); fence(5.5, 0xa97f5a);
   }
 }

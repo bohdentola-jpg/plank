@@ -74,8 +74,39 @@ const ROSTER = [
 // Seaside builds one car up from nothing, like the ad: bare frame, then plain panels, then the finished Supercar.
 const SUPER = ROSTER[7], PLAIN = { ...SUPER, wing: null, engine: false, skirt: false, pipes: 0, wheel: 0x3b3d44 };
 ROSTER.push({ ...PLAIN, name: 'Bare Frame', bare: true, body: 0x7c7e85, lower: 0x74767d }, { ...PLAIN, name: 'Body Panels', body: 0x9ea2a9, lower: 0x858991 });
-export const FRAME = 10, PANELS = 11;
+// More cars from the same shapes, with other paint and parts.
+const from = (id, o) => ROSTER.push({ ...ROSTER[id], ...o }) - 1;
+const LADDER = [7, 3, 4, 5, 6, 8,
+  from(5, { name: 'GT Racer', body: 0x1f8fe8, stripe: [0xff7a1c, 0, .3], wheel: 0xff9a3c, wing: 'big', number: '7', skirt: true }),
+  from(4, { name: 'Drag King', body: 0x6a1fb8, stripe: [0xffd23e, .08, .34], wheel: 0xffd23e, wing: 'gt', engine: true, pipes: 4 }),
+  from(6, { name: 'Night Wedge', body: 0x1b1d2a, lower: 0xff3d9a, wheel: 0xff3d9a, wing: 'gt' }), 9,
+  from(7, { name: 'Ice Racer', body: 0xeaf6ff, stripe: [0x38b6ff, 0, .2], lower: 0x38b6ff, wheel: 0x38b6ff, pipes: 4 }),
+  from(8, { name: 'Lava Car', body: 0x2a1410, stripe: [0xff5a1c, 0, .22], lower: 0xff5a1c, wheel: 0xffb02e }),
+  from(3, { name: 'Storm Rally', body: 0x17c3a2, stripe: [0xffffff, .07, .25], wheel: 0x23262e, wing: 'big', number: '99', engine: true }),
+  from(9, { name: 'Night Rocket', body: 0x1c2250, stripe: [0x7cf3ff, 0, .2], lower: 0x7cf3ff, wheel: 0x7cf3ff }),
+];
 export const carName = id => ROSTER[id].name;
+
+// The looks you drive through, a new one every five car levels: the base run's bare frame, its gold wheels, the plain panels
+// and the finished Supercar, then one car after the other, each on its own wheels first and on gold ones next. When the list
+// is through it starts over in other colours.
+const again = new Map(), turned = (c, h) => { if (c == null) return c; const q = new THREE.Color(c), t = {}; q.getHSL(t); return q.setHSL((t.h + h) % 1, t.s, t.l).getHex(); };
+function rung(i) {
+  const n = LADDER.length, lap = Math.floor(i / n), id = LADDER[i % n]; if (!lap) return id;
+  if (!again.has(i)) { const S = ROSTER[id], h = lap * .38; again.set(i, from(id, { name: S.name + ' ' + (lap + 1), body: turned(S.body, h), lower: turned(S.lower, h), wheel: turned(S.wheel, h), stripe: S.stripe && [turned(S.stripe[0], h), ...S.stripe.slice(1)], number: S.number && String(lap + 1) })); }
+  return again.get(i);
+}
+const FIRST = [[10, false], [10, true], [11, true]];
+// { id, gold, next: the car to look forward to, step: how many cars that is from the start }
+export function carLook(tier) {
+  const i = Math.max(0, tier - FIRST.length) >> 1, [id, gold] = tier < FIRST.length ? FIRST[tier] : [rung(i), (tier - FIRST.length) % 2 === 1], step = tier < FIRST.length ? 0 : i + 1;
+  return { id, gold, next: rung(step), step };
+}
+// four shades of a car's own colour for its banner: middle, light, lightest, dark
+export function carShades(id) {
+  const S = ROSTER[id], t = {}, good = [S.body, S.stripe?.[0], S.lower, S.wheel].find(c => { if (c == null) return false; new THREE.Color(c).getHSL(t); return t.s > .35 && t.l > .2 && t.l < .8; }); new THREE.Color(good ?? 0x4a6f96).getHSL(t);
+  return [.42, .7, .86, .24].map(l => '#' + new THREE.Color().setHSL(t.h, Math.min(t.s, .8), l).getHexString());
+}
 
 // which faces of the shell are missing on the bare frame: k = strip from the centre line (0) round to the sill (6)
 const missing = (k, z, [zf0, , , zr0]) => (k <= 2 && z > zf0 + .02 && z < zr0 - .02)                       // cabin

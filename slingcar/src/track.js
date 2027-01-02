@@ -66,7 +66,7 @@ export class Track {
     this.marks = [];
     for (const p of map.pieces) { this.marks.push(this.cur.s); this[p[0]](p[1] || {}); }
     const last = this.samples[this.samples.length - 1];
-    this.length = this.finishS - this.startS; this.metres = this.length / UNIT;
+    this.length = this.finishS - this.startS; this.metres = this.length / UNIT; this.bump = map.level > 1 ? 1 - .2 / (1 + this.metres / 1500) : .8; // speed left after hitting an obstacle: long maps have more of them
     this.endS = last.s;
     this.land = map.land ? new Land(this, map.land) : null;
     this.P = new Float32Array(this.P); this.N = new Float32Array(this.N);

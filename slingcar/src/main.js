@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { Track, UNIT } from './track.js';
-import { getMap } from './maps.js';
+import { getMap, par } from './maps.js';
 import { Car, REST } from './physics.js';
-import { buildCar, carName } from './cars.js';
+import { buildCar, carName, carLook, carShades } from './cars.js';
 import { buildSling } from './sling.js';
 import { buildWorld, trackMeshes, disposeTree, bestLine, endFlag } from './world.js';
 import { FX } from './fx.js';
@@ -13,8 +13,12 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---- save ----------------------------------------------------------------------
-const KEY = 'slingcar-save-2', START = 35, fresh = { level: 1, coins: START, sling: 1, car: 1, income: 1, best: 35, runs: 0 }; // 35 coins and a 35 m line to beat, as in the ad
-let save = { ...fresh }; try { save = { ...fresh, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { /* private mode: play without saving */ }
+const KEY = 'slingcar-save-2', fresh = { v: 3, level: 1, coins: 35, sling: 1, car: 1, income: 1, best: 35, runs: 0 }; // 35 coins and a 35 m line to beat, as in the ad
+let save = { ...fresh };
+try {
+  const old = JSON.parse(localStorage.getItem(KEY) || 'null'); if (old) save = { ...fresh, ...old };
+  if (old && !old.v && save.level > 1) { const l = par(save.level - 1); for (const k of ['sling', 'car', 'income']) save[k] = Math.max(save[k], l); save.best = 0; } // saved when every map still started from level 1: as strong as if it had carried over
+} catch { /* private mode: play without saving */ }
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { /* same */ } };
 
 // ---- scene ----------------------------------------------------------------------
@@ -26,19 +30,19 @@ let ratio = Math.min(devicePixelRatio || 1, 2), map, track, car, world, deck, sl
 function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); camera.aspect = w / h; }
 addEventListener('resize', resize); resize();
 
-const LOOKS = [[0, false], [0, true], [1, true], [2, false], [2, true]], look5 = () => LOOKS[Math.min(4, tier(save.car))], carId = () => map.cars[look5()[0]], isGold = () => look5()[1]; // a new look every 5 levels: gold wheels, second car, goal car, gold wheels again
+const wear = () => carLook(tier(save.car)); // a new look every 5 levels: gold wheels, or the next car
 
 function loadLevel() {
   if (levelGroup) { scene.remove(levelGroup); disposeTree(levelGroup); }
   map = getMap(save.level); track = new Track(map); save.best = Math.min(save.best, Math.floor(track.metres)); car = new Car(track); levelGroup = new THREE.Group(); scene.add(levelGroup);
   world = buildWorld(map.theme, track, save.level); deck = trackMeshes(track, map.theme); levelGroup.add(world.group, deck.group); scene.fog = world.fog;
-  sling = model = null; dress(); toMenu(true);
+  sling = null; dress(); toMenu(true); // the car itself stays, only the level around it is new
 }
 function dress() { // put the current upgrade looks on
-  const id = carId(), gold = isGold(), key = id + '-' + gold;
+  const { id, gold } = wear(), key = id + '-' + gold;
   if (model?.userData.key !== key) { if (model) scene.remove(model); model = buildCar(id, gold); model.userData.key = key; scene.add(model); }
   const t = tier(save.sling); if (!sling || sling.tier !== t) { if (sling) { levelGroup.remove(sling.group); disposeTree(sling.group); } sling = buildSling(t, track.samples[track.indexAt(0)]); sling.tier = t; sling.idle(); sling.fade(0); levelGroup.add(sling.group); }
-  car.stat = stats(map, save.sling, save.car);
+  car.stat = stats(save.sling, save.car);
 }
 
 // ---- menu ------------------------------------------------------------------------
@@ -48,9 +52,9 @@ const go = s => { state = s; tState = 0; queued = 0; setState(s); };
 
 function refresh() {
   const lv = { sling: save.sling, car: save.car, income: save.income };
-  for (const k in lv) { const price = cost(k, lv[k], save.level); updateCard(k, { level: lv[k], price, poor: save.coins < price, max: lv[k] >= MAX, extra: k === 'income' ? gainText() : '' }); }
-  const goal = map.cars[map.cars.length - 1]; $('coins').textContent = fmt(shownCoins); $('carName').textContent = carName(goal); drawGauge(map.kmh); map.banner.forEach((c, i) => $('banner').style.setProperty('--c' + i, c));
-  updatePictures({ goal, gold: isGold(), slingTier: tier(save.sling), incomeTier: tier(save.income) });
+  for (const k in lv) { const price = cost(lv[k]); updateCard(k, { level: lv[k], price, poor: save.coins < price, max: lv[k] >= MAX, extra: k === 'income' ? gainText() : '' }); }
+  const { gold, next: goal, step } = wear(); $('coins').textContent = fmt(shownCoins); $('carName').textContent = carName(goal); $('carName').style.fontSize = `calc(var(--u) * ${Math.min(4.1, 37 / carName(goal).length)})`; drawGauge(300 + step * 20); carShades(goal).forEach((c, i) => $('banner').style.setProperty('--c' + i, c));
+  updatePictures({ goal, gold, slingTier: tier(save.sling), incomeTier: tier(save.income) });
 }
 const gainText = () => 'x' + incomeMul(save.income).toFixed(1).replace(/\.0$/, '');
 function toMenu(cut) {
@@ -58,14 +62,14 @@ function toMenu(cut) {
   car.reset(back, 0); refresh(); go('menu'); if (cut) { sling.idle(); slingShow = 0; sling.fade(0); cam.snap = true; }
 }
 function buy(k) {
-  if (state !== 'menu' || busy) return; const price = cost(k, save[k], save.level), el = $('card-' + k);
+  if (state !== 'menu' || busy) return; const price = cost(save[k]), el = $('card-' + k);
   if (save[k] >= MAX || save.coins < price) { play(el, 'nope'); return; }
-  const was = tier(save[k]), old = carId(), wheels = isGold(); save.coins -= price; shownCoins = save.coins; save[k]++; store(); dress(); play(el, 'pop');
+  const was = tier(save[k]), old = wear().id; save.coins -= price; shownCoins = save.coins; save[k]++; store(); dress(); play(el, 'pop');
   const P = model.position;
   if (k === 'sling') { slingFlash = 1; sling.idle(); for (const s of [-1, 1]) fx.plus(s * 2.75, .7, .2, 9, 1.1); fx.flash(1.6, 1.2, -2.2); } else { hop = 1; fx.plus(P.x, P.y + .5, P.z, 10, 1.5); fx.flash(P.x, P.y + 1, P.z, .6); }
   if (tier(save[k]) > was) { // every fifth level: new look
     fx.confetti(P.x, P.y + 1, P.z, 110, 9); if (k === 'car') spinMenu = 1;
-    toast(k === 'car' ? (carId() !== old ? carName(carId()).toUpperCase() + '!' : isGold() !== wheels ? 'GOLD WHEELS!' : 'FASTER CAR!') : k === 'sling' ? 'NEW SLINGSHOT!' : 'MORE MONEY!');
+    toast(k === 'car' ? (wear().id !== old ? carName(wear().id).toUpperCase() + '!' : 'GOLD WHEELS!') : k === 'sling' ? 'NEW SLINGSHOT!' : 'MORE MONEY!');
   }
   refresh();
 }
@@ -118,22 +122,23 @@ const quitRun = () => { if (!car.over) car.over = 'quit'; endRun(); };
 let steps = [], record = false, panelOpen = false;
 function endRun() {
   if (state !== 'run') return; stick.end(); const d = Math.floor(car.dist), win = car.over === 'win'; record = d > save.best; save.best = Math.max(save.best, d);
-  earned = win ? 0 : payout(d, save.income); save.coins += earned; store(); go('over'); panelOpen = false; $('dist').lastElementChild.textContent = d + 'm';
-  if (win) { steps = [[1.1, () => openPanel(true)]]; return; }
+  earned = payout(d, save.income); save.coins += earned; if (win) Object.assign(save, { level: save.level + 1, best: 0 }); store(); go('over'); panelOpen = false; $('dist').lastElementChild.textContent = d + 'm'; // upgrades and coins stay with you
+  if (win) { steps = [[1, showGain], [1.85, showCoins], [2.7, () => openPanel(true)]]; return; }
   if (!endAt) endAt = groundSpot(); flag.plant(endAt.base, endAt.yaw); party();
   const r = record ? 2.6 : 0; steps = [[.2, party], [.45, party], ...(record ? [[.85, () => play($('record'), 'go')]] : []), [1.1 + r, showGain], [1.95 + r, showCoins], [3.1 + r, () => openPanel(false)]];
 }
 function party() { const c = camera.position, f = new THREE.Vector3(), r = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion); camera.getWorldDirection(f); const w = Math.min(4.5, 8 * Math.tan(camera.fov * Math.PI / 360) * camera.aspect); for (const s of [-1, 1]) fx.confetti(c.x + f.x * 8 + r.x * w * s, c.y + f.y * 8 + 1.6, c.z + f.z * 8 + r.z * w * s, 75, 4.2, .5); }
 function showGain() { const c = $('gain').firstElementChild; c.getContext('2d').drawImage($('pic-income'), 0, 0); $('gain').lastElementChild.textContent = gainText(); play($('gain'), 'go'); }
-function showCoins() { $('dist').classList.add('coin'); $('dist').lastElementChild.textContent = fmt(earned); $('ui').classList.add('paid'); $('coins').textContent = fmt(shownCoins); const q = onScreen(flag.group.position.clone().setY(flag.group.position.y + .9)); burstCoins(q.x, q.y); }
-function openPanel(win) { panelOpen = true; $('panel').classList.toggle('won', win); $('panelTop').textContent = win ? 'LEVEL COMPLETE!' : ''; $('panelSum').textContent = win ? '' : fmt(earned); $('dist').classList.add('off'); $('panel').classList.add('on'); }
+function showCoins() { $('dist').classList.add('coin'); $('dist').lastElementChild.textContent = fmt(earned); $('ui').classList.add('paid'); $('coins').textContent = fmt(shownCoins); const at = car.over === 'win' ? model.position : flag.group.position, q = onScreen(at.clone().setY(at.y + .9)); burstCoins(q.x, q.y); }
+function openPanel(win) { panelOpen = true; $('panel').classList.toggle('won', win); $('panelTop').textContent = win ? 'LEVEL COMPLETE!' : ''; $('panelSum').textContent = fmt(earned); $('dist').classList.add('off'); $('panel').classList.add('on'); }
 function skipEnding() { if (!steps.length || car.over === 'win') return; steps = []; $('record').classList.remove('go'); $('gain').classList.remove('go'); if (!$('ui').classList.contains('paid')) showCoins(); openPanel(false); }
 function clearEnding() { steps = []; panelOpen = false; endAt = null; for (const k of ['record', 'gain']) $(k).classList.remove('go'); $('panel').classList.remove('on'); $('ui').classList.remove('paid'); const d = $('dist'); d.classList.remove('coin', 'off'); d.style.left = d.style.top = d.style.right = d.style.width = ''; clearCoins(); }
 function next() {
   if (!panelOpen || busy) return; busy = true; panelOpen = false; $('panel').classList.remove('on');
-  if (car.over === 'win') { Object.assign(save, { level: save.level + 1, coins: START, sling: 1, car: 1, income: 1, best: 0 }); store(); iris(async () => { const m = getMap(save.level), w = $('place'); w.children[0].textContent = 'LEVEL ' + save.level; w.children[1].textContent = m.name; w.classList.add('on'); await wait(350); shownCoins = save.coins; loadLevel(); await wait(650); w.classList.remove('on'); await wait(200); drop = 2.6; dropV = 0; }).then(() => { busy = false; }); return; }
-  const from = shownCoins, to = save.coins; flyCoins(left => { shownCoins = left ? Math.round(mix(to, from, left / 12)) : to; $('coins').textContent = fmt(shownCoins); play($('purse'), 'bump'); });
-  setTimeout(() => iris(() => { shownCoins = save.coins; toMenu(true); drop = 2.6; dropV = 0; }).then(() => { busy = false; }), 1150);
+  const from = shownCoins, to = save.coins, drop1 = () => { drop = 2.6; dropV = 0; }; flyCoins(left => { shownCoins = left ? Math.round(mix(to, from, left / 12)) : to; $('coins').textContent = fmt(shownCoins); play($('purse'), 'bump'); });
+  const again = () => { shownCoins = save.coins; toMenu(true); drop1(); };
+  const onward = async () => { const w = $('place'); w.children[0].textContent = 'LEVEL ' + save.level; w.children[1].textContent = getMap(save.level).name; w.classList.add('on'); await wait(350); shownCoins = save.coins; loadLevel(); await wait(650); w.classList.remove('on'); await wait(200); drop1(); };
+  setTimeout(() => iris(car.over === 'win' ? onward : again).then(() => { busy = false; }), 1150);
 }
 const wait = ms => new Promise(r => setTimeout(r, ms));
 function onScreen(v) { v.project(camera); return { x: (v.x * .5 + .5) * innerWidth - $('ui').getBoundingClientRect().left, y: (-v.y * .5 + .5) * innerHeight }; }
